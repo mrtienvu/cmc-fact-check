@@ -106,7 +106,7 @@ Order of results = order of spans in the text.
 | btc_dominance | point diff | ≤ 0.5 | ≤ 2 | |
 | fear_greed | point diff | ≤ 3 | ≤ 8 | classification shown too |
 | rank (P1) | exact | equal | ±1 | |
-| ath (P1) | % diff vs ATH price; "new ATH" claims check that the ATH date is within the window | ≤ 0.5% | ≤ 3% | |
+| ath (P1) | % diff vs ATH price; "new ATH" claims check that the ATH date is within the window | ≤ 0.5% | ≤ 3% | price-performance-stats is Startup+ only: on Basic (our plan during judging) always `cant_check`, reason `plan` (decided 2026-11-22) |
 | altseason (P1) | point diff | ≤ 3 | ≤ 8 | |
 | rwa_avg_price (P1) | % diff vs `average_tokenized_price` | ≤ 0.5% | ≤ 2% | |
 | rwa_premium (P1) | bps diff, issuer token vs average | ≤ 25 bps | ≤ 75 bps | unit hygiene: per-gram gold → per oz |
@@ -143,7 +143,7 @@ Tool `check_claims(text: str, written_at?: str) -> {receipt_id, headline, summar
 
 ## 9. Data, caching, snapshots
 - Cache TTLs: map 24 h; quotes/latest 60 s; global 60 s; fear-greed latest 10 min; historical 24 h (immutable per date); RWA quotes 60 s.
-- **Snapshots:** the job (every 15 min while the app runs) saves quotes for `TRACKED_SYMBOLS` (default top 50 by market cap + the RWA demo assets), global metrics and Fear & Greed. They're used as a fallback when a plan error blocks historical data for a covered date.
+- **Snapshots:** the job (**hourly** while the app runs; decided 2026-11-22 to fit Basic's 15,000 credits/month) saves quotes for `TRACKED_SYMBOLS` (default top 50 by market cap + the RWA demo assets), global metrics and Fear & Greed. They're used as a fallback when a plan error blocks historical data for a covered date.
 - **Frozen demo-day fixtures:** `cmc/fixtures/demo/` holds one consistent dataset ("today" = the fixture date) that the golden tests, the eval and MOCK_MODE use.
 
 ## 10. Web UI (`web/`)
@@ -154,7 +154,7 @@ The prototype's plan switch becomes a read-only status badge from `/api/status`.
 - p50 check latency < 4 s with the LLM, < 1 s in rules/mock mode; CMC calls are de-duplicated per check.
 - Works with no LLM key (rules extractor) and with no CMC key (MOCK_MODE).
 - Accessibility: keyboard reachable, visible focus, 4.5:1 contrast, verdicts never shown by colour alone (icon + label).
-- Credits budget: ≤ 6 CMC credits per typical check; the snapshot job ≤ 2,500 credits/day.
+- Credits budget (Basic: 15,000/month, 50 req/min): ≤ 6 CMC credits per typical check; the snapshot job ≤ 100 credits/day (hourly, ~3 credits per run).
 - Privacy: store the text of checks for receipts; no user accounts; Telegram user ids hashed in logs.
 
 ## 12. Submission artifacts

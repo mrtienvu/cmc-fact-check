@@ -178,6 +178,7 @@ Lookback source: REF `cryptocurrency/quotes-historical` ("Basic (intraday: 1 mon
 | 429 | 1009 / 1010 | daily / monthly limit | plan error (credits exhausted) |
 | 429 | 1011 | IP_RATE_LIMIT_REACHED | as 1008 |
 | 403 | 1014 | beyond the plan's lookback window (RWA historical page only) | plan error |
+| **400** | **400** | **[probe] crypto quotes/historical beyond 12 months on Basic: "Your plan allows 12 months of historical access…"** | **plan error** (match on the "plan allows" message) |
 
 - Auth failures on some newer endpoints come back as HTTP 200 with `error_code` 1001/1002. Always check `status.error_code`. [docs: Chat Completions page]
 - Not documented: an example 1006 body, and the exact thresholds for 1009/1010. → T0.5.
@@ -190,12 +191,70 @@ Lookback source: REF `cryptocurrency/quotes-historical` ("Basic (intraday: 1 mon
 - RWA market-pairs gave 403/1006 on Basic. [team:Parallax][team:Signal Desk] This is consistent with the pricing matrix (Growth and above).
 - The keyless public API (`/public-api/...`) rate-limits per server IP quickly. Use the keyed Pro API. [team:Signal Desk]
 
-## 4. Open questions for the T0.5 probe (with a Basic key)
-- [ ] v3 quotes/historical `interval=daily`: are timestamps at 00:00 (reference) or 23:59:59.999 (guide)? And is `data` a map or an array?
-- [ ] v3 quotes/latest: confirm the array shape and the `percent_change_*` field names.
-- [ ] Basic: confirm 1006 on price-performance-stats, and capture the body.
-- [ ] Basic: request a date 13 months back on quotes/historical. What exactly comes back: a 1006, a 1014, or empty data?
-- [ ] fear-and-greed/historical: default and maximum `limit`; how far back the history goes.
-- [ ] map: credit cost (read `status.credit_count`).
-- [ ] RWA quotes/historical lookback on Basic.
-- [ ] Does `status.credit_count` appear on every response? We'll use it for the per-check credit tally.
+## 4. Open questions for the T0.5 probe (with a Basic key) — answered in §5
+- [x] v3 quotes/historical `interval=daily`: are timestamps at 00:00 (reference) or 23:59:59.999 (guide)? And is `data` a map or an array?
+- [x] v3 quotes/latest: confirm the array shape and the `percent_change_*` field names.
+- [x] Basic: confirm 1006 on price-performance-stats, and capture the body.
+- [x] Basic: request a date 13 months back on quotes/historical. What exactly comes back: a 1006, a 1014, or empty data?
+- [~] fear-and-greed/historical: default and maximum `limit`; how far back the history goes. (`limit=500` works; the maximum is still unknown.)
+- [x] map: credit cost (read `status.credit_count`).
+- [ ] RWA quotes/historical lookback on Basic. (A 3-day request works; the window size is untested.)
+- [x] Does `status.credit_count` appear on every response? We'll use it for the per-check credit tally.
+
+## 5. Probe results [probe] — 2026-11-22, Basic key, 15 calls, **11 credits**
+Fixtures: `src/receipts/cmc/fixtures/probe/*.json` (key redacted; secrets-check clean). Re-run with `CONFIRM_LIVE=yes make probe`.
+
+**Credits and status envelope**
+- `status.credit_count` is present on every response. Costs:
+  - 0: map, RWA map, error responses.
+  - 1: every other call, including F&G historical with `limit=500`.
+- **`status.error_code` type varies by endpoint:**
+  - **string** `"0"` (with `error_message: ""`): v3 quotes/latest, v3 F&G, v5 RWA.
+  - **int** `0` (with `error_message: null`): v1 map, v3 quotes/historical, v1 global, v1 altcoin-season, errors.
+  - → Always parse `int(str(code))`.
+
+**Plan errors on Basic**
+- price-performance-stats → **HTTP 403, `error_code` 1006** (int), message "Your API Key subscription plan doesn't support this endpoint." Confirms the ATH decision.
+- ⚠ **Lookback beyond 12 months is NOT 1006 or 1014.** It is **HTTP 400, `error_code` 400**, message: "Your plan allows 12 months of historical access. Please upgrade your plan or choose a startDate that is newer than 2025-11-21T14:05:13…Z."
+  - The window is rolling (now − 366 days), computed per request.
+  - → The client must classify **400 + message containing "plan allows"** as a plan error (reason `plan`), not as a bad request.
+
+**v3 quotes/latest**
+- `data` is a **list**; `quote` is a **list** of `{id, symbol, price, percent_change_1h/24h/7d/30d/60d/90d, market_cap, market_cap_dominance, volume_24h, fully_diluted_market_cap, last_updated, …}`.
+- Item fields include `id, symbol, slug, cmc_rank, last_updated`.
+
+**v3 quotes/historical**
+- `data` is a **map keyed by the id sent** (`data["1"].quotes[]`), with `quote.USD{price, timestamp, …}`.
+- **`interval=daily` returns 00:00:00.000Z points.** The reference is right; the guide example is wrong.
+- `interval=24h` with `time_start=D T23:59Z` returns the **23:55Z** point (5-minute granularity), i.e. the last quote of the day.
+- ⚠ **The two differ a lot on a volatile day:** BTC on 2026-11-20 was $61,904.76 at 00:00Z and $58,758.02 at 23:55Z, a **5.1% gap**, wider than the 3% "roughly right" band for price. See the T0.5 DEVLOG entry: the choice of convention needs a decision.
+
+**Global metrics**
+- latest: `btc_dominance`, `quote.USD.total_market_cap`, `last_updated` (stamped `…:59.999Z`).
+- historical: `data.quotes[]{timestamp (00:00Z), btc_dominance, quote.USD…}`.
+
+**Fear & Greed**
+- latest: `{value, value_classification, update_time}`. ⚠ The classification is **"Extreme fear"** (lower-case f), not "Extreme Fear" as in the docs. Compare case-insensitively.
+- historical: `data[]`, **newest first**. ⚠ **`timestamp` is a Unix-seconds string** (e.g. `"1795219200"`), not ISO as documented.
+  - `limit=500` returned 500 daily points (2026-11-21 back to 2025-07-10) for 1 credit.
+  - Today's value isn't in historical yet; use latest for today.
+
+**Altcoin Season**
+- latest: `{altcoin_index, altcoin_marketcap, snapshot_time, yearly_high(_date), yearly_low(_date)}`.
+- historical `7d`: 7 daily points at 00:00Z (ISO without milliseconds), oldest first.
+
+**map (symbol=BTC)**
+- Returns **14 coins** with symbol BTC (scams included). `id 1` has rank 1; the others have rank ≥ 3161 or null.
+- → Resolve by lowest rank, ignoring null rank, as SPEC says.
+
+**RWA**
+- `rwa_assets[]`, with `rwa_id` an int. Commodities found:
+  - GOLD = `rwa_id` 1
+  - SILVER = 5
+  - CL (Crude Oil) = 186
+  - XPD (Palladium) = 16388
+- GOLD quotes/latest: `average_tokenized_price` 3544.21 and 7 `tokens[]`, which **confirm both team-reported gotchas**:
+  - per-gram tokens: CGO 112.70 and VNXAU 115.09 (≈ 3544 / 31.1035).
+  - a derivative proxy: "XAU", issuer "NA (Derivatives)", `volume_24h` 0.
+  - The average (3544) is close to the per-oz tokens, so CMC seems to exclude or down-weight the per-gram ones. Still unverified.
+- quotes/historical daily: 00:00Z points with `average_tokenized_price`.

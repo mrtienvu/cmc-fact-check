@@ -1,0 +1,21 @@
+{
+  "endpoint": "/v3/fear-and-greed/latest",
+  "fetched_at": "2026-11-22T14:05:14+00:00",
+  "http_status": 200,
+  "params": {},
+  "response": {
+    "data": {
+      "update_time": "2026-11-22T13:53:10.026Z",
+      "value": 8,
+      "value_classification": "Extreme fear"
+    },
+    "status": {
+      "credit_count": 1,
+      "elapsed": 4,
+      "error_code": "0",
+      "error_message": "",
+      "timestamp": "2026-11-22T14:05:14.952Z"
+    }
+  },
+  "served_from": "live"
+}

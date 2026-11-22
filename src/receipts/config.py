@@ -19,7 +19,7 @@ class Settings(BaseSettings):
     # CoinMarketCap
     cmc_api_key: SecretStr | None = None
     cmc_base_url: str = "https://pro-api.coinmarketcap.com"
-    cmc_plan: str = "startup"
+    cmc_plan: str = "basic"
 
     # LLM (extraction only, OpenAI-compatible)
     llm_base_url: str = "https://api.openai.com/v1"
@@ -35,7 +35,7 @@ class Settings(BaseSettings):
 
     # Snapshots
     tracked_symbols: str = ""  # comma-separated; empty = top 50 by market cap + RWA demo assets
-    snapshot_interval_min: int = Field(default=15, ge=1)
+    snapshot_interval_min: int = Field(default=60, ge=1)
 
     # Limits
     max_text_chars: int = Field(default=4000, ge=1)

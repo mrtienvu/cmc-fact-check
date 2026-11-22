@@ -86,7 +86,7 @@ fixtures-freeze: ## Rebuild frozen demo-day fixtures from probe data
 # ------------------------------------------------------------------ live (ask Tien first)
 probe: ## LIVE: one call per CMC endpoint
 	$(live_guard)
-	@echo "probe: not built yet (T0.5)"
+	$(RUN) python -m receipts.cmc.probe
 
 snapshot: ## LIVE: snapshot job
 	$(live_guard)

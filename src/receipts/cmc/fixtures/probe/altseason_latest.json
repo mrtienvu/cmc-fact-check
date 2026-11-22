@@ -1,0 +1,26 @@
+{
+  "endpoint": "/v1/altcoin-season-index/latest",
+  "fetched_at": "2026-11-22T14:05:15+00:00",
+  "http_status": 200,
+  "params": {},
+  "response": {
+    "data": {
+      "altcoin_index": 48,
+      "altcoin_marketcap": 853860179398.14,
+      "snapshot_time": "2026-11-22T14:01:03Z",
+      "yearly_high": 64,
+      "yearly_high_date": "2026-09-27",
+      "yearly_low": 14,
+      "yearly_low_date": "2025-12-19"
+    },
+    "status": {
+      "credit_count": 1,
+      "elapsed": 2,
+      "error_code": 0,
+      "error_message": null,
+      "notice": null,
+      "timestamp": "2026-11-22T14:05:16.482Z"
+    }
+  },
+  "served_from": "live"
+}

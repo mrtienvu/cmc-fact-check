@@ -1,0 +1,118 @@
+{
+  "endpoint": "/v5/real-world-assets/quotes/latest",
+  "fetched_at": "2026-11-22T14:05:17+00:00",
+  "http_status": 200,
+  "params": {
+    "rwa_id": "1"
+  },
+  "response": {
+    "data": {
+      "rwa_assets": [
+        {
+          "asset_type": "commodity",
+          "average_tokenized_price": 3544.2069845957153,
+          "has_tokens": true,
+          "last_updated": "2026-11-22T14:05:11.605Z",
+          "name": "Gold",
+          "quotes": [
+            {
+              "average_tokenized_price": 3544.2069845957153,
+              "crypto_id": 2781,
+              "last_updated": "2026-11-22T14:04:05.000Z",
+              "symbol": "USD",
+              "tokenized_market_cap": 4339757567.811836,
+              "tokenized_volume_24h": 206408069.2545335
+            }
+          ],
+          "rwa_id": 1,
+          "rwa_rank": 1,
+          "slug": "gold",
+          "symbol": "GOLD",
+          "tokenized_market_cap": 4339757567.811836,
+          "tokenized_volume_24h": 206408069.2545335,
+          "tokens": [
+            {
+              "crypto_id": 4705,
+              "issuer_id": "68904c24abae9b5b9fb35815",
+              "issuer_name": "Paxos",
+              "market_cap": 1587208029.7953727,
+              "name": "PAX Gold",
+              "price": 3548.128697946908,
+              "symbol": "PAXG",
+              "volume_24h": 77476096.62632722
+            },
+            {
+              "crypto_id": 5176,
+              "issuer_id": "68904e9cabae9b5b9fb358ac",
+              "issuer_name": "Tether Holdings",
+              "market_cap": 2655859288.8279004,
+              "name": "Tether Gold",
+              "price": 3543.869467844171,
+              "symbol": "XAUt",
+              "volume_24h": 127552178.1270143
+            },
+            {
+              "crypto_id": 34212,
+              "issuer_id": "68905a7babae9b5b9fb35a8d",
+              "issuer_name": "Matrixdock",
+              "market_cap": 61434603.08647606,
+              "name": "Matrixdock Gold",
+              "price": 3538.8772401453616,
+              "symbol": "XAUM",
+              "volume_24h": 486446.391759304
+            },
+            {
+              "crypto_id": 20245,
+              "issuer_id": "68904cceabae9b5b9fb35839",
+              "issuer_name": "Comtech Gold",
+              "market_cap": 15890471.8631048,
+              "name": "Comtech Gold",
+              "price": 112.69838200783546,
+              "symbol": "CGO",
+              "volume_24h": 741734.4311907694
+            },
+            {
+              "crypto_id": 22492,
+              "issuer_id": "68905b43abae9b5b9fb35a95",
+              "issuer_name": "VNX",
+              "market_cap": 4845336.873561904,
+              "name": "VNX Gold",
+              "price": 115.09113713923762,
+              "symbol": "VNXAU",
+              "volume_24h": 2798.849996662702
+            },
+            {
+              "crypto_id": 37082,
+              "issuer_id": "68904e9cabae9b5b9fb358ac",
+              "issuer_name": "Tether Holdings",
+              "market_cap": 14519837.365423925,
+              "name": "Tether Gold Tokens",
+              "price": 3555.3184942536677,
+              "symbol": "XAUT0",
+              "volume_24h": 148814.82824526101
+            },
+            {
+              "crypto_id": 39344,
+              "issuer_id": "695e11f774b54210f3b95dc3",
+              "issuer_name": "NA (Derivatives)",
+              "market_cap": 0,
+              "name": "Gold (Derivatives)",
+              "price": 3558.9868995376582,
+              "symbol": "XAU",
+              "volume_24h": 0
+            }
+          ],
+          "tradfi_markets": []
+        }
+      ]
+    },
+    "status": {
+      "credit_count": 1,
+      "elapsed": 4,
+      "error_code": "0",
+      "error_message": "",
+      "timestamp": "2026-11-22T14:05:18.071Z"
+    }
+  },
+  "served_from": "live"
+}

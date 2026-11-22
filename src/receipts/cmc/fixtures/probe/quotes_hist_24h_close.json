@@ -1,0 +1,50 @@
+{
+  "endpoint": "/v3/cryptocurrency/quotes/historical",
+  "fetched_at": "2026-11-22T14:05:12+00:00",
+  "http_status": 200,
+  "params": {
+    "count": "1",
+    "id": "1",
+    "interval": "24h",
+    "time_start": "2026-11-19T23:59:00Z"
+  },
+  "response": {
+    "data": {
+      "1": {
+        "id": 1,
+        "is_active": 1,
+        "is_fiat": 0,
+        "name": "Bitcoin",
+        "quotes": [
+          {
+            "quote": {
+              "USD": {
+                "circulating_supply": 20114965,
+                "market_cap": 1181915513987.9177,
+                "percent_change_1h": -0.436972794778,
+                "percent_change_24h": -5.135676903864,
+                "percent_change_30d": -30.129406664535,
+                "percent_change_7d": -13.845773946936,
+                "price": 58758.01991143995,
+                "timestamp": "2026-11-20T23:55:00.000Z",
+                "total_supply": 20114965,
+                "volume_24h": 60460083221.91
+              }
+            },
+            "timestamp": "2026-11-20T23:55:00.000Z"
+          }
+        ],
+        "symbol": "BTC"
+      }
+    },
+    "status": {
+      "credit_count": 1,
+      "elapsed": 7,
+      "error_code": 0,
+      "error_message": null,
+      "notice": null,
+      "timestamp": "2026-11-22T14:05:12.780Z"
+    }
+  },
+  "served_from": "live"
+}

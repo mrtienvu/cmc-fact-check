@@ -1,0 +1,22 @@
+{
+  "endpoint": "/v3/cryptocurrency/quotes/historical",
+  "fetched_at": "2026-11-22T14:05:13+00:00",
+  "http_status": 400,
+  "params": {
+    "count": "1",
+    "id": "1",
+    "interval": "daily",
+    "time_start": "2025-10-18T00:00:00Z"
+  },
+  "response": {
+    "status": {
+      "credit_count": 0,
+      "elapsed": 2,
+      "error_code": 400,
+      "error_message": "Your plan allows 12 months of historical access. Please upgrade your plan or choose a startDate that is newer than 2025-11-21T14:05:13.063995927Z.",
+      "notice": null,
+      "timestamp": "2026-11-22T14:05:13.065Z"
+    }
+  },
+  "served_from": "live"
+}

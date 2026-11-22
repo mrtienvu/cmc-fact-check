@@ -1,0 +1,63 @@
+{
+  "endpoint": "/v1/global-metrics/quotes/historical",
+  "fetched_at": "2026-11-22T14:05:14+00:00",
+  "http_status": 200,
+  "params": {
+    "count": "2",
+    "interval": "daily",
+    "time_start": "2026-11-19T00:00:00Z"
+  },
+  "response": {
+    "data": {
+      "quotes": [
+        {
+          "active_cryptocurrencies": 7961,
+          "active_exchanges": 989,
+          "active_market_pairs": 106351,
+          "btc_dominance": 58.6386,
+          "eth_dominance": 10.1048,
+          "quote": {
+            "USD": {
+              "altcoin_market_cap": 878393382904.48,
+              "altcoin_volume_24h": 41684049997.45,
+              "altcoin_volume_24h_reported": 406072530851.69,
+              "timestamp": "2026-11-20T00:00:00.000Z",
+              "total_market_cap": 2123700799644.96,
+              "total_volume_24h": 75169675095.69,
+              "total_volume_24h_reported": 629136989780.48
+            }
+          },
+          "timestamp": "2026-11-20T00:00:00.000Z"
+        },
+        {
+          "active_cryptocurrencies": 7961,
+          "active_exchanges": 989,
+          "active_market_pairs": 106541,
+          "btc_dominance": 58.5625,
+          "eth_dominance": 9.8024,
+          "quote": {
+            "USD": {
+              "altcoin_market_cap": 836705133168.67,
+              "altcoin_volume_24h": 62578204892.48,
+              "altcoin_volume_24h_reported": 549201296375.13,
+              "timestamp": "2026-11-21T00:00:00.000Z",
+              "total_market_cap": 2019198524743.26,
+              "total_volume_24h": 123357009437.65,
+              "total_volume_24h_reported": 879942006394.63
+            }
+          },
+          "timestamp": "2026-11-21T00:00:00.000Z"
+        }
+      ]
+    },
+    "status": {
+      "credit_count": 1,
+      "elapsed": 8,
+      "error_code": 0,
+      "error_message": null,
+      "notice": null,
+      "timestamp": "2026-11-22T14:05:14.670Z"
+    }
+  },
+  "served_from": "live"
+}

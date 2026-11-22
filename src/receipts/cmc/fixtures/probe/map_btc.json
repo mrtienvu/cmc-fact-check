@@ -1,0 +1,243 @@
+{
+  "endpoint": "/v1/cryptocurrency/map",
+  "fetched_at": "2026-11-22T14:05:09+00:00",
+  "http_status": 200,
+  "params": {
+    "symbol": "BTC"
+  },
+  "response": {
+    "data": [
+      {
+        "first_historical_data": "2010-07-13T00:05:00.000Z",
+        "id": 1,
+        "is_active": 1,
+        "last_historical_data": "2026-11-22T14:00:00.000Z",
+        "name": "Bitcoin",
+        "platform": null,
+        "rank": 1,
+        "slug": "bitcoin",
+        "symbol": "BTC"
+      },
+      {
+        "first_historical_data": "2025-09-29T23:30:00.000Z",
+        "id": 38552,
+        "is_active": 1,
+        "last_historical_data": "2026-11-22T14:00:00.000Z",
+        "name": "Bitcoin Base",
+        "platform": {
+          "id": 199,
+          "name": "Base",
+          "slug": "base",
+          "symbol": "-",
+          "token_address": "0xFaF1C31F6855E91B1a905761C81A79e4966e4709"
+        },
+        "rank": 3161,
+        "slug": "bitcoin-base",
+        "symbol": "BTC"
+      },
+      {
+        "first_historical_data": "2025-10-13T11:10:00.000Z",
+        "id": 38692,
+        "is_active": 1,
+        "last_historical_data": "2026-11-22T14:00:00.000Z",
+        "name": "Bitcoin Second Chance",
+        "platform": {
+          "id": 14,
+          "name": "BNB Smart Chain (BEP20)",
+          "slug": "bnb",
+          "symbol": "BNB",
+          "token_address": "0x0afcb0065362ec8bc94902479b9d37e3fa49eda6"
+        },
+        "rank": 3500,
+        "slug": "bitcoin-second-chance",
+        "symbol": "BTC"
+      },
+      {
+        "first_historical_data": "2025-08-18T11:25:00.000Z",
+        "id": 38133,
+        "is_active": 1,
+        "last_historical_data": "2026-11-22T14:00:00.000Z",
+        "name": "Bitcoin AI",
+        "platform": {
+          "id": 14,
+          "name": "BNB Smart Chain (BEP20)",
+          "slug": "bnb",
+          "symbol": "BNB",
+          "token_address": "0xf22aac87E08d7FC60aA89eb21110ddfE59c20854"
+        },
+        "rank": 3596,
+        "slug": "bitcoin-ai",
+        "symbol": "BTC"
+      },
+      {
+        "first_historical_data": "2026-10-28T09:35:00.000Z",
+        "id": 42691,
+        "is_active": 1,
+        "last_historical_data": "2026-11-22T14:00:00.000Z",
+        "name": "Big Titty Coin",
+        "platform": {
+          "id": 300,
+          "name": "Robinhood Chain",
+          "slug": "robinhood-placeholder",
+          "symbol": "-",
+          "token_address": "0xA5B562D13486735D2a96D6B230489B1F33731440"
+        },
+        "rank": 3909,
+        "slug": "big-titty-coin",
+        "symbol": "BTC"
+      },
+      {
+        "first_historical_data": "2025-10-07T08:00:00.000Z",
+        "id": 38601,
+        "is_active": 1,
+        "last_historical_data": "2026-11-22T14:00:00.000Z",
+        "name": "Bitcoin X (tokenxoff.xyz)",
+        "platform": {
+          "id": 14,
+          "name": "BNB Smart Chain (BEP20)",
+          "slug": "bnb",
+          "symbol": "BNB",
+          "token_address": "0x5c1b89F02CDae86EDe019d6b2AE071E456f4f804"
+        },
+        "rank": 7162,
+        "slug": "bitcoin-x-tokenxoff-xyz",
+        "symbol": "BTC"
+      },
+      {
+        "first_historical_data": "2025-10-10T07:50:00.000Z",
+        "id": 38650,
+        "is_active": 1,
+        "last_historical_data": "2026-11-22T14:00:00.000Z",
+        "name": "Bitcoin Inu (tokeninu.xyz)",
+        "platform": {
+          "id": 14,
+          "name": "BNB Smart Chain (BEP20)",
+          "slug": "bnb",
+          "symbol": "BNB",
+          "token_address": "0xe993278fF97C505098dEC831Afb9f4afF2526698"
+        },
+        "rank": 7171,
+        "slug": "bitcoin-inu-tokeninu-xyz",
+        "symbol": "BTC"
+      },
+      {
+        "first_historical_data": "2026-02-16T07:10:00.000Z",
+        "id": 39579,
+        "is_active": 1,
+        "last_historical_data": "2026-11-22T14:00:00.000Z",
+        "name": "Bitcoin Gold AI",
+        "platform": {
+          "id": 14,
+          "name": "BNB Smart Chain (BEP20)",
+          "slug": "bnb",
+          "symbol": "BNB",
+          "token_address": "0x4b5ae1fb0d931cfa5cdd697da8548e4530157ad4"
+        },
+        "rank": 7315,
+        "slug": "bitcoin-gold-ai",
+        "symbol": "BTC"
+      },
+      {
+        "first_historical_data": "2026-01-29T07:50:00.000Z",
+        "id": 39556,
+        "is_active": 1,
+        "last_historical_data": "2026-11-22T14:00:00.000Z",
+        "name": "Bridged BTC (NEAR Intents)",
+        "platform": {
+          "id": 60,
+          "name": "Near",
+          "slug": "near-protocol",
+          "symbol": "NEAR",
+          "token_address": "btc.omft.near"
+        },
+        "rank": 7924,
+        "slug": "bridged-btc-near-intents",
+        "symbol": "BTC"
+      },
+      {
+        "id": 30938,
+        "is_active": 0,
+        "name": "Satoshi Pumpomoto",
+        "platform": {
+          "id": 16,
+          "name": "Solana",
+          "slug": "solana",
+          "symbol": "SOL",
+          "token_address": "6AGNtEgBE2jph1bWFdyaqsXJ762emaP9RE17kKxEsfiV"
+        },
+        "rank": null,
+        "slug": "satoshi-pumpomoto",
+        "symbol": "BTC"
+      },
+      {
+        "id": 31469,
+        "is_active": 0,
+        "name": "Boost Trump Campaign",
+        "platform": {
+          "id": 1,
+          "name": "Ethereum",
+          "slug": "ethereum",
+          "symbol": "ETH",
+          "token_address": "0x300e0d87f8c95d90cfe4b809baa3a6c90e83b850"
+        },
+        "rank": null,
+        "slug": "boost-trump-campaign",
+        "symbol": "BTC"
+      },
+      {
+        "id": 31652,
+        "is_active": 0,
+        "name": "batcat",
+        "platform": {
+          "id": 16,
+          "name": "Solana",
+          "slug": "solana",
+          "symbol": "SOL",
+          "token_address": "EtBc6gkCvsB9c6f5wSbwG8wPjRqXMB5euptK6bqG1R4X"
+        },
+        "rank": null,
+        "slug": "batcat",
+        "symbol": "BTC"
+      },
+      {
+        "id": 32295,
+        "is_active": 0,
+        "name": "Bullish Trump Coin",
+        "platform": {
+          "id": 1,
+          "name": "Ethereum",
+          "slug": "ethereum",
+          "symbol": "ETH",
+          "token_address": "0x43FD9De06bb69aD771556E171f960A91c42D2955"
+        },
+        "rank": null,
+        "slug": "bullish-trump-coin",
+        "symbol": "BTC"
+      },
+      {
+        "id": 34316,
+        "is_active": 0,
+        "name": "HarryPotterTrumpSonic100Inu",
+        "platform": {
+          "id": 1,
+          "name": "Ethereum",
+          "slug": "ethereum",
+          "symbol": "ETH",
+          "token_address": "0x7099aB9E42Fa7327a6b15E0a0c120c3e50d11BeC"
+        },
+        "rank": null,
+        "slug": "harrypottertrumpsonic100inu",
+        "symbol": "BTC"
+      }
+    ],
+    "status": {
+      "credit_count": 0,
+      "elapsed": 1,
+      "error_code": 0,
+      "error_message": null,
+      "notice": null,
+      "timestamp": "2026-11-22T14:05:10.645Z"
+    }
+  },
+  "served_from": "live"
+}

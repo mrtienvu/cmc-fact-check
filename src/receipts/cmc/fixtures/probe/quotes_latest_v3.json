@@ -1,0 +1,251 @@
+{
+  "endpoint": "/v3/cryptocurrency/quotes/latest",
+  "fetched_at": "2026-11-22T14:05:10+00:00",
+  "http_status": 200,
+  "params": {
+    "id": "1"
+  },
+  "response": {
+    "data": [
+      {
+        "circulating_supply": 20115784,
+        "cmc_rank": 1,
+        "date_added": "2010-07-13T00:00:00.000Z",
+        "id": 1,
+        "infinite_supply": false,
+        "is_active": 1,
+        "is_fiat": 0,
+        "last_updated": "2026-11-22T14:05:03.023Z",
+        "max_supply": 21000000,
+        "minted_market_cap": 1221013976004.35,
+        "name": "Bitcoin",
+        "num_market_pairs": 12787,
+        "platform": null,
+        "quote": [
+          {
+            "cex_volume_24h": 31720228508.961426,
+            "dex_volume_24h": 86291172.56081602,
+            "fully_diluted_market_cap": 1274685266857.67,
+            "id": 2781,
+            "last_updated": "2026-11-22T14:04:05.000Z",
+            "market_cap": 1221013976004.3477,
+            "market_cap_dominance": 58.8551,
+            "minted_market_cap": 1221013976004.35,
+            "percent_change_1h": 0.097477526251,
+            "percent_change_24h": 0.340937236499,
+            "percent_change_30d": -25.811355991393,
+            "percent_change_60d": -29.193771634499,
+            "percent_change_7d": -6.965104488561,
+            "percent_change_90d": -22.866337112671,
+            "price": 60699.29842179393,
+            "symbol": "USD",
+            "tvl": null,
+            "volume_24h": 31806519681.522247,
+            "volume_change_24h": -60.061696725911
+          }
+        ],
+        "self_reported_circulating_supply": null,
+        "self_reported_market_cap": null,
+        "slug": "bitcoin",
+        "symbol": "BTC",
+        "tags": [
+          {
+            "category": "OTHERS",
+            "name": "Mineable",
+            "slug": "mineable"
+          },
+          {
+            "category": "ALGORITHM",
+            "name": "PoW",
+            "slug": "pow"
+          },
+          {
+            "category": "ALGORITHM",
+            "name": "SHA-256",
+            "slug": "sha-256"
+          },
+          {
+            "category": "CATEGORY",
+            "name": "Store Of Value",
+            "slug": "store-of-value"
+          },
+          {
+            "category": "CATEGORY",
+            "name": "State Channel",
+            "slug": "state-channel"
+          },
+          {
+            "category": "CATEGORY",
+            "name": "Coinbase Ventures Portfolio",
+            "slug": "coinbase-ventures-portfolio"
+          },
+          {
+            "category": "CATEGORY",
+            "name": "Three Arrows Capital Portfolio",
+            "slug": "three-arrows-capital-portfolio"
+          },
+          {
+            "category": "CATEGORY",
+            "name": "Polychain Capital Portfolio",
+            "slug": "polychain-capital-portfolio"
+          },
+          {
+            "category": "CATEGORY",
+            "name": "YZi Labs Portfolio",
+            "slug": "binance-labs-portfolio"
+          },
+          {
+            "category": "CATEGORY",
+            "name": "Blockchain Capital Portfolio",
+            "slug": "blockchain-capital-portfolio"
+          },
+          {
+            "category": "CATEGORY",
+            "name": "BoostVC Portfolio",
+            "slug": "boostvc-portfolio"
+          },
+          {
+            "category": "CATEGORY",
+            "name": "CMS Holdings Portfolio",
+            "slug": "cms-holdings-portfolio"
+          },
+          {
+            "category": "CATEGORY",
+            "name": "DCG Portfolio",
+            "slug": "dcg-portfolio"
+          },
+          {
+            "category": "CATEGORY",
+            "name": "DragonFly Capital Portfolio",
+            "slug": "dragonfly-capital-portfolio"
+          },
+          {
+            "category": "CATEGORY",
+            "name": "Electric Capital Portfolio",
+            "slug": "electric-capital-portfolio"
+          },
+          {
+            "category": "CATEGORY",
+            "name": "Fabric Ventures Portfolio",
+            "slug": "fabric-ventures-portfolio"
+          },
+          {
+            "category": "CATEGORY",
+            "name": "Framework Ventures Portfolio",
+            "slug": "framework-ventures-portfolio"
+          },
+          {
+            "category": "CATEGORY",
+            "name": "Galaxy Digital Portfolio",
+            "slug": "galaxy-digital-portfolio"
+          },
+          {
+            "category": "CATEGORY",
+            "name": "Huobi Capital Portfolio",
+            "slug": "huobi-capital-portfolio"
+          },
+          {
+            "category": "CATEGORY",
+            "name": "Alameda Research Portfolio",
+            "slug": "alameda-research-portfolio"
+          },
+          {
+            "category": "CATEGORY",
+            "name": "a16z Portfolio",
+            "slug": "a16z-portfolio"
+          },
+          {
+            "category": "CATEGORY",
+            "name": "1Confirmation Portfolio",
+            "slug": "1confirmation-portfolio"
+          },
+          {
+            "category": "CATEGORY",
+            "name": "Winklevoss Capital Portfolio",
+            "slug": "winklevoss-capital-portfolio"
+          },
+          {
+            "category": "CATEGORY",
+            "name": "USV Portfolio",
+            "slug": "usv-portfolio"
+          },
+          {
+            "category": "CATEGORY",
+            "name": "Placeholder Ventures Portfolio",
+            "slug": "placeholder-ventures-portfolio"
+          },
+          {
+            "category": "CATEGORY",
+            "name": "Pantera Capital Portfolio",
+            "slug": "pantera-capital-portfolio"
+          },
+          {
+            "category": "CATEGORY",
+            "name": "Multicoin Capital Portfolio",
+            "slug": "multicoin-capital-portfolio"
+          },
+          {
+            "category": "CATEGORY",
+            "name": "Paradigm Portfolio",
+            "slug": "paradigm-portfolio"
+          },
+          {
+            "category": "PLATFORM",
+            "name": "Bitcoin Ecosystem",
+            "slug": "bitcoin-ecosystem"
+          },
+          {
+            "category": "CATEGORY",
+            "name": "Layer 1",
+            "slug": "layer-1"
+          },
+          {
+            "category": "CATEGORY",
+            "name": "FTX Bankruptcy Estate ",
+            "slug": "ftx-bankruptcy-estate"
+          },
+          {
+            "category": "CATEGORY",
+            "name": "2017/18 Alt season",
+            "slug": "2017-2018-alt-season"
+          },
+          {
+            "category": "CATEGORY",
+            "name": "US Strategic Crypto Reserve",
+            "slug": "us-strategic-crypto-reserve"
+          },
+          {
+            "category": "CATEGORY",
+            "name": "Binance Ecosystem",
+            "slug": "binance-ecosystem"
+          },
+          {
+            "category": "CATEGORY",
+            "name": "Binance Listing",
+            "slug": "binance-listing"
+          },
+          {
+            "category": "CATEGORY",
+            "name": "SEC/CFTC Token Taxonomy",
+            "slug": "sec-cftc-token-taxonomy"
+          },
+          {
+            "category": "CATEGORY",
+            "name": "SEC/CFTC Digital Commodities",
+            "slug": "sec-cftc-digital-commodities"
+          }
+        ],
+        "total_supply": 20115784,
+        "tvl_ratio": null
+      }
+    ],
+    "status": {
+      "credit_count": 1,
+      "elapsed": 6,
+      "error_code": "0",
+      "error_message": "",
+      "timestamp": "2026-11-22T14:05:11.714Z"
+    }
+  },
+  "served_from": "live"
+}

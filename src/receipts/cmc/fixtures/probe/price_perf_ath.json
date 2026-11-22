@@ -1,0 +1,19 @@
+{
+  "endpoint": "/v2/cryptocurrency/price-performance-stats/latest",
+  "fetched_at": "2026-11-22T14:05:13+00:00",
+  "http_status": 403,
+  "params": {
+    "id": "1"
+  },
+  "response": {
+    "status": {
+      "credit_count": 0,
+      "elapsed": 1,
+      "error_code": 1006,
+      "error_message": "Your API Key subscription plan doesn't support this endpoint.",
+      "notice": null,
+      "timestamp": "2026-11-22T14:05:13.346Z"
+    }
+  },
+  "served_from": "live"
+}

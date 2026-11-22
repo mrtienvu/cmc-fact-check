@@ -1,0 +1,69 @@
+{
+  "endpoint": "/v5/real-world-assets/map",
+  "fetched_at": "2026-11-22T14:05:17+00:00",
+  "http_status": 200,
+  "params": {
+    "asset_type": "commodity",
+    "limit": "5"
+  },
+  "response": {
+    "data": {
+      "has_more": false,
+      "rwa_assets": [
+        {
+          "asset_type": "commodity",
+          "first_historical_data": "2009-09-27T00:00:00.000Z",
+          "has_tokens": true,
+          "last_historical_data": "2026-11-20T21:00:00.000Z",
+          "name": "Gold",
+          "rwa_id": 1,
+          "rwa_rank": 1,
+          "slug": "gold",
+          "symbol": "GOLD"
+        },
+        {
+          "asset_type": "commodity",
+          "first_historical_data": "2013-07-14T00:00:00.000Z",
+          "has_tokens": true,
+          "last_historical_data": "2026-11-20T21:00:00.000Z",
+          "name": "Silver",
+          "rwa_id": 5,
+          "rwa_rank": 7,
+          "slug": "silver",
+          "symbol": "SILVER"
+        },
+        {
+          "asset_type": "commodity",
+          "first_historical_data": "2026-09-08T02:20:16.000Z",
+          "has_tokens": true,
+          "last_historical_data": null,
+          "name": "Crude Oil",
+          "rwa_id": 186,
+          "rwa_rank": 4670,
+          "slug": "crude-oil",
+          "symbol": "CL"
+        },
+        {
+          "asset_type": "commodity",
+          "first_historical_data": "2026-09-08T02:20:19.000Z",
+          "has_tokens": true,
+          "last_historical_data": null,
+          "name": "Palladium",
+          "rwa_id": 16388,
+          "rwa_rank": 4669,
+          "slug": "palladium",
+          "symbol": "XPD"
+        }
+      ],
+      "total_size": 4
+    },
+    "status": {
+      "credit_count": 0,
+      "elapsed": 1,
+      "error_code": "0",
+      "error_message": "",
+      "timestamp": "2026-11-22T14:05:17.284Z"
+    }
+  },
+  "served_from": "live"
+}
