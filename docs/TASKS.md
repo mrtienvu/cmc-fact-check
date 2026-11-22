@@ -9,8 +9,9 @@ Legend: `[ ]` todo · `[~]` in progress · `[x]` done · `[!]` blocked (say why)
 
 ## M0 · Setup, API truth, eval data — Sun 22 → Mon 23 Nov
 
-- [ ] **T0.1** Accounts: CMC API key, DoraHacks registration with the same email, Startup tier visible; ask the "keys during judging?" question in the DoraHacks Q&A · owner: tien
+- [x] **T0.1** Accounts: CMC API key, DoraHacks registration with the same email, Startup tier visible; ask the "keys during judging?" question in the DoraHacks Q&A · owner: tien
   - AC: key in `.env` (pasted by Tien, never in chat).
+  - Done 2026-11-22: key loads (verified without printing); CMC_PLAN=basic; DoraHacks answer: keys are **Basic during judging**.
 - [x] **T0.2** Scaffold the repo · owner: claude · auto · V: L1 L2 — done 2026-11-22: uv/src layout, all Make targets (live ones gated by CONFIRM_LIVE=yes), Settings, basic secrets-check
   - AC: uv project, src layout `receipts`, every Make target from CLAUDE.md §7 (stubs allowed but exit 0, except the live ones, which print "ask Tien first"), `.gitignore` (`.env`, `data/`, `.venv`, `eval/results/`), `.env.example` with every setting (MOCK_MODE=true), ruff/mypy/pytest/coverage config, `make verify-fast` (L1–L4) and `make verify` (L1–L5) exist (L3–L5 may be empty-pass for now), `.gitattributes` keeps `*.sh` and Makefile as LF, git init + first commit.
 - [ ] **T0.2b** Prove the hooks work · owner: claude · deps: T0.2 · V: L1 L2
