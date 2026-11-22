@@ -35,7 +35,10 @@ A browser extension, fetching posts from X by URL (needs X's API), user accounts
 
 ```python
 ClaimType = Literal["price","change","mcap","total_mcap","btc_dominance","fear_greed",
-                    "rank","ath","altseason","rwa_avg_price","rwa_premium","forecast"]
+                    "rank","ath","altseason","rwa_avg_price","rwa_premium","forecast","other"]
+# "other" (decided 2026-11-22): a numeric crypto claim of a shape v1 does not check (threshold
+# "falls under $80K", intraday low/high, weekly close, odd window "35 hours", % change of total
+# market cap). It is extracted so the user sees it, and is always cant_check (unsupported_claim).
 Window = Literal["24h","7d","30d"]
 Verdict = Literal["correct","roughly_right","outdated","wrong","cant_check"]
 
@@ -49,6 +52,7 @@ class Claim(BaseModel):
     window: Window | None = None # change only
     approx: bool = False         # "about", "around", "nearly", "~"
     as_of: date | None = None    # explicit date in text overrides written_at
+    index_source: str | None = None  # fear_greed only: provider named in the text (e.g. "Alternative.me")
 
 class Evidence(BaseModel):
     endpoint: str; params: dict; fetched_at: str
@@ -60,7 +64,7 @@ class CheckResult(BaseModel):
     claimed_display: str; actual_display: str; diff_display: str
     today_display: str | None    # for outdated
     rule: str                    # human sentence, e.g. "±0.5% correct, ±3% roughly right"
-    reason: str | None           # for cant_check: forecast | plan | unknown_subject | no_data
+    reason: str | None           # for cant_check: forecast | plan | unknown_subject | no_data | unsupported_claim | different_index
     evidence: list[Evidence]
 
 class Receipt(BaseModel):
@@ -108,13 +112,14 @@ Order of results = order of spans in the text.
 | mcap | % diff | ≤ 2% | ≤ 8% | |
 | total_mcap | % diff | ≤ 2% | ≤ 8% | |
 | btc_dominance | point diff | ≤ 0.5 | ≤ 2 | |
-| fear_greed | point diff | ≤ 3 | ≤ 8 | classification shown too |
+| fear_greed | point diff | ≤ 3 | ≤ 8 | classification shown too. If `index_source` names a provider other than CMC → `cant_check` (reason `different_index`); if no provider is named, compare with CMC and note that the claim may refer to another index (decided 2026-11-22) |
 | rank (P1) | exact | equal | ±1 | |
 | ath (P1) | % diff vs ATH price; "new ATH" claims check that the ATH date is within the window | ≤ 0.5% | ≤ 3% | price-performance-stats is Startup+ only: on Basic (our plan during judging) always `cant_check`, reason `plan` (decided 2026-11-22) |
 | altseason (P1) | point diff | ≤ 3 | ≤ 8 | |
 | rwa_avg_price (P1) | % diff vs `average_tokenized_price` | ≤ 0.5% | ≤ 2% | |
 | rwa_premium (P1) | bps diff, issuer token vs average | ≤ 25 bps | ≤ 75 bps | unit hygiene: per-gram gold → per oz |
 | forecast | — | — | — | always `cant_check` (reason `forecast`) |
+| other | — | — | — | always `cant_check` (reason `unsupported_claim`); keeps the consistency rule from withholding posts whose only numbers are unsupported shapes |
 
 Anything outside "roughly right" is `wrong`. Tolerances live in settings and appear verbatim in `rule`.
 

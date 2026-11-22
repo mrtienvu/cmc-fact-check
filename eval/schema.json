@@ -22,6 +22,18 @@
           "default": null,
           "title": "As Of"
         },
+        "index_source": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Index Source"
+        },
         "issuer": {
           "anyOf": [
             {
@@ -64,7 +76,8 @@
             "altseason",
             "rwa_avg_price",
             "rwa_premium",
-            "forecast"
+            "forecast",
+            "other"
           ],
           "title": "Type",
           "type": "string"
@@ -114,7 +127,7 @@
     }
   },
   "additionalProperties": false,
-  "description": "One labelled sample. Verdicts are against the frozen demo-day fixtures.",
+  "description": "One labelled sample. Verdicts are against the frozen fixture set named in `fixture`.",
   "properties": {
     "expected_claims": {
       "items": {
@@ -149,6 +162,12 @@
       "default": false,
       "title": "Expected Withheld",
       "type": "boolean"
+    },
+    "fixture": {
+      "default": "demo",
+      "pattern": "^(demo|real-\\d{4}-\\d{2}-\\d{2})$",
+      "title": "Fixture",
+      "type": "string"
     },
     "id": {
       "pattern": "^[a-z]+-[a-z0-9]+$",

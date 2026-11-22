@@ -46,6 +46,8 @@ def test_each_pattern_detects(line: str, kind: str) -> None:
         "Bearer ",
         "pattern \\d{8,10}:[A-Za-z0-9_-]{35}",
         "price 97000.12 at 2026-11-22",
+        'headers={"X-CMC_PRO_API_KEY": self.api_key}',
+        "CMC_API_KEY = settings.cmc_api_key",
     ],
 )
 def test_clean_lines_are_not_flagged(line: str) -> None:

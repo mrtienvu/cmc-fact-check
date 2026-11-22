@@ -15,7 +15,7 @@ define live_guard
 endef
 
 .PHONY: help install lint format test golden eval eval-report smoke verify-fast verify \
-        run bot mcp mcp-http snapshot probe eval-live secrets-check install-hooks fixtures-freeze \
+        run bot mcp mcp-http snapshot probe eval-live secrets-check install-hooks fixtures-freeze fixtures-freeze-real fixtures-freeze-real-daily \
         coverage-gates
 
 help: ## List targets
@@ -91,6 +91,14 @@ probe: ## LIVE: one call per CMC endpoint
 snapshot: ## LIVE: snapshot job
 	$(live_guard)
 	@echo "snapshot: not built yet (T1.11)"
+
+fixtures-freeze-real: ## LIVE: freeze real CMC data for real eval samples (~60 credits)
+	$(live_guard)
+	$(RUN) python -m receipts.cmc.freeze_real
+
+fixtures-freeze-real-daily: ## LIVE: refetch only the daily series of today's real freeze (~7 credits)
+	$(live_guard)
+	$(RUN) python -m receipts.cmc.freeze_real --daily-only
 
 eval-live: ## LIVE: eval with the real LLM
 	$(live_guard)

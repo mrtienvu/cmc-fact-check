@@ -57,9 +57,29 @@ def test_mix_and_holdout() -> None:
         "injection" if x.source_type == "injection" and x.origin != "prototype" else x.origin
         for x in s
     )
-    assert origins == {"prototype": 5, "synthetic": 25, "injection": 10}
-    assert sum(x.split == "holdout" for x in s) == 15
+    assert origins["prototype"] == 5
+    assert origins["synthetic"] == 25
+    assert origins["injection"] == 10
+    assert origins["real"] >= 25
     assert not any(x.split == "holdout" for x in s if x.origin == "prototype")
+    for group in ("synthetic", "injection", "real"):
+        members = [
+            x
+            for x in s
+            if (x.source_type == "injection") == (group == "injection")
+            and x.origin == ("synthetic" if group == "injection" else group)
+        ]
+        share = sum(x.split == "holdout" for x in members) / len(members)
+        assert 0.2 <= share <= 0.5, (group, share)
+
+
+FIXTURES = Path(__file__).resolve().parents[2] / "src" / "receipts" / "cmc" / "fixtures"
+
+
+def test_fixture_sets_exist_and_real_samples_use_real_data() -> None:
+    for x in samples():
+        assert (FIXTURES / x.fixture / "dataset.json").is_file(), x.fixture
+        assert (x.origin == "real") == x.fixture.startswith("real-"), x.id
 
 
 def test_every_verdict_class_is_covered() -> None:

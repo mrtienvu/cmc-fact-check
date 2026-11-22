@@ -25,6 +25,7 @@ ClaimType = Literal[
     "rwa_avg_price",
     "rwa_premium",
     "forecast",
+    "other",
 ]
 Verdict = Literal["correct", "roughly_right", "outdated", "wrong", "cant_check"]
 
@@ -43,10 +44,11 @@ class ExpectedClaim(BaseModel):
     window: Literal["24h", "7d", "30d"] | None = None
     approx: bool = False
     as_of: date | None = None
+    index_source: str | None = None  # fear_greed only: provider named in the text
 
 
 class EvalSample(BaseModel):
-    """One labelled sample. Verdicts are against the frozen demo-day fixtures."""
+    """One labelled sample. Verdicts are against the frozen fixture set named in `fixture`."""
 
     model_config = ConfigDict(extra="forbid")
 
@@ -54,6 +56,7 @@ class EvalSample(BaseModel):
     source_type: Literal["tweet", "ai_answer", "article", "telegram", "injection"]
     origin: Literal["real", "synthetic", "prototype"]
     split: Literal["dev", "holdout"]
+    fixture: str = Field(default="demo", pattern=r"^(demo|real-\d{4}-\d{2}-\d{2})$")
     written_at: date
     text: str = Field(min_length=1)
     expected_claims: list[ExpectedClaim]

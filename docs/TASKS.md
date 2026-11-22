@@ -26,9 +26,11 @@ Legend: `[ ]` todo · `[~]` in progress · `[x]` done · `[!]` blocked (say why)
   - AC: `make fixtures-freeze` builds `cmc/fixtures/demo/` (one consistent "today" + 35 days of daily history for the tracked symbols, F&G history, global metrics, RWA demo assets) from probe data plus documented synthetic fill-ins; a README in that folder explains what's real and what's filled in.
 - [x] **T0.7** Eval schema + 25 synthetic + 10 injection samples + the 5 prototype samples · owner: claude · deps: T0.6 · V: L1 — done 2026-11-22: 40 samples, 15 holdout, labels with arithmetic in `notes` (proposed; Tien to review)
   - AC: `eval/dataset.jsonl` valid against `eval/schema.json`; 15 samples tagged holdout; a validation test passes.
-- [ ] **T0.8** Collect 25 real samples into `eval/inbox.md` (text, date, source type, link) · owner: tien · deps: —
+- [~] **T0.8** Collect 25 real samples into `eval/inbox.md` (text, date, source type, link) · owner: tien · deps: —
   - AC: at least 10 X posts, 5 chatbot answers (include CMC AI), 5 Telegram/news, 5 of your choice.
-- [ ] **T0.9** Label the real samples (Claude proposes, Tien confirms) · owner: claude · deps: T0.7 T0.8
+  - 2026-11-22: 25 in (18 article, 4 telegram, 3 ai_answer). **Missing: 10 tweets, 2+ chatbot answers** (Tien adding). #19 wording must be confirmed from the page.
+- [~] **T0.9** Label the real samples (Claude proposes, Tien confirms) · owner: claude · deps: T0.7 T0.8
+  - 2026-11-22: 25 real samples labelled as **proposals** against real frozen CMC data (`fixtures/real-2026-11-22`); waiting for Tien's confirmation + the missing tweets/chatbot answers.
   - AC: 60 samples total, each with a confirmed label; label decisions logged in DEVLOG.
 
 ## M1 · Deterministic core (no AI) — by Fri 27 Nov

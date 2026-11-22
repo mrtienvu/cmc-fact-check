@@ -32,7 +32,8 @@ PATTERNS: dict[str, re.Pattern[str]] = {
     "bearer_token": re.compile(r"Bearer\s+[A-Za-z0-9._~+/=-]{16,}"),
     "secret_assignment": re.compile(
         r"(?:CMC_API_KEY|LLM_API_KEY|TELEGRAM_BOT_TOKEN|X-CMC_PRO_API_KEY)"
-        r"[\"']?\s*[:=]\s*[\"']?[A-Za-z0-9_\-:.]{8,}"
+        # value must not be code reading the secret from an object (self.api_key, settings.x)
+        r"[\"']?\s*[:=]\s*[\"']?(?!(?:self|settings)\.)[A-Za-z0-9_\-:.]{8,}"
     ),
 }
 
