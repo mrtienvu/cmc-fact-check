@@ -41,6 +41,8 @@ src = ["src", "tests", "eval"]
 [tool.ruff.lint]
 select = ["E", "F", "W", "I", "B", "UP", "SIM", "RUF", "S", "PT", "C4"]
 ignore = []
+# U+2212 MINUS SIGN is the required display minus (CLAUDE.md §9 / T1.1), not a typo.
+allowed-confusables = ["−"]
 
 [tool.ruff.lint.per-file-ignores]
 "tests/**" = ["S101", "S603", "S607"]
