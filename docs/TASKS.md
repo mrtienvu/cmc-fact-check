@@ -43,8 +43,9 @@ Legend: `[ ]` todo · `[~]` in progress · `[x]` done · `[!]` blocked (say why)
   - AC: respx tests for 200, the 1006 plan error, 429 retry-after, a network error; a test asserts the key never appears in the log rows.
   - Done 2026-11-22 (split T1.3a client / T1.3b fixtures): `cmc/client.py` + `cmc/fixtures_source.py`; `build_client()`; `CMC_FIXTURE_SET` (demo | real-2026-11-22).
 - [x] **T1.4** Store: schema (api_log, snapshots, receipts), idempotent migrations · owner: claude · deps: T0.2 · V: L1 L2 — done 2026-11-22: `store/db.py`, numbered migrations, key-stripping api_log, nearest-snapshot lookup
-- [ ] **T1.5** `resolve/entities.py` + `resolve/timing.py` · owner: claude · deps: T1.3 · V: L1 L2 (timing 100% branch)
+- [x] **T1.5** `resolve/entities.py` + `resolve/timing.py` · owner: claude · deps: T1.3 · V: L1 L2 (timing 100% branch)
   - AC: symbol/name/alias → id (BTC, "bitcoin", "Bitcoin"); ambiguous symbols resolved by rank with a note; windows for today/past; `as_of` override.
+  - Done 2026-11-22: rule-A query plans (hourly ≤30 d, D/D+1 daily ≤365 d, beyond_lookback, future), change plans, window phrases; alias table + 0-credit map lookups; timing 100% branch.
 - [ ] **T1.6** Checkers P0: price, change, mcap, total_mcap, btc_dominance, fear_greed, forecast · owner: claude · deps: T1.1 T1.5 · V: L1 L2 (100% branch) L3
   - AC: SPEC §5–§6 exactly, including outdated, wrong direction, approx, and plan → cant_check; `rule` text generated from the tolerance table.
 - [ ] **T1.7** Guard `sanitize()` · owner: claude · deps: T1.2 · V: L1 L2
