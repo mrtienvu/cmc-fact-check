@@ -1,0 +1,226 @@
+"""Async CoinMarketCap client: TTL cache, api_log, typed plan errors, MOCK_MODE.
+
+Only endpoints recorded in docs/CMC_API_NOTES.md are called. Every call (cache hits included)
+gets an api_log row whose id becomes the Evidence `call_id`. Plan errors (CLAUDE.md §4.12) raise
+`PlanError`; the checkers turn that into a snapshot lookup or `cant_check` (reason `plan`).
+"""
+
+from __future__ import annotations
+
+import asyncio
+import sqlite3
+import time
+from collections.abc import Awaitable, Callable
+from dataclasses import dataclass
+from datetime import UTC, datetime
+from typing import Any, Protocol
+
+import httpx
+
+from receipts.config import Settings
+from receipts.models import Evidence, ServedFrom
+from receipts.secrets_scan import PATTERNS
+from receipts.store import db
+
+KEY_HEADER = "X-CMC_PRO_API_KEY"
+PLAN_HTTP = {401, 402, 403}
+PLAN_CODES = {1001, 1002, 1003, 1004, 1005, 1006, 1007, 1009, 1010, 1014}
+RATE_CODES = {1008, 1011}
+MAX_RETRY_WAIT_S = 5.0
+LOOKBACK_MARKER = "plan allows"  # [probe] 400 "Your plan allows 12 months of historical access"
+
+# SPEC §9 cache TTLs (seconds), matched by path prefix; first match wins.
+TTLS: list[tuple[str, int]] = [
+    ("/v1/cryptocurrency/map", 24 * 3600),
+    ("/v5/real-world-assets/map", 24 * 3600),
+    ("/v3/fear-and-greed/latest", 600),
+    ("/v3/cryptocurrency/quotes/historical", 24 * 3600),
+    ("/v1/global-metrics/quotes/historical", 24 * 3600),
+    ("/v3/fear-and-greed/historical", 24 * 3600),
+    ("/v5/real-world-assets/quotes/historical", 24 * 3600),
+    ("/v1/altcoin-season-index", 600),
+]
+DEFAULT_TTL = 60
+
+
+class CmcError(Exception):
+    """Base class for CMC client errors."""
+
+
+class PlanError(CmcError):
+    """The plan (or rate/credit limit) blocks this call. Never guess: fall back or cant_check."""
+
+    def __init__(self, http_status: int, error_code: int | None, message: str) -> None:
+        super().__init__(f"CMC plan error {http_status}/{error_code}: {message}")
+        self.http_status, self.error_code, self.message = http_status, error_code, message
+
+
+class CmcUnavailable(CmcError):
+    """Network failure or server error; the data could not be fetched."""
+
+
+@dataclass(frozen=True)
+class CmcResponse:
+    """Response `data` plus the evidence for it."""
+
+    data: Any
+    evidence: Evidence
+
+
+class FixtureSource(Protocol):
+    """Serves CMC-shaped (status_code, body) pairs in MOCK_MODE."""
+
+    def respond(self, path: str, params: dict[str, str]) -> tuple[int, dict[str, Any]]: ...
+
+
+def ttl_for(path: str) -> int:
+    """Cache lifetime for an endpoint (SPEC §9)."""
+    return next((ttl for prefix, ttl in TTLS if path.startswith(prefix)), DEFAULT_TTL)
+
+
+def parse_error_code(status: Any) -> int | None:
+    """`status.error_code` is a string on v3/v5 and an int elsewhere [probe]."""
+    raw = status.get("error_code") if isinstance(status, dict) else None
+    try:
+        return None if raw is None else int(str(raw))
+    except ValueError:
+        return None
+
+
+def classify(http_status: int, body: Any) -> CmcError | None:
+    """Return the error a response represents, or None if it is a success."""
+    status = body.get("status") if isinstance(body, dict) else None
+    code = parse_error_code(status)
+    message = str((status or {}).get("error_message") or "") if isinstance(status, dict) else ""
+    if http_status == 200 and code in (None, 0):
+        return None
+    if http_status in PLAN_HTTP or code in PLAN_CODES:
+        return PlanError(http_status, code, message)
+    if http_status == 429 or code in RATE_CODES:
+        return PlanError(http_status, code, message or "rate limited")
+    if http_status == 400 and LOOKBACK_MARKER in message.lower():
+        return PlanError(http_status, code, message)
+    return CmcUnavailable(f"CMC error {http_status}/{code}: {message}")
+
+
+def scrub(text: str, secret: str = "") -> str:
+    """Remove the configured key and anything secret-looking from a message (CLAUDE.md §4.2)."""
+    if secret:
+        text = text.replace(secret, "<redacted>")
+    for rx in PATTERNS.values():
+        text = rx.sub("<redacted>", text)
+    return text
+
+
+def _retry_after(resp: httpx.Response) -> float:
+    try:
+        return float(resp.headers.get("Retry-After", "60"))
+    except ValueError:
+        return 60.0
+
+
+class CmcClient:
+    """One client per process. Not thread-safe; use from one event loop."""
+
+    def __init__(
+        self,
+        settings: Settings,
+        *,
+        conn: sqlite3.Connection | None = None,
+        http: httpx.AsyncClient | None = None,
+        fixtures: FixtureSource | None = None,
+        clock: Callable[[], float] = time.monotonic,
+        sleep: Callable[[float], Awaitable[None]] = asyncio.sleep,
+    ) -> None:
+        self.settings, self.conn, self.fixtures = settings, conn, fixtures
+        self.http = http or httpx.AsyncClient(base_url=settings.cmc_base_url, timeout=20.0)
+        self._clock, self._sleep = clock, sleep
+        self._cache: dict[tuple[str, tuple[tuple[str, str], ...]], tuple[float, Any, int]] = {}
+        self.last_plan_error: str | None = None
+
+    async def get(self, path: str, params: dict[str, str] | None = None) -> CmcResponse:
+        """Fetch `data` for an endpoint, from cache, fixtures (MOCK_MODE) or the live API."""
+        params = {k: str(v) for k, v in (params or {}).items()}
+        key = (path, tuple(sorted(params.items())))
+        hit = self._cache.get(key)
+        if hit is not None and self._clock() - hit[0] < ttl_for(path):
+            return CmcResponse(hit[1], self._evidence(path, params, "cache", 0, 200))
+        served: ServedFrom = "fixture" if self.settings.mock_mode else "live"
+        try:
+            status, body = await self._fetch(path, params)
+        except httpx.HTTPError as exc:
+            self._evidence(path, params, served, 0, None, error="network")
+            raise CmcUnavailable(f"network error: {type(exc).__name__}") from exc
+        secret = self.settings.cmc_api_key.get_secret_value() if self.settings.cmc_api_key else ""
+        st = body.get("status") if isinstance(body, dict) else None
+        if isinstance(st, dict) and isinstance(st.get("error_message"), str):
+            body = body | {"status": st | {"error_message": scrub(st["error_message"], secret)}}
+        error = classify(status, body)
+        credits = self._credits(body)
+        code = parse_error_code(body.get("status") if isinstance(body, dict) else None)
+        evidence = self._evidence(path, params, served, credits, status, error=code)
+        if error is not None:
+            if isinstance(error, PlanError):
+                self.last_plan_error = f"{status}/{error.error_code}: {error.message}"
+            raise error
+        data = body.get("data")
+        self._cache[key] = (self._clock(), data, evidence.call_id)
+        return CmcResponse(data, evidence)
+
+    async def _fetch(self, path: str, params: dict[str, str]) -> tuple[int, Any]:
+        if self.settings.mock_mode:
+            if self.fixtures is None:
+                raise CmcUnavailable("MOCK_MODE is on but no fixture source is configured")
+            return self.fixtures.respond(path, params)
+        key = self.settings.cmc_api_key.get_secret_value() if self.settings.cmc_api_key else ""
+        headers = {KEY_HEADER: key}
+        resp = await self.http.get(path, params=params, headers=headers)
+        if resp.status_code == 429 and _retry_after(resp) <= MAX_RETRY_WAIT_S:
+            await self._sleep(_retry_after(resp))
+            resp = await self.http.get(path, params=params, headers=headers)
+        try:
+            body: Any = resp.json()
+        except ValueError:
+            body = {}
+        return resp.status_code, body
+
+    @staticmethod
+    def _credits(body: Any) -> int:
+        status = body.get("status") if isinstance(body, dict) else None
+        credits = status.get("credit_count") if isinstance(status, dict) else None
+        return credits if isinstance(credits, int) else 0
+
+    def _evidence(
+        self,
+        path: str,
+        params: dict[str, str],
+        served: ServedFrom,
+        credits: int,
+        http_status: int | None,
+        error: int | str | None = None,
+    ) -> Evidence:
+        now = datetime.now(UTC).isoformat(timespec="seconds")
+        call_id = 0
+        if self.conn is not None:
+            call_id = db.log_api_call(
+                self.conn,
+                ts=now,
+                endpoint=path,
+                params=params,
+                served_from=served,
+                http_status=http_status,
+                error_code=None if error is None else str(error),
+                credits=credits,
+            )
+        return Evidence(
+            endpoint=path,
+            params=dict(params),
+            fetched_at=now,
+            served_from=served,
+            credits=credits,
+            call_id=call_id,
+        )
+
+    async def aclose(self) -> None:
+        """Close the underlying HTTP client."""
+        await self.http.aclose()
