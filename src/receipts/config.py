@@ -20,6 +20,7 @@ class Settings(BaseSettings):
     cmc_api_key: SecretStr | None = None
     cmc_base_url: str = "https://pro-api.coinmarketcap.com"
     cmc_plan: str = "basic"
+    cmc_fixture_set: str = "demo"  # MOCK_MODE data: fixtures/<set>/ (demo | real-YYYY-MM-DD)
 
     # LLM (extraction only, OpenAI-compatible)
     llm_base_url: str = "https://api.openai.com/v1"

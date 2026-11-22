@@ -39,8 +39,9 @@ Legend: `[ ]` todo · `[~]` in progress · `[x]` done · `[!]` blocked (say why)
   - AC: $ (2 dp; 4 dp under $10), T/B/M, signed %, signed pts, signed bps, dates; the U+2212 minus; round-trip parse helpers for tests.
   - Done 2026-11-22: prototype formatters ported + index/rank; 47 tests, 100% branch.
 - [x] **T1.2** `models.py` per SPEC §3 · owner: claude · auto · V: L1 L2 — done 2026-11-22: + GuardReport/ExtractionReport defined (pending Tien OK), invariants as validators
-- [~] **T1.3** CMC client: async, TTL cache, api_log (key stripped), plan-error → typed `PlanError`, MOCK_MODE from `fixtures/demo` · owner: claude · deps: T0.6 T1.2 · V: L1 L2
+- [x] **T1.3** CMC client: async, TTL cache, api_log (key stripped), plan-error → typed `PlanError`, MOCK_MODE from `fixtures/demo` · owner: claude · deps: T0.6 T1.2 · V: L1 L2
   - AC: respx tests for 200, the 1006 plan error, 429 retry-after, a network error; a test asserts the key never appears in the log rows.
+  - Done 2026-11-22 (split T1.3a client / T1.3b fixtures): `cmc/client.py` + `cmc/fixtures_source.py`; `build_client()`; `CMC_FIXTURE_SET` (demo | real-2026-11-22).
 - [x] **T1.4** Store: schema (api_log, snapshots, receipts), idempotent migrations · owner: claude · deps: T0.2 · V: L1 L2 — done 2026-11-22: `store/db.py`, numbered migrations, key-stripping api_log, nearest-snapshot lookup
 - [ ] **T1.5** `resolve/entities.py` + `resolve/timing.py` · owner: claude · deps: T1.3 · V: L1 L2 (timing 100% branch)
   - AC: symbol/name/alias → id (BTC, "bitcoin", "Bitcoin"); ambiguous symbols resolved by rank with a note; windows for today/past; `as_of` override.

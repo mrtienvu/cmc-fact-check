@@ -224,3 +224,13 @@ class CmcClient:
     async def aclose(self) -> None:
         """Close the underlying HTTP client."""
         await self.http.aclose()
+
+
+def build_client(settings: Settings, conn: sqlite3.Connection | None = None) -> CmcClient:
+    """The app's client: in MOCK_MODE it serves the configured frozen fixture set."""
+    fixtures: FixtureSource | None = None
+    if settings.mock_mode:
+        from receipts.cmc.fixtures_source import DatasetFixtures
+
+        fixtures = DatasetFixtures.from_set(settings.cmc_fixture_set, plan=settings.cmc_plan)
+    return CmcClient(settings, conn=conn, fixtures=fixtures)
