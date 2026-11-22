@@ -1,0 +1,148 @@
+"""Tests for receipts.store.db (in-memory or tmp SQLite; no network)."""
+
+import sqlite3
+from datetime import UTC, date, datetime
+from decimal import Decimal
+from pathlib import Path
+
+import pytest
+
+from receipts.models import CheckResult, Claim, ExtractionReport, GuardReport, Receipt, summarize
+from receipts.store import db
+
+FAKE_KEY = "0123456789abcdef" * 2  # secrets-scan:allow (fake, hex32 shape)
+
+
+@pytest.fixture
+def conn() -> sqlite3.Connection:
+    return db.connect(":memory:")
+
+
+def tables(c: sqlite3.Connection) -> set[str]:
+    rows = c.execute("SELECT name FROM sqlite_master WHERE type='table'").fetchall()
+    return {r[0] for r in rows}
+
+
+def test_connect_creates_parent_dir_and_schema(tmp_path: Path) -> None:
+    path = tmp_path / "nested" / "receipts.db"
+    c = db.connect(path)
+    assert path.exists()
+    assert {"api_log", "snapshots", "receipts", "schema_version"} <= tables(c)
+    assert db.schema_version(c) == len(db.MIGRATIONS)
+
+
+def test_migrate_is_idempotent(tmp_path: Path) -> None:
+    path = tmp_path / "r.db"
+    db.connect(path).close()
+    c = db.connect(path)  # second open re-runs migrate()
+    assert db.migrate(c) == len(db.MIGRATIONS)
+    assert c.execute("SELECT COUNT(*) FROM schema_version").fetchone()[0] == len(db.MIGRATIONS)
+
+
+def test_strip_params() -> None:
+    params = {
+        "id": "1",
+        "CMC_PRO_API_KEY": "x",
+        "X-CMC_PRO_API_KEY": "x",
+        "Authorization": "Bearer y",
+        "bot_token": "z",
+        "note": f"k={FAKE_KEY}",
+    }
+    assert db.strip_params(params) == {"id": "1", "note": db.REDACTED}
+
+
+def test_log_api_call_strips_and_lists_newest_first(conn: sqlite3.Connection) -> None:
+    first = db.log_api_call(
+        conn,
+        ts="2026-11-22T12:00:00Z",
+        endpoint="/v1/a",
+        params={"id": 1},
+        served_from="live",
+        http_status=200,
+        error_code="0",
+        credits=1,
+        duration_ms=120,
+        check_id="r_abcd",
+    )
+    second = db.log_api_call(
+        conn,
+        ts="2026-11-22T12:00:01Z",
+        endpoint="/v2/b",
+        params={"api_key": FAKE_KEY, "q": FAKE_KEY},
+        served_from="cache",
+    )
+    assert second == first + 1
+    rows = db.recent_api_log(conn, limit=10)
+    assert [r["endpoint"] for r in rows] == ["/v2/b", "/v1/a"]
+    assert rows[0]["params"] == {"q": db.REDACTED}
+    assert rows[1]["credits"] == 1
+    assert rows[1]["check_id"] == "r_abcd"
+    assert len(db.recent_api_log(conn, limit=1)) == 1
+
+
+def test_key_never_reaches_the_table(conn: sqlite3.Connection) -> None:
+    db.log_api_call(
+        conn,
+        ts="t",
+        endpoint="/e",
+        params={"X-CMC_PRO_API_KEY": FAKE_KEY, "echo": FAKE_KEY},  # secrets-scan:allow (fake)
+        served_from="live",
+    )
+    dump = "\n".join(conn.iterdump())
+    assert FAKE_KEY not in dump
+
+
+def test_snapshots(conn: sqlite3.Connection) -> None:
+    assert db.snapshot_coverage(conn) == {"from": None, "to": None}
+    assert db.save_snapshot(conn, "quotes", "1", "2026-11-22T10:00:00+00:00", {"price": 1})
+    assert not db.save_snapshot(conn, "quotes", "1", "2026-11-22T10:00:00+00:00", {"price": 2})
+    db.save_snapshot(conn, "quotes", "1", "2026-11-22T11:00:00+00:00", {"price": 3})
+    db.save_snapshot(conn, "global", "", "2026-11-22T09:00:00+00:00", {"btc_dominance": 58})
+    at = datetime(2026, 11, 22, 10, 40, tzinfo=UTC)
+    near = db.nearest_snapshot(conn, "quotes", "1", at, max_seconds=3600)
+    assert near == {"taken_at": "2026-11-22T11:00:00+00:00", "payload": {"price": 3}}
+    assert db.nearest_snapshot(conn, "quotes", "1", at, max_seconds=60) is None
+    assert db.nearest_snapshot(conn, "quotes", "1027", at, max_seconds=99999) is None
+    assert db.snapshot_coverage(conn) == {
+        "from": "2026-11-22T09:00:00+00:00",
+        "to": "2026-11-22T11:00:00+00:00",
+    }
+
+
+def make_receipt(rid: str = "r_7Kq2mX") -> Receipt:
+    result = CheckResult(
+        claim=Claim(
+            span="BTC $97K", type="price", subject="BTC", value=Decimal("97000"), unit="usd"
+        ),
+        verdict="correct",
+        claimed_display="$97,000.00",
+        actual_display="$97,412.50",
+        diff_display="−0.42%",
+        rule="±0.5% correct, ±3% roughly right",
+    )
+    return Receipt(
+        id=rid,
+        text="BTC $97K",
+        cleaned_text="BTC $97K",
+        written_at=date(2026, 11, 22),
+        source="tweet",
+        checked_at="2026-11-22T12:00:00Z",
+        plan="basic",
+        guard=GuardReport(),
+        extraction=ExtractionReport(extractor="rules"),
+        results=[result],
+        summary=summarize([result]),
+        headline="1 correct",
+    )
+
+
+def test_receipts_round_trip_and_replace(conn: sqlite3.Connection) -> None:
+    r = make_receipt()
+    db.save_receipt(conn, r)
+    assert db.get_receipt(conn, r.id) == r
+    db.save_receipt(conn, r.model_copy(update={"headline": "updated"}))
+    loaded = db.get_receipt(conn, r.id)
+    assert loaded is not None
+    assert loaded.headline == "updated"
+    assert conn.execute("SELECT COUNT(*) FROM receipts").fetchone()[0] == 1
+    assert db.get_receipt(conn, "r_missing") is None
