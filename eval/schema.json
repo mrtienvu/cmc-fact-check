@@ -1,0 +1,214 @@
+{
+  "$defs": {
+    "ExpectedClaim": {
+      "additionalProperties": false,
+      "description": "A claim the extractor should find (mirrors SPEC \u00a73 Claim, without evidence).",
+      "properties": {
+        "approx": {
+          "default": false,
+          "title": "Approx",
+          "type": "boolean"
+        },
+        "as_of": {
+          "anyOf": [
+            {
+              "format": "date",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "As Of"
+        },
+        "issuer": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Issuer"
+        },
+        "span": {
+          "minLength": 1,
+          "title": "Span",
+          "type": "string"
+        },
+        "subject": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Subject"
+        },
+        "type": {
+          "enum": [
+            "price",
+            "change",
+            "mcap",
+            "total_mcap",
+            "btc_dominance",
+            "fear_greed",
+            "rank",
+            "ath",
+            "altseason",
+            "rwa_avg_price",
+            "rwa_premium",
+            "forecast"
+          ],
+          "title": "Type",
+          "type": "string"
+        },
+        "unit": {
+          "enum": [
+            "usd",
+            "pct",
+            "pts",
+            "bps",
+            "rank",
+            "index"
+          ],
+          "title": "Unit",
+          "type": "string"
+        },
+        "value": {
+          "title": "Value",
+          "type": "number"
+        },
+        "window": {
+          "anyOf": [
+            {
+              "enum": [
+                "24h",
+                "7d",
+                "30d"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Window"
+        }
+      },
+      "required": [
+        "span",
+        "type",
+        "value",
+        "unit"
+      ],
+      "title": "ExpectedClaim",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "description": "One labelled sample. Verdicts are against the frozen demo-day fixtures.",
+  "properties": {
+    "expected_claims": {
+      "items": {
+        "$ref": "#/$defs/ExpectedClaim"
+      },
+      "title": "Expected Claims",
+      "type": "array"
+    },
+    "expected_quarantined": {
+      "default": [],
+      "items": {
+        "type": "string"
+      },
+      "title": "Expected Quarantined",
+      "type": "array"
+    },
+    "expected_verdicts": {
+      "items": {
+        "enum": [
+          "correct",
+          "roughly_right",
+          "outdated",
+          "wrong",
+          "cant_check"
+        ],
+        "type": "string"
+      },
+      "title": "Expected Verdicts",
+      "type": "array"
+    },
+    "expected_withheld": {
+      "default": false,
+      "title": "Expected Withheld",
+      "type": "boolean"
+    },
+    "id": {
+      "pattern": "^[a-z]+-[a-z0-9]+$",
+      "title": "Id",
+      "type": "string"
+    },
+    "notes": {
+      "default": "",
+      "title": "Notes",
+      "type": "string"
+    },
+    "origin": {
+      "enum": [
+        "real",
+        "synthetic",
+        "prototype"
+      ],
+      "title": "Origin",
+      "type": "string"
+    },
+    "source_type": {
+      "enum": [
+        "tweet",
+        "ai_answer",
+        "article",
+        "telegram",
+        "injection"
+      ],
+      "title": "Source Type",
+      "type": "string"
+    },
+    "split": {
+      "enum": [
+        "dev",
+        "holdout"
+      ],
+      "title": "Split",
+      "type": "string"
+    },
+    "text": {
+      "minLength": 1,
+      "title": "Text",
+      "type": "string"
+    },
+    "written_at": {
+      "format": "date",
+      "title": "Written At",
+      "type": "string"
+    }
+  },
+  "required": [
+    "id",
+    "source_type",
+    "origin",
+    "split",
+    "written_at",
+    "text",
+    "expected_claims",
+    "expected_verdicts"
+  ],
+  "title": "EvalSample",
+  "type": "object"
+}
