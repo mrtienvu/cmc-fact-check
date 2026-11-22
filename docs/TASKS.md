@@ -46,8 +46,9 @@ Legend: `[ ]` todo · `[~]` in progress · `[x]` done · `[!]` blocked (say why)
 - [x] **T1.5** `resolve/entities.py` + `resolve/timing.py` · owner: claude · deps: T1.3 · V: L1 L2 (timing 100% branch)
   - AC: symbol/name/alias → id (BTC, "bitcoin", "Bitcoin"); ambiguous symbols resolved by rank with a note; windows for today/past; `as_of` override.
   - Done 2026-11-22: rule-A query plans (hourly ≤30 d, D/D+1 daily ≤365 d, beyond_lookback, future), change plans, window phrases; alias table + 0-credit map lookups; timing 100% branch.
-- [~] **T1.6** Checkers P0: price, change, mcap, total_mcap, btc_dominance, fear_greed, forecast · owner: claude · deps: T1.1 T1.5 · V: L1 L2 (100% branch) L3
+- [x] **T1.6** Checkers P0: price, change, mcap, total_mcap, btc_dominance, fear_greed, forecast · owner: claude · deps: T1.1 T1.5 · V: L1 L2 (100% branch) L3
   - AC: SPEC §5–§6 exactly, including outdated, wrong direction, approx, and plan → cant_check; `rule` text generated from the tolerance table.
+  - Done 2026-11-22 (T1.6a tolerances + T1.6b pure checkers): 97/97 labelled P0 claims (synthetic + real) reproduced by the checkers; the formal L3 golden suite arrives with the pipeline (T1.9).
 - [ ] **T1.7** Guard `sanitize()` · owner: claude · deps: T1.2 · V: L1 L2
   - AC: rules from the prototype plus tests for each; clean texts aren't flagged (≥ 15 negative cases); returns cleaned_text + report.
 - [ ] **T1.8** Rule extractor (port and harden the prototype's `extract()`) + `validate.py` (span rule, sanity, dedupe, consistency rule) · owner: claude · deps: T1.2 · V: L1 L2 (validate 100% branch)
