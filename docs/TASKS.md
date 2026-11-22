@@ -22,7 +22,7 @@ Legend: `[ ]` todo · `[~]` in progress · `[x]` done · `[!]` blocked (say why)
   - AC: for every endpoint in SPEC §6 and §9: path, params, identifier rules, plan availability (Basic vs Startup), credits, update/caching frequency, historical granularity and time convention, max lookback per plan, response fields used, plan-error shape. Sources linked. Facts reported by other teams marked "unverified" until T0.5.
 - [x] **T0.5** Live probe · owner: claude · live · deps: T0.1 T0.4 · V: L1 L2 — done 2026-11-22: 15 calls, 11 credits (Basic); results in CMC_API_NOTES §5; price-on-date convention needs Tien's decision
   - AC: `make probe` makes one call per endpoint (with the smallest params), saves stripped responses to `cmc/fixtures/probe/`, prints credits used; CMC_API_NOTES updated with confirmed / contradicted facts (e.g. whether historical quotes work on Startup and Basic; how far back).
-- [ ] **T0.6** Freeze demo-day fixtures · owner: claude · deps: T0.5 · V: L1 L2
+- [x] **T0.6** Freeze demo-day fixtures · owner: claude · deps: T0.5 · V: L1 L2 — done 2026-11-22: `cmc/freeze.py` → `fixtures/demo/dataset.json` (prototype values in real CMC shapes; hourly points for rule A) + README
   - AC: `make fixtures-freeze` builds `cmc/fixtures/demo/` (one consistent "today" + 35 days of daily history for the tracked symbols, F&G history, global metrics, RWA demo assets) from probe data plus documented synthetic fill-ins; a README in that folder explains what's real and what's filled in.
 - [ ] **T0.7** Eval schema + 25 synthetic + 10 injection samples + the 5 prototype samples · owner: claude · deps: T0.6 · V: L1
   - AC: `eval/dataset.jsonl` valid against `eval/schema.json`; 15 samples tagged holdout; a validation test passes.

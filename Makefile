@@ -81,7 +81,7 @@ mcp-http: ## MCP server, streamable HTTP
 	@echo "mcp-http: not built yet (T2.6)"
 
 fixtures-freeze: ## Rebuild frozen demo-day fixtures from probe data
-	@echo "fixtures-freeze: not built yet (T0.6)"
+	$(RUN) python -m receipts.cmc.freeze
 
 # ------------------------------------------------------------------ live (ask Tien first)
 probe: ## LIVE: one call per CMC endpoint
