@@ -1,0 +1,73 @@
+"""Tests for receipts.config."""
+
+from pathlib import Path
+
+import pytest
+
+from receipts.config import Settings, get_settings
+
+ENV_VARS = (
+    "MOCK_MODE",
+    "CMC_API_KEY",
+    "LLM_API_KEY",
+    "TELEGRAM_BOT_TOKEN",
+    "TRACKED_SYMBOLS",
+    "DB_PATH",
+)
+
+
+@pytest.fixture(autouse=True)
+def clean_env(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    """Isolate tests from the developer's real .env and environment."""
+    for var in ENV_VARS:
+        monkeypatch.delenv(var, raising=False)
+    monkeypatch.chdir(tmp_path)
+
+
+def test_defaults_are_safe_without_keys() -> None:
+    s = Settings()
+    assert s.mock_mode is True
+    assert s.cmc_api_key is None
+    assert s.llm_api_key is None
+    assert s.telegram_bot_token is None
+    assert s.db_path == Path("data/receipts.db")
+
+
+def test_env_overrides(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("MOCK_MODE", "false")
+    monkeypatch.setenv("DB_PATH", "other/x.db")
+    s = Settings()
+    assert s.mock_mode is False
+    assert s.db_path == Path("other/x.db")
+
+
+def test_secrets_are_masked_in_repr(monkeypatch: pytest.MonkeyPatch) -> None:
+    fake = "fake-key-value-for-test"
+    monkeypatch.setenv("CMC_API_KEY", fake)
+    s = Settings()
+    assert s.cmc_api_key is not None
+    assert s.cmc_api_key.get_secret_value() == fake
+    assert fake not in repr(s)
+    assert fake not in str(s.model_dump())
+
+
+def test_reads_dotenv_file(tmp_path: Path) -> None:
+    (tmp_path / ".env").write_text("MOCK_MODE=false\n", encoding="utf-8")
+    assert Settings().mock_mode is False
+
+
+@pytest.mark.parametrize(
+    ("raw", "expected"),
+    [("", []), ("btc, eth ,,sol", ["BTC", "ETH", "SOL"]), (" xaut ", ["XAUT"])],
+)
+def test_tracked_symbol_list(
+    monkeypatch: pytest.MonkeyPatch, raw: str, expected: list[str]
+) -> None:
+    monkeypatch.setenv("TRACKED_SYMBOLS", raw)
+    assert Settings().tracked_symbol_list() == expected
+
+
+def test_get_settings_is_cached() -> None:
+    get_settings.cache_clear()
+    assert get_settings() is get_settings()
+    get_settings.cache_clear()

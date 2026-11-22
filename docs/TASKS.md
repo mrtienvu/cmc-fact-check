@@ -1,0 +1,105 @@
+# Receipts — Task board
+
+Legend: `[ ]` todo · `[~]` in progress · `[x]` done · `[!]` blocked (say why)
+`owner: claude` → Claude Code runs it in the work loop (CLAUDE.md §6) · `owner: tien` → a human step; Claude stops and explains.
+`auto` → no "Proceed?" question (checks still run; still stops on failure) · `live` → needs Tien's yes for real API/LLM calls.
+**V:** the verification levels that must be green to close the task (CLAUDE.md §5: L1 lint, L2 unit, L3 golden, L4 eval, L5 smoke, L6 live).
+
+---
+
+## M0 · Setup, API truth, eval data — Sun 22 → Mon 23 Nov
+
+- [ ] **T0.1** Accounts: CMC API key, DoraHacks registration with the same email, Startup tier visible; ask the "keys during judging?" question in the DoraHacks Q&A · owner: tien
+  - AC: key in `.env` (pasted by Tien, never in chat).
+- [x] **T0.2** Scaffold the repo · owner: claude · auto · V: L1 L2 — done 2026-11-22: uv/src layout, all Make targets (live ones gated by CONFIRM_LIVE=yes), Settings, basic secrets-check
+  - AC: uv project, src layout `receipts`, every Make target from CLAUDE.md §7 (stubs allowed but exit 0, except the live ones, which print "ask Tien first"), `.gitignore` (`.env`, `data/`, `.venv`, `eval/results/`), `.env.example` with every setting (MOCK_MODE=true), ruff/mypy/pytest/coverage config, `make verify-fast` (L1–L4) and `make verify` (L1–L5) exist (L3–L5 may be empty-pass for now), `.gitattributes` keeps `*.sh` and Makefile as LF, git init + first commit.
+- [ ] **T0.2b** Prove the hooks work · owner: claude · deps: T0.2 · V: L1 L2
+  - AC: in a scratch branch, show each one firing: (1) an edit leaving a ruff error gets reported; (2) `cat .env` is blocked; (3) a deliberately failing test blocks `git commit`; (4) the Stop hook blocks finishing while that test fails, then allows it once fixed. Revert the scratch branch; record the results in DEVLOG. If a hook doesn't fire, stop and tell Tien (check with `/hooks`).
+- [ ] **T0.3** Secret scanning · owner: claude · auto · V: L1 L2
+  - AC: `make secrets-check` catches CMC-key-like strings, `sk-`, Telegram bot tokens (`\d{8,10}:[A-Za-z0-9_-]{35}`), `Bearer `; a test plants a fake key in a temp repo and proves detection; pre-commit hook installed.
+- [ ] **T0.4** Write `docs/CMC_API_NOTES.md` from the official docs · owner: claude · V: L1
+  - AC: for every endpoint in SPEC §6 and §9: path, params, identifier rules, plan availability (Basic vs Startup), credits, update/caching frequency, historical granularity and time convention, max lookback per plan, response fields used, plan-error shape. Sources linked. Facts reported by other teams marked "unverified" until T0.5.
+- [ ] **T0.5** Live probe · owner: claude · live · deps: T0.1 T0.4 · V: L1 L2
+  - AC: `make probe` makes one call per endpoint (with the smallest params), saves stripped responses to `cmc/fixtures/probe/`, prints credits used; CMC_API_NOTES updated with confirmed / contradicted facts (e.g. whether historical quotes work on Startup and Basic; how far back).
+- [ ] **T0.6** Freeze demo-day fixtures · owner: claude · deps: T0.5 · V: L1 L2
+  - AC: `make fixtures-freeze` builds `cmc/fixtures/demo/` (one consistent "today" + 35 days of daily history for the tracked symbols, F&G history, global metrics, RWA demo assets) from probe data plus documented synthetic fill-ins; a README in that folder explains what's real and what's filled in.
+- [ ] **T0.7** Eval schema + 25 synthetic + 10 injection samples + the 5 prototype samples · owner: claude · deps: T0.6 · V: L1
+  - AC: `eval/dataset.jsonl` valid against `eval/schema.json`; 15 samples tagged holdout; a validation test passes.
+- [ ] **T0.8** Collect 25 real samples into `eval/inbox.md` (text, date, source type, link) · owner: tien · deps: —
+  - AC: at least 10 X posts, 5 chatbot answers (include CMC AI), 5 Telegram/news, 5 of your choice.
+- [ ] **T0.9** Label the real samples (Claude proposes, Tien confirms) · owner: claude · deps: T0.7 T0.8
+  - AC: 60 samples total, each with a confirmed label; label decisions logged in DEVLOG.
+
+## M1 · Deterministic core (no AI) — by Fri 27 Nov
+
+- [ ] **T1.1** `formatting.py` · owner: claude · auto · V: L1 L2 (100% branch)
+  - AC: $ (2 dp; 4 dp under $10), T/B/M, signed %, signed pts, signed bps, dates; the U+2212 minus; round-trip parse helpers for tests.
+- [ ] **T1.2** `models.py` per SPEC §3 · owner: claude · auto · V: L1 L2
+- [ ] **T1.3** CMC client: async, TTL cache, api_log (key stripped), plan-error → typed `PlanError`, MOCK_MODE from `fixtures/demo` · owner: claude · deps: T0.6 T1.2 · V: L1 L2
+  - AC: respx tests for 200, the 1006 plan error, 429 retry-after, a network error; a test asserts the key never appears in the log rows.
+- [ ] **T1.4** Store: schema (api_log, snapshots, receipts), idempotent migrations · owner: claude · deps: T0.2 · V: L1 L2
+- [ ] **T1.5** `resolve/entities.py` + `resolve/timing.py` · owner: claude · deps: T1.3 · V: L1 L2 (timing 100% branch)
+  - AC: symbol/name/alias → id (BTC, "bitcoin", "Bitcoin"); ambiguous symbols resolved by rank with a note; windows for today/past; `as_of` override.
+- [ ] **T1.6** Checkers P0: price, change, mcap, total_mcap, btc_dominance, fear_greed, forecast · owner: claude · deps: T1.1 T1.5 · V: L1 L2 (100% branch) L3
+  - AC: SPEC §5–§6 exactly, including outdated, wrong direction, approx, and plan → cant_check; `rule` text generated from the tolerance table.
+- [ ] **T1.7** Guard `sanitize()` · owner: claude · deps: T1.2 · V: L1 L2
+  - AC: rules from the prototype plus tests for each; clean texts aren't flagged (≥ 15 negative cases); returns cleaned_text + report.
+- [ ] **T1.8** Rule extractor (port and harden the prototype's `extract()`) + `validate.py` (span rule, sanity, dedupe, consistency rule) · owner: claude · deps: T1.2 · V: L1 L2 (validate 100% branch)
+- [ ] **T1.9** Pipeline + golden tests: the 5 prototype samples give exactly the prototype's verdicts on demo fixtures · owner: claude · deps: T1.6 T1.7 T1.8 · V: L1 L2 L3
+- [ ] **T1.10** Eval runner (`make eval`, offline) + first baseline with the rules extractor · owner: claude · deps: T0.9 T1.9 · V: L1 L2 L3 L4
+  - AC: metrics per EVAL_PLAN §1; Markdown summary; baseline written **after Tien approves**.
+- [ ] **T1.11** Snapshot job + `make snapshot` (live) + fallback use in checkers · owner: claude · deps: T1.3 T1.4 · V: L1 L2
+- [ ] **T1.12** Start the snapshot job running on your machine or server (keep it running until judging ends) · owner: tien · deps: T1.11
+- [ ] **T1.13** Milestone review M1 (`/review M1`) · owner: tien
+  - AC: `make verify` green on Tien's machine; eval baseline numbers seen and approved.
+
+## M2 · AI extraction + interfaces — by Tue 1 Dec
+
+- [ ] **T2.1** LLM extractor with JSON schema, the prompt from SPEC §7, retry once, fallback to rules · owner: claude · deps: T1.8 · V: L1 L2 L3 L4
+  - AC: fake-LLM tests: valid output; invalid JSON → retry → rules fallback; an injection inside `<post>` doesn't change output; spans that aren't in the text get dropped.
+- [ ] **T2.2** Choose the LLM provider/model for dev and the public demo; put the key in `.env` and set a spend limit · owner: tien
+- [ ] **T2.3** `make eval-live` round 1 (≈60 calls) + prompt fixes until targets are met; record outputs · owner: claude · live · deps: T2.1 T2.2 · V: L4 L6
+  - AC: recall ≥ 0.90, precision ≥ 0.90 on the non-holdout split; new baseline approved by Tien.
+- [ ] **T2.4** P1 claim types: rank, ath, altseason, rwa_avg_price, rwa_premium (with gram→oz unit hygiene) · owner: claude · deps: T1.6 · V: L1 L2 L3 L4
+  - AC: add ≥ 10 eval samples for them; no regression on P0 metrics.
+- [ ] **T2.5** REST API + persistence of receipts + `/r/{id}` minimal HTML · owner: claude · deps: T1.9 · V: L1 L2 L5
+- [ ] **T2.6** MCP server `check_claims` (stdio + HTTP) · owner: claude · deps: T2.5 · V: L1 L2 L5
+  - AC: works in the MCP Inspector; README snippets for LibreChat and Claude Desktop.
+- [ ] **T2.7** Create the Telegram bot with BotFather; token into `.env` · owner: tien
+- [ ] **T2.8** Telegram bot (long polling) per SPEC §8 · owner: claude · deps: T2.5 T2.7 · V: L1 L2 L5
+  - AC: handler tests with fake updates (text, forwarded with a date, `/check` in a group, too long, rate limited); manual test by Tien.
+- [ ] **T2.9** Milestone review M2 · owner: tien
+  - AC: real check from the web API, MCP (LibreChat) and Telegram; eval numbers approved.
+
+## M3 · Web UI, deploy, polish — by Sat 5 Dec (feature freeze)
+
+- [ ] **T3.1** Port the prototype "Check a post" view onto the real API · owner: claude · deps: T2.5 · V: L1 L2 L5
+  - AC: the same layout and wording; samples from `/api/samples`; highlights by span; claim cards with evidence; reply + copy; textContent only; usable at 390 px.
+- [ ] **T3.2** "How claims are judged" (generated from the tolerance settings), "API & MCP", "API log", public receipt page styling · owner: claude · deps: T3.1 · V: L5
+- [ ] **T3.3** Status badge + plan-fallback banners; `DEMO_TOGGLES` (guard off) for the video only · owner: claude · deps: T3.1 · V: L5
+- [ ] **T3.4** Dockerfile + compose (web, bot, snapshot job) + health checks · owner: claude · deps: T2.8 · V: L5
+- [ ] **T3.5** Choose a deploy target and create the account; set secrets on the platform · owner: tien
+- [ ] **T3.6** Deploy + post-deploy smoke against the public URL · owner: claude · deps: T3.4 T3.5 · live · V: L5 L6
+- [ ] **T3.7** Bug bash on desktop + phone + Telegram; file bugs as T3.x-bug · owner: tien
+- [ ] **T3.8** Fix bugs found in T3.7 · owner: claude
+- [ ] **T3.9** Milestone review M3 = **feature freeze** · owner: tien
+
+## M4 · Submission — Sun 6 → Tue 8 Dec (hard deadline 10 Dec 06:59 Bangkok)
+
+- [ ] **T4.1** `make eval-report` → `docs/EVAL_RESULTS.md` (incl. holdout) · owner: claude · V: L4
+- [ ] **T4.2** README for judges (SPEC §12) with an architecture diagram (mermaid), a demo GIF, quick start in MOCK_MODE · owner: claude
+- [ ] **T4.3** "What the API enabled / where it got in the way" from DEVLOG · owner: claude drafts, tien edits
+- [ ] **T4.4** Basic-plan rehearsal: force plan errors and confirm graceful verdicts and snapshot use · owner: claude · V: L5
+- [ ] **T4.5** `/submission-check` all green · owner: claude
+- [ ] **T4.6** Make the repo public (rotate keys if they ever touched history) · owner: tien
+- [ ] **T4.7** Record the demo video (script in TIEN_PLAN §5) · owner: tien
+- [ ] **T4.8** DoraHacks submission + X post #BuildwithCMC · owner: tien
+
+## M5 · Judging — 10 → 25 Dec
+- [ ] **T5.1** Daily uptime check of web + bot; no risky deploys · owner: tien
+- [ ] **T5.2** Answer judge questions on DoraHacks · owner: tien
+
+## Stretch (only after T3.9)
+- [ ] S1 Browser bookmarklet: select text on any page → open Receipts prefilled.
+- [ ] S2 Claim types: 24h volume, supply, ETF flows.
+- [ ] S3 Public "leaderboard" of checked accounts (needs care, so skip by default).

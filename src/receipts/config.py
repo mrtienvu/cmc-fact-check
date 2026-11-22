@@ -1,0 +1,53 @@
+"""Application settings, loaded from the environment and `.env` (see `.env.example`)."""
+
+from functools import lru_cache
+from pathlib import Path
+
+from pydantic import Field, SecretStr
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+
+class Settings(BaseSettings):
+    """All runtime settings. Secrets are `SecretStr` so they never show up in reprs or logs."""
+
+    model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8", extra="ignore")
+
+    # Mode
+    mock_mode: bool = True
+    demo_toggles: bool = False
+
+    # CoinMarketCap
+    cmc_api_key: SecretStr | None = None
+    cmc_base_url: str = "https://pro-api.coinmarketcap.com"
+    cmc_plan: str = "startup"
+
+    # LLM (extraction only, OpenAI-compatible)
+    llm_base_url: str = "https://api.openai.com/v1"
+    llm_api_key: SecretStr | None = None
+    llm_model: str = "gpt-4o-mini"
+
+    # Telegram
+    telegram_bot_token: SecretStr | None = None
+
+    # Web / storage
+    base_url: str = "http://localhost:8000"
+    db_path: Path = Path("data/receipts.db")
+
+    # Snapshots
+    tracked_symbols: str = ""  # comma-separated; empty = top 50 by market cap + RWA demo assets
+    snapshot_interval_min: int = Field(default=15, ge=1)
+
+    # Limits
+    max_text_chars: int = Field(default=4000, ge=1)
+    api_rate_limit_per_min: int = Field(default=20, ge=1)
+    bot_rate_limit_per_min: int = Field(default=10, ge=1)
+
+    def tracked_symbol_list(self) -> list[str]:
+        """Return `tracked_symbols` as an upper-cased list with blanks removed."""
+        return [s.strip().upper() for s in self.tracked_symbols.split(",") if s.strip()]
+
+
+@lru_cache(maxsize=1)
+def get_settings() -> Settings:
+    """Return the process-wide settings (cached)."""
+    return Settings()

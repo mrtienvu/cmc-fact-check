@@ -1,0 +1,106 @@
+# Receipts — make targets (CLAUDE.md §7). Stubs print which task implements them.
+SHELL := /bin/bash
+.DEFAULT_GOAL := help
+UV ?= uv
+RUN := $(UV) run --quiet
+
+# Modules that must keep 100% branch coverage (CLAUDE.md §4.14). Checked only once they exist.
+GATED := src/receipts/formatting.py src/receipts/resolve/timing.py src/receipts/extract/validate.py
+GATED_DIRS := src/receipts/check
+COV_MIN := 85
+
+# Secret patterns (T0.3 hardens these and adds tests).
+SECRET_RE := [0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}|sk-[A-Za-z0-9_-]{20,}|[0-9]{8,10}:[A-Za-z0-9_-]{35}|Bearer [A-Za-z0-9._~+/-]{20,}
+
+define live_guard
+	@if [ "$$CONFIRM_LIVE" != "yes" ]; then \
+	  echo "$@ makes LIVE calls. Ask Tien first, then run: CONFIRM_LIVE=yes make $@"; exit 1; fi
+endef
+
+.PHONY: help install lint format test golden eval eval-report smoke verify-fast verify \
+        run bot mcp mcp-http snapshot probe eval-live secrets-check fixtures-freeze coverage-gates
+
+help: ## List targets
+	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-16s %s\n", $$1, $$2}'
+
+install: ## Install deps (incl. dev) into .venv
+	$(UV) sync
+
+# ------------------------------------------------------------------ L1–L5
+lint: ## L1: ruff (lint + format check) + mypy --strict
+	$(RUN) ruff check src tests eval
+	$(RUN) ruff format --check src tests eval
+	$(RUN) mypy src
+
+format: ## Auto-format and fix
+	$(RUN) ruff format src tests eval
+	$(RUN) ruff check --fix src tests eval
+
+test: ## L2: pytest with coverage gates
+	$(RUN) pytest -q -m "not golden" --cov --cov-report=term --cov-fail-under=$(COV_MIN)
+	@$(MAKE) -s coverage-gates
+
+coverage-gates: ## 100% branch coverage on gated modules (those that exist)
+	@files="$$(for f in $(GATED); do [ -f $$f ] && echo $$f; done; \
+	  for d in $(GATED_DIRS); do [ -d $$d ] && find $$d -name '*.py' ! -name '__init__.py'; done)"; \
+	if [ -z "$$files" ]; then echo "coverage-gates: no gated modules yet"; exit 0; fi; \
+	inc="$$(echo $$files | tr ' ' ',')"; \
+	$(RUN) coverage report --include="$$inc" --fail-under=100 && echo "coverage-gates: 100% OK"
+
+golden: ## L3: prototype samples on frozen fixtures
+	@$(RUN) pytest -q -m golden tests/golden; rc=$$?; \
+	if [ $$rc -eq 5 ]; then echo "golden: no golden tests yet (T1.9)"; exit 0; fi; exit $$rc
+
+eval: ## L4: offline eval vs eval/baseline.json
+	@if [ -f eval/run_eval.py ]; then $(RUN) python eval/run_eval.py --offline; \
+	else echo "eval: runner not built yet (T1.10)"; fi
+
+eval-report: ## Write docs/EVAL_RESULTS.md
+	@echo "eval-report: not built yet (T4.1)"
+
+smoke: ## L5: app in MOCK_MODE — API, /r/{id}, status, MCP, bot
+	@if [ -f tests/smoke/run_smoke.py ]; then MOCK_MODE=true $(RUN) python tests/smoke/run_smoke.py; \
+	else echo "smoke: nothing to smoke-test yet (T2.5+)"; fi
+
+verify-fast: lint test golden eval ## L1–L4
+	@echo "verify-fast: GREEN"
+
+verify: verify-fast smoke ## L1–L5
+	@echo "verify: GREEN"
+
+# ------------------------------------------------------------------ apps
+run: ## Web + API (respects MOCK_MODE)
+	@echo "run: not built yet (T2.5)"
+
+bot: ## Telegram bot (long polling)
+	@echo "bot: not built yet (T2.8)"
+
+mcp: ## MCP server, stdio
+	@echo "mcp: not built yet (T2.6)"
+
+mcp-http: ## MCP server, streamable HTTP
+	@echo "mcp-http: not built yet (T2.6)"
+
+fixtures-freeze: ## Rebuild frozen demo-day fixtures from probe data
+	@echo "fixtures-freeze: not built yet (T0.6)"
+
+# ------------------------------------------------------------------ live (ask Tien first)
+probe: ## LIVE: one call per CMC endpoint
+	$(live_guard)
+	@echo "probe: not built yet (T0.5)"
+
+snapshot: ## LIVE: snapshot job
+	$(live_guard)
+	@echo "snapshot: not built yet (T1.11)"
+
+eval-live: ## LIVE: eval with the real LLM
+	$(live_guard)
+	@echo "eval-live: not built yet (T2.3)"
+
+# ------------------------------------------------------------------ safety
+secrets-check: ## Scan tracked + untracked (non-ignored) files for secret-like strings
+	@hits="$$(git ls-files -co --exclude-standard -z 2>/dev/null \
+	  | xargs -0 -r grep -nIE '$(SECRET_RE)' 2>/dev/null || true)"; \
+	if [ -n "$$hits" ]; then echo "secrets-check: FOUND possible secrets:"; \
+	  echo "$$hits" | cut -c1-120 | sed -E 's/($(SECRET_RE))/<redacted>/g'; exit 1; fi; \
+	echo "secrets-check: OK"
