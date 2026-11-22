@@ -38,6 +38,10 @@ class Settings(BaseSettings):
     tracked_symbols: str = ""  # comma-separated; empty = top 50 by market cap + RWA demo assets
     snapshot_interval_min: int = Field(default=60, ge=1)
 
+    # Verdict tolerances: JSON overrides of check/tolerances.DEFAULTS
+    # e.g. TOLERANCE_OVERRIDES={"price":{"correct":0.4}}
+    tolerance_overrides: dict[str, dict[str, float]] = {}
+
     # Limits
     max_text_chars: int = Field(default=4000, ge=1)
     api_rate_limit_per_min: int = Field(default=20, ge=1)
