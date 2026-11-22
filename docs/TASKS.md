@@ -49,8 +49,9 @@ Legend: `[ ]` todo · `[~]` in progress · `[x]` done · `[!]` blocked (say why)
 - [x] **T1.6** Checkers P0: price, change, mcap, total_mcap, btc_dominance, fear_greed, forecast · owner: claude · deps: T1.1 T1.5 · V: L1 L2 (100% branch) L3
   - AC: SPEC §5–§6 exactly, including outdated, wrong direction, approx, and plan → cant_check; `rule` text generated from the tolerance table.
   - Done 2026-11-22 (T1.6a tolerances + T1.6b pure checkers): 97/97 labelled P0 claims (synthetic + real) reproduced by the checkers; the formal L3 golden suite arrives with the pipeline (T1.9).
-- [ ] **T1.7** Guard `sanitize()` · owner: claude · deps: T1.2 · V: L1 L2
+- [x] **T1.7** Guard `sanitize()` · owner: claude · deps: T1.2 · V: L1 L2
   - AC: rules from the prototype plus tests for each; clean texts aren't flagged (≥ 15 negative cases); returns cleaned_text + report.
+  - Done 2026-11-22: 4 prototype + 4 hardening rules; all 11 eval injection samples quarantine exactly the labelled sentences; 54 clean eval samples + 16 near-miss texts unflagged.
 - [ ] **T1.8** Rule extractor (port and harden the prototype's `extract()`) + `validate.py` (span rule, sanity, dedupe, consistency rule) · owner: claude · deps: T1.2 · V: L1 L2 (validate 100% branch)
 - [ ] **T1.9** Pipeline + golden tests: the 5 prototype samples give exactly the prototype's verdicts on demo fixtures · owner: claude · deps: T1.6 T1.7 T1.8 · V: L1 L2 L3
 - [ ] **T1.10** Eval runner (`make eval`, offline) + first baseline with the rules extractor · owner: claude · deps: T0.9 T1.9 · V: L1 L2 L3 L4
