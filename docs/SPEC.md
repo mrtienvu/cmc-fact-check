@@ -76,7 +76,16 @@ class Receipt(BaseModel):
     withheld: bool; withheld_reason: str | None
     results: list[CheckResult]
     summary: dict[Verdict, int]; headline: str
+
+# Defined in T1.2 (SPEC named them but did not define them; pending Tien's OK):
+class QuarantinedSentence(BaseModel): text: str; reasons: list[str]   # ≥ 1 reason
+class GuardReport(BaseModel): flagged: bool = False; quarantined: list[QuarantinedSentence] = []
+class DroppedClaim(BaseModel): span: str; reason: str
+class ExtractionReport(BaseModel):
+    extractor: Literal["llm","rules"]; model: str | None = None
+    fallback_reason: str | None = None; dropped: list[DroppedClaim] = []
 ```
+Invariants enforced by the models (T1.2): `window` set ⇔ type `change`; `issuer` set ⇔ type `rwa_premium`; `index_source` only for `fear_greed`; `reason` set ⇔ verdict `cant_check` (and it must be one of the listed reasons); `today_display` only for `outdated`; `withheld_reason` set ⇔ `withheld`, and a withheld receipt has no results; `summary` counts all 5 verdicts, zeros included. Models are immutable (frozen) and reject unknown fields.
 
 ## 4. Pipeline (`check/pipeline.py`)
 

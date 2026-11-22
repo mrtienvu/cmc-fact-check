@@ -38,7 +38,7 @@ Legend: `[ ]` todo · `[~]` in progress · `[x]` done · `[!]` blocked (say why)
 - [x] **T1.1** `formatting.py` · owner: claude · auto · V: L1 L2 (100% branch)
   - AC: $ (2 dp; 4 dp under $10), T/B/M, signed %, signed pts, signed bps, dates; the U+2212 minus; round-trip parse helpers for tests.
   - Done 2026-11-22: prototype formatters ported + index/rank; 47 tests, 100% branch.
-- [ ] **T1.2** `models.py` per SPEC §3 · owner: claude · auto · V: L1 L2
+- [x] **T1.2** `models.py` per SPEC §3 · owner: claude · auto · V: L1 L2 — done 2026-11-22: + GuardReport/ExtractionReport defined (pending Tien OK), invariants as validators
 - [ ] **T1.3** CMC client: async, TTL cache, api_log (key stripped), plan-error → typed `PlanError`, MOCK_MODE from `fixtures/demo` · owner: claude · deps: T0.6 T1.2 · V: L1 L2
   - AC: respx tests for 200, the 1006 plan error, 429 retry-after, a network error; a test asserts the key never appears in the log rows.
 - [ ] **T1.4** Store: schema (api_log, snapshots, receipts), idempotent migrations · owner: claude · deps: T0.2 · V: L1 L2
