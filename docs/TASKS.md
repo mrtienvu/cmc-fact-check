@@ -14,7 +14,7 @@ Legend: `[ ]` todo · `[~]` in progress · `[x]` done · `[!]` blocked (say why)
   - Done 2026-11-22: key loads (verified without printing); CMC_PLAN=basic; DoraHacks answer: keys are **Basic during judging**.
 - [x] **T0.2** Scaffold the repo · owner: claude · auto · V: L1 L2 — done 2026-11-22: uv/src layout, all Make targets (live ones gated by CONFIRM_LIVE=yes), Settings, basic secrets-check
   - AC: uv project, src layout `receipts`, every Make target from CLAUDE.md §7 (stubs allowed but exit 0, except the live ones, which print "ask Tien first"), `.gitignore` (`.env`, `data/`, `.venv`, `eval/results/`), `.env.example` with every setting (MOCK_MODE=true), ruff/mypy/pytest/coverage config, `make verify-fast` (L1–L4) and `make verify` (L1–L5) exist (L3–L5 may be empty-pass for now), `.gitattributes` keeps `*.sh` and Makefile as LF, git init + first commit.
-- [ ] **T0.2b** Prove the hooks work · owner: claude · deps: T0.2 · V: L1 L2
+- [x] **T0.2b** Prove the hooks work · owner: claude · deps: T0.2 · V: L1 L2 — done 2026-11-22: all 4 hooks fired as designed (details + quirks in DEVLOG)
   - AC: in a scratch branch, show each one firing: (1) an edit leaving a ruff error gets reported; (2) `cat .env` is blocked; (3) a deliberately failing test blocks `git commit`; (4) the Stop hook blocks finishing while that test fails, then allows it once fixed. Revert the scratch branch; record the results in DEVLOG. If a hook doesn't fire, stop and tell Tien (check with `/hooks`).
 - [ ] **T0.3** Secret scanning · owner: claude · auto · V: L1 L2
   - AC: `make secrets-check` catches CMC-key-like strings, `sk-`, Telegram bot tokens (`\d{8,10}:[A-Za-z0-9_-]{35}`), `Bearer `; a test plants a fake key in a temp repo and proves detection; pre-commit hook installed.
