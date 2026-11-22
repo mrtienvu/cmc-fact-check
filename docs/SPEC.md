@@ -100,7 +100,7 @@ Order of results = order of spans in the text.
   - **The receipt shows** the closest point and its timestamp, plus the day's low–high from those points.
   - F&G has one value per day (00:00 UTC), so it uses that value.
 - `change` with window W at D: if D is today, use `percent_change_{24h,7d,30d}` from quotes/latest. Else compute in code: `(price(D) / price(D − W) − 1) × 100` from historical quotes.
-- **Outdated:** if a past-dated claim is correct or roughly right at D, but today's value differs from the claim beyond the *roughly right* tolerance, the verdict is `outdated`, and `today_display` is set.
+- **Outdated:** if a past-dated claim is correct or roughly right at D, but today's value differs from the claim beyond the *roughly right* tolerance, the verdict is `outdated`, and `today_display` is set. **Exception (decided 2026-11-22): `change` claims are never `outdated`.** They describe a move over a window ending at D, and comparing that with today's move over the same window says nothing about whether the claim was true; they are judged at D only.
 - Dates more than 365 days back → `cant_check` (reason `no_data`) unless the plan supports them (confirm in T0.4).
 
 ## 6. Tolerances and verdict logic (`check/tolerances.py`, `check/checkers.py`)
