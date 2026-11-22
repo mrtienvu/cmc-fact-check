@@ -9,22 +9,21 @@ GATED := src/receipts/formatting.py src/receipts/resolve/timing.py src/receipts/
 GATED_DIRS := src/receipts/check
 COV_MIN := 85
 
-# Secret patterns (T0.3 hardens these and adds tests).
-SECRET_RE := [0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}|sk-[A-Za-z0-9_-]{20,}|[0-9]{8,10}:[A-Za-z0-9_-]{35}|Bearer [A-Za-z0-9._~+/-]{20,}
-
 define live_guard
 	@if [ "$$CONFIRM_LIVE" != "yes" ]; then \
 	  echo "$@ makes LIVE calls. Ask Tien first, then run: CONFIRM_LIVE=yes make $@"; exit 1; fi
 endef
 
 .PHONY: help install lint format test golden eval eval-report smoke verify-fast verify \
-        run bot mcp mcp-http snapshot probe eval-live secrets-check fixtures-freeze coverage-gates
+        run bot mcp mcp-http snapshot probe eval-live secrets-check install-hooks fixtures-freeze \
+        coverage-gates
 
 help: ## List targets
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-16s %s\n", $$1, $$2}'
 
-install: ## Install deps (incl. dev) into .venv
+install: ## Install deps (incl. dev) into .venv + git hooks
 	$(UV) sync
+	@$(MAKE) -s install-hooks
 
 # ------------------------------------------------------------------ L1–L5
 lint: ## L1: ruff (lint + format check) + mypy --strict
@@ -98,9 +97,8 @@ eval-live: ## LIVE: eval with the real LLM
 	@echo "eval-live: not built yet (T2.3)"
 
 # ------------------------------------------------------------------ safety
-secrets-check: ## Scan tracked + untracked (non-ignored) files for secret-like strings
-	@hits="$$(git ls-files -co --exclude-standard -z 2>/dev/null \
-	  | xargs -0 -r grep -nIE '$(SECRET_RE)' 2>/dev/null || true)"; \
-	if [ -n "$$hits" ]; then echo "secrets-check: FOUND possible secrets:"; \
-	  echo "$$hits" | cut -c1-120 | sed -E 's/($(SECRET_RE))/<redacted>/g'; exit 1; fi; \
-	echo "secrets-check: OK"
+secrets-check: ## Scan tracked + untracked (non-ignored) files for secrets (values never printed)
+	@$(RUN) python -m receipts.secrets_scan .
+
+install-hooks: ## Use the versioned git hooks in .githooks/ (pre-commit runs secrets-check)
+	@git config core.hooksPath .githooks && echo "git hooks: .githooks/ installed"
