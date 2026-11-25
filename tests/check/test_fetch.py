@@ -1,0 +1,244 @@
+"""Tests for receipts.check.fetch (MOCK_MODE fixtures + a scripted fake source)."""
+
+import json
+from datetime import date
+from decimal import Decimal
+from pathlib import Path
+from typing import Any
+
+import pytest
+
+from receipts.check import checkers as c
+from receipts.check.fetch import Fetcher
+from receipts.check.tolerances import DEFAULTS
+from receipts.cmc import client as cc
+from receipts.config import Settings
+from receipts.models import Claim
+from receipts.resolve import timing
+
+ROOT = Path(__file__).resolve().parents[2]
+P1 = {"rank", "altseason", "rwa_avg_price", "rwa_premium"}
+TODAY = date(2026, 11, 22)
+
+
+def fetcher(fixture_set: str = "demo") -> Fetcher:
+    return Fetcher(cc.build_client(Settings(mock_mode=True, cmc_fixture_set=fixture_set)))
+
+
+SAMPLES = [
+    json.loads(line) for line in (ROOT / "eval" / "dataset.jsonl").read_text("utf-8").splitlines()
+]
+CASES = [
+    (s, i, cl) for s in SAMPLES for i, cl in enumerate(s["expected_claims"]) if cl["type"] not in P1
+]
+
+
+@pytest.mark.parametrize(
+    ("sample", "idx", "raw"), CASES, ids=[f"{s['id']}#{i}" for s, i, _ in CASES]
+)
+async def test_fetch_plus_checkers_reproduce_labels(sample: Any, idx: int, raw: Any) -> None:
+    claim = Claim(**{k: v for k, v in raw.items() if v is not None or k == "subject"})
+    day = timing.effective_date(date.fromisoformat(sample["written_at"]), claim.as_of)
+    f = fetcher(sample.get("fixture", "demo"))
+    obs = await f.observe(claim, day, TODAY)
+    result = c.check_claim(claim, obs, DEFAULTS, day=day, today=TODAY)
+    assert result.verdict == sample["expected_verdicts"][idx], (
+        f"{sample['id']}#{idx}: {result.verdict} vs label; {result.actual_display}"
+    )
+    if result.verdict != "cant_check":
+        assert obs.evidence, "every number shown carries evidence"
+
+
+def claim(**kw: Any) -> Claim:
+    base: dict[str, Any] = {
+        "span": "x",
+        "type": "price",
+        "subject": "BTC",
+        "value": 1,
+        "unit": "usd",
+    }
+    return Claim(**(base | kw))
+
+
+async def test_no_fetch_types_make_no_calls() -> None:
+    f = fetcher()
+    for cl in (
+        claim(type="forecast"),
+        claim(type="other"),
+        claim(type="ath"),
+        claim(type="rank", unit="rank"),
+        claim(type="fear_greed", subject=None, unit="index", index_source="CNN"),
+    ):
+        assert await f.observe(cl, TODAY, TODAY) == c.Observation()
+
+
+async def test_cmc_named_index_is_fetched() -> None:
+    obs = await fetcher().observe(
+        claim(type="fear_greed", subject=None, unit="index", index_source="CoinMarketCap"),
+        TODAY,
+        TODAY,
+    )
+    assert obs.points[0].value == 38
+    assert obs.classification == "Fear"
+
+
+async def test_unknown_or_missing_subject() -> None:
+    f = fetcher()
+    assert (await f.observe(claim(subject=None), TODAY, TODAY)).unavailable == "unknown_subject"
+    missing = await f.observe(claim(subject="NOPE"), TODAY, TODAY)
+    assert missing.unavailable == "unknown_subject"
+    assert missing.evidence[0].endpoint == "/v1/cryptocurrency/map"
+
+
+@pytest.mark.parametrize("ctype", ["price", "fear_greed", "total_mcap"])
+async def test_future_and_beyond_lookback(ctype: str) -> None:
+    kw: dict[str, Any] = {"type": ctype}
+    if ctype != "price":
+        kw |= {"subject": None, "unit": "index" if ctype == "fear_greed" else "usd"}
+    f = fetcher()
+    assert (await f.observe(claim(**kw), date(2026, 12, 1), TODAY)).unavailable == "no_data"
+    assert (await f.observe(claim(**kw), date(2024, 1, 1), TODAY)).unavailable == "plan"
+
+
+async def test_change_beyond_lookback_and_missing_points() -> None:
+    f = fetcher()
+    ch = claim(type="change", unit="pct", window="7d")
+    assert (await f.observe(ch, date(2024, 1, 1), TODAY)).unavailable == "plan"
+    # demo daily history starts 2026-10-18: a 30d change on 2026-10-25 has no start point
+    old = claim(type="change", unit="pct", window="30d")
+    assert (await f.observe(old, date(2026, 10, 25), TODAY)).unavailable == "no_data"
+
+
+async def test_fear_greed_day_missing_from_history() -> None:
+    # demo F&G history covers 35 days; 2026-09-30 is within 365 days but not in it
+    fg = claim(type="fear_greed", subject=None, unit="index")
+    assert (await fetcher().observe(fg, date(2026, 9, 30), TODAY)).unavailable == "no_data"
+
+
+# ---------------------------------------------------------------- scripted fake source
+
+
+class Script:
+    """FixtureSource returning canned bodies per path (or raising-like error replies)."""
+
+    def __init__(self, routes: dict[str, Any]) -> None:
+        self.routes = routes
+
+    def respond(self, path: str, params: dict[str, str]) -> tuple[int, dict[str, Any]]:
+        reply = self.routes.get(path)
+        if isinstance(reply, tuple):
+            return reply
+        if reply is None:
+            return 404, {"status": {"error_code": 404, "error_message": "none"}}
+        return 200, {"status": {"error_code": 0, "credit_count": 1}, "data": reply}
+
+
+MAP = [{"id": 1, "symbol": "BTC", "name": "Bitcoin", "rank": 1}]
+
+
+def scripted(**routes: Any) -> Fetcher:
+    base: dict[str, Any] = {"/v1/cryptocurrency/map": MAP}
+    client = cc.CmcClient(Settings(mock_mode=True), fixtures=Script(base | routes))
+    return Fetcher(client)
+
+
+async def test_plan_error_and_outage_become_unavailable() -> None:
+    plan = scripted(
+        **{
+            "/v3/cryptocurrency/quotes/latest": (
+                403,
+                {"status": {"error_code": 1006, "error_message": "plan", "credit_count": 0}},
+            )
+        }
+    )
+    obs = await plan.observe(claim(), TODAY, TODAY)
+    assert obs.unavailable == "plan"
+    assert [e.endpoint for e in obs.evidence] == ["/v1/cryptocurrency/map"]
+    down = scripted()  # quotes/latest → 404 → CmcUnavailable
+    assert (await down.observe(claim(), TODAY, TODAY)).unavailable == "no_data"
+
+
+async def test_latest_without_values_is_no_data() -> None:
+    f = scripted(
+        **{
+            "/v3/cryptocurrency/quotes/latest": [
+                {"id": 1, "quote": [{"symbol": "EUR", "price": 1}]}
+            ],
+            "/v1/global-metrics/quotes/latest": {"quote": "bad"},
+            "/v3/fear-and-greed/latest": {},
+        }
+    )
+    assert (await f.observe(claim(), TODAY, TODAY)).unavailable == "no_data"
+    total = claim(type="total_mcap", subject=None)
+    assert (await f.observe(total, TODAY, TODAY)).unavailable == "no_data"
+    fg = claim(type="fear_greed", subject=None, unit="index")
+    assert (await f.observe(fg, TODAY, TODAY)).unavailable == "no_data"
+
+
+async def test_history_shapes_and_gaps() -> None:
+    hist = {
+        "1": [
+            {
+                "quotes": [
+                    {"timestamp": "2026-11-17T00:00:00.000Z", "quote": {"USD": {"price": 65000}}},
+                    {"timestamp": "2026-11-17T01:00:00.000Z", "quote": {"USD": {"price": None}}},
+                    {"timestamp": "2026-11-18T00:00:00.000Z", "quote": {"USD": {"price": 64000}}},
+                ]
+            }
+        ]
+    }
+    f = scripted(
+        **{
+            "/v3/cryptocurrency/quotes/latest": [
+                {"id": 1, "quote": {"USD": {"price": 60000, "percent_change_24h": 1.0}}}
+            ],
+            "/v3/cryptocurrency/quotes/historical": hist,
+            "/v1/global-metrics/quotes/latest": {"btc_dominance": 58},
+            "/v1/global-metrics/quotes/historical": {
+                "quotes": [
+                    {"timestamp": "2026-11-17T00:00:00.000Z", "btc_dominance": None},
+                    {"timestamp": "2026-11-18T00:00:00.000Z", "btc_dominance": 59.2},
+                ]
+            },
+            "/v3/fear-and-greed/latest": {"value": 8, "value_classification": "Extreme fear"},
+            "/v3/fear-and-greed/historical": [{"timestamp": "1795046400", "value": None}],
+        }
+    )
+    price = await f.observe(claim(), date(2026, 11, 17), TODAY)  # hourly plan: D only
+    assert [p.value for p in price.points] == [65000]
+    assert price.today == 60000
+    ch = await f.observe(claim(type="change", unit="pct", window="24h"), date(2026, 11, 18), TODAY)
+    assert (ch.change_from and ch.change_from.value, ch.change_to and ch.change_to.value) == (
+        65000,
+        64000,
+    )
+    dom = await f.observe(
+        claim(type="btc_dominance", subject=None, unit="pct"), date(2026, 11, 17), TODAY
+    )
+    assert [p.value for p in dom.points] == [Decimal("59.2")]
+    fg = claim(type="fear_greed", subject=None, unit="index")
+    assert (await f.observe(fg, date(2026, 11, 19), TODAY)).unavailable == "no_data"
+
+
+async def test_change_with_missing_price_and_bad_history() -> None:
+    hist = {
+        "1": {
+            "quotes": [
+                {"timestamp": "2026-11-17T00:00:00.000Z", "quote": {"USD": {"price": None}}},
+                {"timestamp": "2026-11-18T00:00:00.000Z", "quote": {"USD": {"price": 1}}},
+            ]
+        }
+    }
+    f = scripted(
+        **{"/v3/cryptocurrency/quotes/latest": [], "/v3/cryptocurrency/quotes/historical": hist}
+    )
+    ch = claim(type="change", unit="pct", window="24h")
+    assert (await f.observe(ch, date(2026, 11, 18), TODAY)).unavailable == "no_data"
+    bad = scripted(
+        **{
+            "/v3/cryptocurrency/quotes/latest": [],
+            "/v3/cryptocurrency/quotes/historical": ["not", "a", "map"],
+        }
+    )
+    assert (await bad.observe(claim(), date(2026, 11, 17), TODAY)).points == []
+    assert (await bad.observe(ch, date(2026, 11, 18), TODAY)).unavailable == "no_data"

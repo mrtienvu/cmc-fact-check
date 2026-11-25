@@ -100,11 +100,13 @@ class EntityResolver:
 
     def __init__(self, client: CmcClient) -> None:
         self.client = client
+        self.last_evidence: Evidence | None = None  # kept even when nothing matched
 
     async def coin(self, subject: str) -> Resolved | None:
         """Coin symbol/name/alias → CMC id, or None if CMC knows no such symbol."""
         symbol = coin_symbol(subject)
         resp = await self.client.get("/v1/cryptocurrency/map", {"symbol": symbol})
+        self.last_evidence = resp.evidence
         rows = [r for r in resp.data or [] if str(r.get("symbol", "")).upper() == symbol]
         if not rows:
             return None
@@ -117,6 +119,7 @@ class EntityResolver:
         """RWA asset name/symbol → rwa_id, or None."""
         symbol = rwa_symbol(subject)
         resp = await self.client.get("/v5/real-world-assets/map", {"symbol": symbol})
+        self.last_evidence = resp.evidence
         data = resp.data if isinstance(resp.data, dict) else {}
         rows = [a for a in data.get("rwa_assets", []) if str(a.get("symbol", "")).upper() == symbol]
         if not rows:
