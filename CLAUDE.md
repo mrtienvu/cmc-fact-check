@@ -81,7 +81,7 @@ docs/                     SPEC, TASKS, EVAL_PLAN, CMC_API_NOTES, DEVLOG, TIEN_PL
 **Correctness**
 7. **Verdicts are computed only in `check/`, by pure functions.** No LLM output ever decides a verdict, a tolerance or a number shown to the user.
 8. **The span rule:** every extracted claim's `span` must be an exact substring of the cleaned input. Otherwise drop it and record why in `extraction_report`.
-9. **The consistency rule:** if the cleaned text contains numbers but extraction returns 0 claims, or the guard flagged the text and extraction looks tampered with, set `withheld=true` and don't show verdicts.
+9. **The consistency rule** (refined by Tien, 2026-11-25): if extraction returns 0 claims and either (a) the cleaned text has numbers next to crypto vocabulary (a coin name or symbol, "market cap", "dominance", "fear & greed", "$", "%", …) or (b) the guard flagged the text and the cleaned text still has numbers, set `withheld=true` and don't show verdicts. Numbers with no crypto context ("10,000 members") are just "no claims found".
 10. All input text is untrusted. The guard runs before the LLM. Render user and API text with `textContent`, never `innerHTML`.
 11. Every number shown carries evidence: endpoint, params, `fetched_at`, `served_from` (live | cache | snapshot | fixture).
 12. Plan errors (HTTP 401/402/403/429 or CMC plan `error_code`, e.g. 1006) are handled: use a snapshot if one covers the date; otherwise the verdict is `cant_check` with reason `plan`. Never crash; never guess.

@@ -141,7 +141,7 @@ Anything outside "roughly right" is `wrong`. Tolerances live in settings and app
 
 **Rule extractor** (`rules.py`): deterministic regexes (port and harden the prototype's `extract()`). Used when the LLM is unavailable, returns invalid JSON twice, or `MOCK_MODE` has no recording. It also serves as a test oracle.
 
-**Validation** (`validate.py`): schema check · **span rule** · value sanity (price > 0, F&G 0–100, dominance 0–100) · dedupe by (type, subject, window, span) · **consistency rule** → `withheld`.
+**Validation** (`validate.py`): schema check · **span rule** · value sanity (price > 0, F&G 0–100, dominance 0–100) · dedupe by (type, subject, window, span) · **consistency rule** → `withheld` (CLAUDE.md §4.9: 0 claims and either numbers in crypto context, or guard-flagged text that still has numbers; decided 2026-11-25).
 
 ## 8. Interfaces (contracts — ask before changing)
 

@@ -1,0 +1,188 @@
+"""Validate extracted claims (SPEC §7): schema, number normalisation, span rule, sanity,
+dedupe, order, and the consistency rule (CLAUDE.md §4.9). Pure; 100% branch coverage.
+
+Raw claims come from the LLM or the rule extractor and are untrusted: anything that does not
+pass is dropped with a reason recorded in the ExtractionReport.
+"""
+
+from __future__ import annotations
+
+import re
+from collections.abc import Mapping, Sequence
+from dataclasses import dataclass
+from decimal import Decimal, InvalidOperation
+from typing import Any
+
+from pydantic import ValidationError
+
+from receipts.models import Claim, ClaimType, DroppedClaim, GuardReport, Unit
+from receipts.resolve.entities import COIN_ALIASES, RWA_ALIASES
+
+_SCALE = {
+    "k": Decimal(10) ** 3,
+    "thousand": Decimal(10) ** 3,
+    "m": Decimal(10) ** 6,
+    "million": Decimal(10) ** 6,
+    "mn": Decimal(10) ** 6,
+    "b": Decimal(10) ** 9,
+    "bn": Decimal(10) ** 9,
+    "billion": Decimal(10) ** 9,
+    "t": Decimal(10) ** 12,
+    "tn": Decimal(10) ** 12,
+    "trillion": Decimal(10) ** 12,
+}
+_NUMBER = re.compile(
+    r"^(?P<sign>[+\-−]?)\s*(?:\$|usd\s*)?(?P<digits>\d[\d,]*(?:\.\d+)?|\.\d+)\s*"
+    r"(?P<scale>k|thousand|mn|m|million|bn|b|billion|tn|t|trillion)?\s*%?$",
+    re.I,
+)
+_HAS_DIGIT = re.compile(r"\d")
+
+UNITS: dict[ClaimType, tuple[Unit, ...]] = {
+    "price": ("usd",),
+    "mcap": ("usd",),
+    "total_mcap": ("usd",),
+    "ath": ("usd",),
+    "rwa_avg_price": ("usd",),
+    "change": ("pct",),
+    "btc_dominance": ("pct",),
+    "fear_greed": ("index", "pts"),
+    "altseason": ("index", "pts"),
+    "rank": ("rank",),
+    "rwa_premium": ("pct", "bps"),
+}
+POSITIVE = {"price", "mcap", "total_mcap", "ath", "rwa_avg_price"}
+BOUNDED_0_100 = {"fear_greed", "btc_dominance", "altseason"}
+
+_VOCAB = sorted(
+    {
+        *COIN_ALIASES,
+        *RWA_ALIASES,
+        "crypto",
+        "token",
+        "coin",
+        "market cap",
+        "mcap",
+        "dominance",
+        "fear & greed",
+        "fear and greed",
+        "altcoin",
+        "altseason",
+        "ath",
+        "all-time high",
+        "satoshi",
+        "sats",
+        "defi",
+        "stablecoin",
+    },
+    key=len,
+    reverse=True,
+)
+_CRYPTO = re.compile(r"[$%]|\b(" + "|".join(re.escape(w) for w in _VOCAB) + r")\b", re.I)
+
+
+@dataclass(frozen=True)
+class ValidationResult:
+    """Validated claims in text order, what was dropped, and the withheld decision."""
+
+    claims: list[Claim]
+    dropped: list[DroppedClaim]
+    withheld: bool
+    withheld_reason: str | None
+
+
+def parse_number(value: Any) -> Decimal | None:
+    """'97K' → 97000, '$1.93 trillion' → 1.93e12, '−3%' → −3; numbers pass through."""
+    if isinstance(value, bool):
+        return None
+    if isinstance(value, int | float | Decimal):
+        return Decimal(str(value))
+    if not isinstance(value, str):
+        return None
+    match = _NUMBER.match(value.strip())
+    if match is None:
+        return None
+    try:
+        number = Decimal(match["digits"].replace(",", ""))
+    except InvalidOperation:  # pragma: no cover - the regex only admits valid digits
+        return None
+    if match["scale"]:
+        number *= _SCALE[match["scale"].lower()]
+    return -number if match["sign"] in ("-", "−") else number
+
+
+def sanity_error(claim: Claim) -> str | None:
+    """Why a claim's value or unit is implausible, or None."""
+    allowed = UNITS.get(claim.type)
+    if allowed is not None and claim.unit not in allowed:
+        return f"unit '{claim.unit}' does not fit type '{claim.type}'"
+    if claim.type in POSITIVE and claim.value <= 0:
+        return "value must be positive"
+    if claim.type in BOUNDED_0_100 and not 0 <= claim.value <= 100:
+        return "value must be between 0 and 100"
+    if claim.type == "rank" and (claim.value < 1 or claim.value != claim.value.to_integral()):
+        return "rank must be a whole number ≥ 1"
+    if claim.type == "change" and claim.value <= -100:
+        return "a fall cannot exceed 100%"
+    return None
+
+
+def crypto_numbers(text: str) -> bool:
+    """True if the text has a number and crypto vocabulary ($, %, coin names, metrics)."""
+    return bool(_HAS_DIGIT.search(text)) and bool(_CRYPTO.search(text))
+
+
+def consistency(claims: Sequence[Claim], cleaned_text: str, guard: GuardReport) -> str | None:
+    """The withheld reason (CLAUDE.md §4.9, option b), or None."""
+    if claims:
+        return None
+    if crypto_numbers(cleaned_text):
+        return "The text has crypto numbers but no claim could be extracted."
+    if guard.flagged and _HAS_DIGIT.search(cleaned_text):
+        return "The text tried to manipulate the checker and no claim could be extracted."
+    return None
+
+
+def _drop(raw: Mapping[str, Any], reason: str) -> DroppedClaim:
+    return DroppedClaim(span=str(raw.get("span", ""))[:200], reason=reason)
+
+
+def validate(
+    raw_claims: Sequence[Mapping[str, Any]], cleaned_text: str, guard: GuardReport
+) -> ValidationResult:
+    """Turn raw extractor output into trusted Claims (or drops) and decide `withheld`."""
+    kept: list[Claim] = []
+    dropped: list[DroppedClaim] = []
+    seen: set[tuple[str, str, str, str]] = set()
+    for raw in raw_claims:
+        data = dict(raw)
+        number = parse_number(data.get("value"))
+        if number is None:
+            dropped.append(_drop(raw, "value is not a number"))
+            continue
+        data["value"] = number
+        try:
+            claim = Claim.model_validate(data)
+        except ValidationError as exc:
+            first = exc.errors()[0]
+            where = ".".join(str(p) for p in first["loc"]) or "claim"
+            dropped.append(_drop(raw, f"schema: {where}: {first['msg']}"))
+            continue
+        if claim.span not in cleaned_text:
+            dropped.append(_drop(raw, "span is not in the text (span rule)"))
+            continue
+        problem = sanity_error(claim)
+        if problem is not None:
+            dropped.append(_drop(raw, f"sanity: {problem}"))
+            continue
+        key = (claim.type, (claim.subject or "").upper(), claim.window or "", claim.span)
+        if key in seen:
+            dropped.append(_drop(raw, "duplicate"))
+            continue
+        seen.add(key)
+        kept.append(claim)
+    kept.sort(key=lambda c: cleaned_text.find(c.span))
+    reason = consistency(kept, cleaned_text, guard)
+    return ValidationResult(
+        claims=kept, dropped=dropped, withheld=reason is not None, withheld_reason=reason
+    )
