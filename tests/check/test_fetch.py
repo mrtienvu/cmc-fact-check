@@ -17,7 +17,7 @@ from receipts.models import Claim
 from receipts.resolve import timing
 
 ROOT = Path(__file__).resolve().parents[2]
-P1 = {"rank", "altseason", "rwa_avg_price", "rwa_premium"}
+P1 = {"rank", "altseason"}  # the RWA types are checked since T1.9
 TODAY = date(2026, 11, 22)
 
 
@@ -242,3 +242,84 @@ async def test_change_with_missing_price_and_bad_history() -> None:
     )
     assert (await bad.observe(claim(), date(2026, 11, 17), TODAY)).points == []
     assert (await bad.observe(ch, date(2026, 11, 18), TODAY)).unavailable == "no_data"
+
+
+# ---------------------------------------------------------------- RWA
+
+
+def rwa(**kw: Any) -> Claim:
+    base: dict[str, Any] = {"type": "rwa_avg_price", "subject": "GOLD", "value": 2650}
+    return claim(**(base | kw))
+
+
+async def test_rwa_latest_brings_average_and_tokens() -> None:
+    obs = await fetcher().observe(rwa(type="rwa_premium", issuer="H", unit="pct"), TODAY, TODAY)
+    assert obs.points[0].value == Decimal("2651.8")
+    assert [t.issuer for t in obs.rwa_tokens] == ["Issuer F", "Issuer G", "Issuer H"]
+    assert [e.endpoint for e in obs.evidence] == [
+        "/v5/real-world-assets/map",
+        "/v5/real-world-assets/quotes/latest",
+    ]
+
+
+async def test_rwa_real_gold_premium_and_past_average() -> None:
+    f = fetcher("real-2026-11-22")
+    cl = rwa(type="rwa_premium", issuer="Comtech Gold", value=-1, unit="pct")
+    obs = await f.observe(cl, TODAY, TODAY)
+    r = c.check_claim(cl, obs, DEFAULTS, day=TODAY, today=TODAY)
+    assert r.verdict == "correct"
+    assert "priced per gram" in r.rule
+    vnx = rwa(type="rwa_premium", issuer="VNX", value=0, unit="pct")
+    vr = c.check_claim(vnx, await f.observe(vnx, TODAY, TODAY), DEFAULTS, day=TODAY, today=TODAY)
+    assert (vr.verdict, vr.reason) == ("cant_check", "no_data")
+    past = await f.observe(rwa(value=4100), date(2026, 10, 25), TODAY)
+    assert len(past.points) == 2  # D and D+1 at 00:00
+    assert past.today is not None
+    assert past.evidence[-1].endpoint == "/v5/real-world-assets/quotes/historical"
+
+
+async def test_rwa_unavailable_paths() -> None:
+    f = fetcher()
+    assert (await f.observe(rwa(subject=None), TODAY, TODAY)).unavailable == "unknown_subject"
+    nope = await f.observe(rwa(subject="NOPE"), TODAY, TODAY)
+    assert nope.unavailable == "unknown_subject"
+    assert nope.evidence[0].endpoint == "/v5/real-world-assets/map"
+    old_premium = rwa(type="rwa_premium", issuer="H", unit="pct", value=2)
+    assert (await f.observe(old_premium, date(2026, 11, 20), TODAY)).unavailable == "no_data"
+    assert (await f.observe(rwa(), date(2024, 1, 1), TODAY)).unavailable == "plan"
+
+
+async def test_rwa_odd_shapes_are_no_data() -> None:
+    rmap = {"rwa_assets": [{"rwa_id": 1, "symbol": "GOLD", "name": "Gold"}]}
+    f = scripted(
+        **{
+            "/v5/real-world-assets/map": rmap,
+            "/v5/real-world-assets/quotes/latest": {"rwa_assets": [{"rwa_id": 1}, "junk"]},
+            "/v5/real-world-assets/quotes/historical": ["not", "a", "map"],
+        }
+    )
+    assert (await f.observe(rwa(), TODAY, TODAY)).unavailable == "no_data"
+    past = await f.observe(rwa(), date(2026, 11, 20), TODAY)
+    assert (past.points, past.today) == ([], None)
+    g = scripted(
+        **{
+            "/v5/real-world-assets/map": rmap,
+            "/v5/real-world-assets/quotes/latest": {},
+            "/v5/real-world-assets/quotes/historical": {
+                "rwa_assets": [
+                    {
+                        "rwa_id": 1,
+                        "quotes": [
+                            {"timestamp": "2026-11-20T00:00:00.000Z"},
+                            {
+                                "timestamp": "2026-11-21T00:00:00.000Z",
+                                "average_tokenized_price": 2600,
+                            },
+                        ],
+                    }
+                ]
+            },
+        }
+    )
+    hist = await g.observe(rwa(), date(2026, 11, 20), TODAY)
+    assert ([p.value for p in hist.points], hist.today) == ([2600], None)

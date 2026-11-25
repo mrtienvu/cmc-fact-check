@@ -7,23 +7,26 @@ network/server errors become `no_data`. Claims that need no data make no calls.
 
 from __future__ import annotations
 
+from dataclasses import replace
 from datetime import UTC, date, datetime
 from decimal import Decimal
 from typing import Any
 
-from receipts.check.checkers import CMC_INDEX_NAMES, Observation, Point
+from receipts.check.checkers import CMC_INDEX_NAMES, Observation, Point, RwaToken
 from receipts.cmc.client import CmcClient, CmcError, CmcResponse, PlanError
 from receipts.models import CantCheckReason, Claim, Evidence
 from receipts.resolve import timing
 from receipts.resolve.entities import EntityResolver
 
-NO_FETCH = {"forecast", "other", "ath", "rank", "altseason", "rwa_avg_price", "rwa_premium"}
+NO_FETCH = {"forecast", "other", "ath", "rank", "altseason"}
 QUOTES_LATEST = "/v3/cryptocurrency/quotes/latest"
 QUOTES_HIST = "/v3/cryptocurrency/quotes/historical"
 GLOBAL_LATEST = "/v1/global-metrics/quotes/latest"
 GLOBAL_HIST = "/v1/global-metrics/quotes/historical"
 FNG_LATEST = "/v3/fear-and-greed/latest"
 FNG_HIST = "/v3/fear-and-greed/historical"
+RWA_LATEST = "/v5/real-world-assets/quotes/latest"
+RWA_HIST = "/v5/real-world-assets/quotes/historical"
 
 
 def _dec(value: Any) -> Decimal | None:
@@ -43,6 +46,11 @@ def _ts_day(ts: Any) -> date:
     if text.isdigit():
         return datetime.fromtimestamp(int(text), UTC).date()
     return datetime.fromisoformat(text.replace("Z", "+00:00")).date()
+
+
+def _rwa_rows(data: Any) -> list[dict[str, Any]]:
+    rows = data.get("rwa_assets") if isinstance(data, dict) else None
+    return [r for r in rows if isinstance(r, dict)] if isinstance(rows, list) else []
 
 
 class _Unavailable(Exception):
@@ -74,16 +82,7 @@ class Fetcher:
             return Observation(evidence=evidence, unavailable="plan")
         except CmcError:
             return Observation(evidence=evidence, unavailable="no_data")
-        return Observation(
-            points=obs.points,
-            today=obs.today,
-            change=obs.change,
-            change_from=obs.change_from,
-            change_to=obs.change_to,
-            classification=obs.classification,
-            today_classification=obs.today_classification,
-            evidence=evidence,
-        )
+        return replace(obs, evidence=evidence)
 
     async def _get(
         self, evidence: list[Evidence], path: str, params: dict[str, str] | None = None
@@ -99,6 +98,8 @@ class Fetcher:
             return await self._coin(claim, day, today, evidence)
         if claim.type == "fear_greed":
             return await self._fear_greed(day, today, evidence)
+        if claim.type in ("rwa_avg_price", "rwa_premium"):
+            return await self._rwa(claim, day, today, evidence)
         return await self._global(claim, day, today, evidence)
 
     async def _coin(
@@ -221,6 +222,48 @@ class Fetcher:
             today=now,
             today_classification=now_label,
         )
+
+    async def _rwa(
+        self, claim: Claim, day: date, today: date, evidence: list[Evidence]
+    ) -> Observation:
+        """Average tokenized price (latest or daily history) and, today, the issuer tokens."""
+        if claim.subject is None:
+            raise _Unavailable("unknown_subject")
+        asset = await self.resolver.rwa(claim.subject)
+        evidence.extend(e for e in [self.resolver.last_evidence] if e is not None)
+        if asset is None:
+            raise _Unavailable("unknown_subject")
+        plan = timing.daily_value_plan(day, today)
+        if claim.type == "rwa_premium" and plan.mode != "latest":
+            raise _Unavailable("no_data")  # RWA history is the average only, no tokens[]
+        rid = str(asset.id)
+        latest = await self._get(evidence, RWA_LATEST, {"rwa_id": rid}) or {}
+        row = next((a for a in _rwa_rows(latest) if str(a.get("rwa_id")) == rid), {})
+        now = _dec(row.get("average_tokenized_price"))
+        if plan.mode == "latest":
+            if now is None:
+                raise _Unavailable("no_data")
+            tokens = [
+                RwaToken(
+                    issuer=str(t.get("issuer_name") or ""),
+                    symbol=str(t.get("symbol") or ""),
+                    name=str(t.get("name") or ""),
+                    price=_dec(t.get("price")),
+                    volume_24h=_dec(t.get("volume_24h")),
+                )
+                for t in row.get("tokens") or []
+            ]
+            point = Point(str(row.get("last_updated") or ""), now)
+            return Observation(points=[point], rwa_tokens=tokens)
+        query = self._query(plan)
+        data = await self._get(evidence, RWA_HIST, {"rwa_id": rid} | query.params()) or {}
+        hist = next((a for a in _rwa_rows(data) if str(a.get("rwa_id")) == rid), {})
+        points = [
+            Point(q["timestamp"], v)
+            for q in hist.get("quotes", [])
+            if (v := _dec(q.get("average_tokenized_price"))) is not None
+        ]
+        return Observation(points=points, today=now)
 
     @staticmethod
     def _query(plan: timing.DayPlan) -> timing.HistoryQuery:

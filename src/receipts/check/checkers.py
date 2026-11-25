@@ -19,6 +19,7 @@ from receipts.check.tolerances import (
     grade,
     outdated,
     pct_diff,
+    premium_bps,
     pts_diff,
     rule_text,
     wrong_direction,
@@ -33,6 +34,8 @@ UNAVAILABLE_RULES: dict[str, str] = {
     "no_data": "CoinMarketCap has no data for this date.",
     "unknown_subject": "Couldn't tell which coin or asset this claim is about.",
 }
+GRAMS_PER_OZ = Decimal("31.1034768")  # troy ounce
+PER_GRAM_BAND = Decimal("0.1")  # a per-gram price * 31.1 lands within 10% of the per-oz average
 
 
 @dataclass(frozen=True)
@@ -41,6 +44,17 @@ class Point:
 
     ts: str
     value: Decimal
+
+
+@dataclass(frozen=True)
+class RwaToken:
+    """One issuer's token for a real-world asset (RWA quotes `tokens[]`)."""
+
+    issuer: str
+    symbol: str
+    name: str
+    price: Decimal | None
+    volume_24h: Decimal | None
 
 
 @dataclass(frozen=True)
@@ -54,6 +68,7 @@ class Observation:
     change_to: Point | None = None
     classification: str | None = None  # F&G label at D
     today_classification: str | None = None
+    rwa_tokens: list[RwaToken] = field(default_factory=list)  # RWA issuer tokens (latest only)
     evidence: list[Evidence] = field(default_factory=list)
     unavailable: CantCheckReason | None = None
 
@@ -79,6 +94,8 @@ def claimed_display(claim: Claim) -> str:
         return f"{fmt.to_decimal(v).quantize(Decimal('0.01'))}%"
     if claim.type == "forecast":
         return f"{fmt.format_usd(v)} (future)"
+    if claim.type == "rwa_premium":
+        return f"{fmt.format_bps(_claimed_bps(claim))} ({_issuer_label(claim.issuer or '')})"
     if claim.unit == "pct":
         return fmt.format_pct(v)
     if claim.unit == "usd":
@@ -123,6 +140,8 @@ def check_level(
     diff, diff_text = _diff(claim, best.value)
     at_d: Verdict = grade(diff, tol, claim.approx)
     label = f" ({obs.classification})" if obs.classification else ""
+    if claim.type == "rwa_avg_price":
+        label = " (average tokenized price)"
     actual = _value_display(claim, best.value) + label
     rule = rule_text(claim.type, tol, claim.approx)
     if claim.type == "fear_greed":
@@ -201,6 +220,98 @@ def check_change(
     )
 
 
+# ---------------------------------------------------------------- RWA issuer premium
+
+
+def _claimed_bps(claim: Claim) -> Decimal:
+    return claim.value * 100 if claim.unit == "pct" else claim.value
+
+
+def _issuer_label(issuer: str) -> str:
+    """Single-letter issuers read as "Issuer H" (prototype wording); names are kept."""
+    text = issuer.strip()
+    return f"Issuer {text}" if len(text) <= 2 else text
+
+
+def issuer_key(text: str) -> str:
+    """Normalise an issuer name for matching: "Issuer H's" → "h"."""
+    key = " ".join(text.lower().replace("\u2019", "'").split())
+    key = key.removesuffix("'s")
+    return key.removeprefix("issuer ").strip()
+
+
+def match_issuer(issuer: str, tokens: list[RwaToken]) -> list[RwaToken]:
+    """Tokens whose issuer, symbol or name matches; "Tether" also matches "Tether Holdings"."""
+    key = issuer_key(issuer)
+    return [
+        t
+        for t in tokens
+        if key in (issuer_key(t.issuer), t.symbol.lower(), t.name.lower())
+        or issuer_key(t.issuer).startswith(key + " ")
+    ]
+
+
+def token_problem(token: RwaToken) -> str | None:
+    """Why a token's price can't stand for the market (CMC_API_NOTES §4: nulls, proxies)."""
+    if token.price is None or token.price <= 0:
+        return "no price"
+    if "derivative" in token.issuer.lower():
+        return "a derivative proxy"
+    if token.volume_24h is None or token.volume_24h <= 0:
+        return "no trading volume"
+    return None
+
+
+def per_oz(price: Decimal, average: Decimal) -> tuple[Decimal, bool]:
+    """Unit hygiene: a token priced per gram next to a per-ounce average is converted."""
+    if abs(price / average - 1) <= PER_GRAM_BAND:
+        return price, False
+    converted = price * GRAMS_PER_OZ
+    if abs(converted / average - 1) <= PER_GRAM_BAND:
+        return converted, True
+    return price, False
+
+
+def check_rwa_premium(claim: Claim, obs: Observation, tol: Tolerance) -> CheckResult:
+    """An issuer token's premium (or discount) over CMC's average tokenized price, in bps."""
+    average = obs.points[0].value
+    who = _issuer_label(claim.issuer or "")
+    matches = match_issuer(claim.issuer or "", obs.rwa_tokens)
+    if not matches:
+        rule = f"Couldn't find {who}'s token among CoinMarketCap's tokens for {claim.subject}."
+        return _cant(claim, "unknown_subject", rule, obs)
+    usable = [t for t in matches if token_problem(t) is None]
+    if not usable:
+        why = token_problem(matches[0])
+        rule = f"{who}'s token has {why}, so its price can't be compared with the average."
+        return _cant(claim, "no_data", rule, obs)
+    claimed = _claimed_bps(claim)
+    priced = [(t, *per_oz(t.price or Decimal(0), average)) for t in usable]
+    token, price, converted = min(priced, key=lambda x: abs(claimed - premium_bps(x[1], average)))
+    actual = premium_bps(price, average)
+    diff = claimed - actual
+    rule = rule_text("rwa_premium", tol)
+    if len(usable) > 1:
+        symbols = ", ".join(t.symbol for t in usable)
+        rule += f" {who} matches {len(usable)} tokens ({symbols}); using {token.symbol}."
+    if converted:
+        rule += (
+            f" {token.symbol} is priced per gram, so its price was converted to troy ounces "
+            f"(1 troy oz = {GRAMS_PER_OZ.normalize()} g)."
+        )
+    return CheckResult(
+        claim=claim,
+        verdict=grade(diff, tol),
+        claimed_display=claimed_display(claim),
+        actual_display=(
+            f"{fmt.format_bps(actual)}: {fmt.format_usd(price)} vs {fmt.format_usd(average)} avg"
+        ),
+        diff_display=fmt.format_bps(diff),
+        rule=rule,
+        evidence=list(obs.evidence),
+    )
+
+
 def check_claim(
     claim: Claim,
     obs: Observation,
@@ -236,7 +347,7 @@ def check_claim(
     if obs.unavailable is not None:
         rule = UNAVAILABLE_RULES.get(obs.unavailable, UNAVAILABLE_RULES["no_data"])
         return _cant(claim, obs.unavailable, rule, obs)
-    if claim.type not in ("change", "price", "mcap", "total_mcap", "btc_dominance", "fear_greed"):
+    if claim.type in ("rank", "altseason"):
         return _cant(claim, "unsupported_claim", FIXED_RULES["other"], obs)
     tol = tolerances[claim.type]
     is_today = day == today
@@ -244,4 +355,6 @@ def check_claim(
         return check_change(claim, obs, tol, day=day, is_today=is_today)
     if not obs.points:
         return _cant(claim, "no_data", UNAVAILABLE_RULES["no_data"], obs)
+    if claim.type == "rwa_premium":
+        return check_rwa_premium(claim, obs, tol)
     return check_level(claim, obs, tol, day=day, is_today=is_today)

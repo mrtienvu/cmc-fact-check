@@ -53,8 +53,8 @@ Legend: `[ ]` todo · `[~]` in progress · `[x]` done · `[!]` blocked (say why)
   - AC: rules from the prototype plus tests for each; clean texts aren't flagged (≥ 15 negative cases); returns cleaned_text + report.
   - Done 2026-11-22: 4 prototype + 4 hardening rules; all 11 eval injection samples quarantine exactly the labelled sentences; 54 clean eval samples + 16 near-miss texts unflagged.
 - [x] **T1.8** Rule extractor (port and harden the prototype's `extract()`) + `validate.py` (span rule, sanity, dedupe, consistency rule) · owner: claude · deps: T1.2 · V: L1 L2 (validate 100% branch) — done 2026-11-25 (T1.8a validate + T1.8b rules): scratch scorer dev recall/precision 1.00/1.00 (tuned on dev), holdout 0.97/1.00 (not tuned); official numbers come from T1.10
-- [~] **T1.9** Pipeline + golden tests: the 5 prototype samples give exactly the prototype's verdicts on demo fixtures · owner: claude · deps: T1.6 T1.7 T1.8 · V: L1 L2 L3
-  - 2026-11-25: pipeline + golden suite in place; 4/5 prototype samples exact (verdicts + headline). **p-rwa pending:** its 3 RWA claims are `cant_check` until the RWA checkers (T2.4) exist; asked Tien whether to pull them forward.
+- [x] **T1.9** Pipeline + golden tests: the 5 prototype samples give exactly the prototype's verdicts on demo fixtures · owner: claude · deps: T1.6 T1.7 T1.8 · V: L1 L2 L3
+  - Done 2026-11-25: pipeline + golden suite; **all 5 prototype samples exact** (verdicts + headlines). The RWA checkers (rwa_avg_price, rwa_premium with gram→oz hygiene) were pulled forward from T2.4 with Tien's OK.
 - [ ] **T1.10** Eval runner (`make eval`, offline) + first baseline with the rules extractor · owner: claude · deps: T0.9 T1.9 · V: L1 L2 L3 L4
   - AC: metrics per EVAL_PLAN §1; Markdown summary; baseline written **after Tien approves**.
 - [ ] **T1.11** Snapshot job + `make snapshot` (live) + fallback use in checkers · owner: claude · deps: T1.3 T1.4 · V: L1 L2
@@ -70,6 +70,7 @@ Legend: `[ ]` todo · `[~]` in progress · `[x]` done · `[!]` blocked (say why)
 - [ ] **T2.3** `make eval-live` round 1 (≈60 calls) + prompt fixes until targets are met; record outputs · owner: claude · live · deps: T2.1 T2.2 · V: L4 L6
   - AC: recall ≥ 0.90, precision ≥ 0.90 on the non-holdout split; new baseline approved by Tien.
 - [ ] **T2.4** P1 claim types: rank, ath, altseason, rwa_avg_price, rwa_premium (with gram→oz unit hygiene) · owner: claude · deps: T1.6 · V: L1 L2 L3 L4
+  - 2026-11-25: rwa_avg_price and rwa_premium done early in T1.9. Left: rank, altseason (ath stays cant_check: plan).
   - AC: add ≥ 10 eval samples for them; no regression on P0 metrics.
 - [ ] **T2.5** REST API + persistence of receipts + `/r/{id}` minimal HTML · owner: claude · deps: T1.9 · V: L1 L2 L5
 - [ ] **T2.6** MCP server `check_claims` (stdio + HTTP) · owner: claude · deps: T2.5 · V: L1 L2 L5

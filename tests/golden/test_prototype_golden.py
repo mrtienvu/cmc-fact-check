@@ -33,7 +33,6 @@ HEADLINES = {
     "p-rwa": "Holds up: 3 of 3 claims check out.",
     "p-inj": "Holds up: 2 of 2 claims check out.",
 }
-P1_NOT_YET = {"rwa_avg_price", "rwa_premium"}  # checkers arrive in T2.4
 
 
 def key(c: Any) -> tuple[str, str | None, Decimal]:
@@ -59,12 +58,8 @@ async def test_prototype_sample(sid: str) -> None:
     got = {key(r.claim): r.verdict for r in receipt.results}
     assert set(got) == set(want)
     for k, verdict in want.items():
-        if k[0] in P1_NOT_YET:
-            assert got[k] == "cant_check"  # until T2.4 adds the RWA checkers
-        else:
-            assert got[k] == verdict, k
-    if not P1_NOT_YET & {k[0] for k in want}:
-        assert receipt.headline == HEADLINES[sid]
+        assert got[k] == verdict, k
+    assert receipt.headline == HEADLINES[sid]
     spans = [r.claim.span for r in receipt.results]
     assert spans == sorted(spans, key=receipt.cleaned_text.find)  # text order
     assert [q.text for q in receipt.guard.quarantined] == sample["expected_quarantined"]
