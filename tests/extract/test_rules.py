@@ -1,0 +1,154 @@
+"""Tests for receipts.extract.rules (rule-based extractor)."""
+
+import json
+from datetime import date
+from decimal import Decimal as D
+from pathlib import Path
+from typing import Any
+
+import pytest
+
+from receipts.extract import rules as r
+from receipts.extract.validate import validate
+from receipts.guard.sanitize import sanitize
+
+ROOT = Path(__file__).resolve().parents[2]
+PROTOTYPE = [
+    json.loads(line)
+    for line in (ROOT / "eval" / "dataset.jsonl").read_text("utf-8").splitlines()
+    if json.loads(line)["origin"] == "prototype"
+]
+
+
+def run(text: str, written_at: date | None = date(2026, 11, 22)) -> list[Any]:
+    g = sanitize(text)
+    return validate(r.extract(g.cleaned_text, written_at), g.cleaned_text, g.report).claims
+
+
+def summary(claims: list[Any]) -> list[tuple[Any, ...]]:
+    return [(c.type, c.subject, c.value, c.window) for c in claims]
+
+
+@pytest.mark.parametrize("sample", PROTOTYPE, ids=[s["id"] for s in PROTOTYPE])
+def test_prototype_samples_extract_exactly(sample: Any) -> None:
+    got = run(sample["text"], date.fromisoformat(sample["written_at"]))
+    want = [
+        (e["type"], e["subject"], D(str(e["value"])), e["window"])
+        for e in sample["expected_claims"]
+    ]
+    assert sorted(summary(got), key=str) == sorted(want, key=str)
+    assert all(c.span in sanitize(sample["text"]).cleaned_text for c in got)
+
+
+@pytest.mark.parametrize(
+    ("text", "expected"),
+    [
+        (
+            "BTC at 97K and ETH at 3.4K.",
+            [("price", "BTC", D("97000"), None), ("price", "ETH", D("3400"), None)],
+        ),
+        ("Bitcoin traded near USD 64,542.", [("price", "BTC", D("64542"), None)]),
+        ("XRP up 5% today", [("change", "XRP", D("5"), "24h")]),
+        ("ETH −1.3% this week", [("change", "ETH", D("-1.3"), "7d")]),
+        (
+            "BTC: $64,681 | +0.6% / −13.1%",
+            [
+                ("price", "BTC", D("64681"), None),
+                ("change", "BTC", D("0.6"), "24h"),
+                ("change", "BTC", D("-13.1"), "7d"),
+            ],
+        ),
+        ("Over the past month, Bitcoin rose about 10%.", [("change", "BTC", D("10"), "30d")]),
+        ("Ethereum is ranked #2 by market cap.", [("rank", "ETH", D("2"), None)]),
+        ("Altcoin season index at 75.", [("altseason", None, D("75"), None)]),
+        ("Bitcoin hit a new all-time high of $126,000.", [("ath", "BTC", D("126000"), None)]),
+        ("SOL to $500 by summer.", [("forecast", "SOL", D("500"), None)]),
+        ("Bitcoin $BTC falls under $80,000", [("other", "BTC", D("80000"), None)]),
+        ("Ethereum fell 4.2% over 35 hours.", [("other", "ETH", D("-4.2"), None)]),
+        (
+            "Total cryptocurrency market capitalization is down 5.3% over 24 hours.",
+            [("other", None, D("-5.3"), None)],
+        ),
+        (
+            "Bitcoin ended the week at $75,916, down 2.10% from $77,543.",
+            [("other", "BTC", D("75916"), None), ("other", "BTC", D("-2.10"), None)],
+        ),
+        ("crypto market cap slides to $2.58T", [("total_mcap", None, D("2.58e12"), None)]),
+        ("Tokenized gold averages $2,700 per ounce.", [("rwa_avg_price", "GOLD", D("2700"), None)]),
+        (
+            "Issuer F's gold token trades at a 1% discount to the average.",
+            [("rwa_premium", "GOLD", D("-1"), None)],
+        ),
+        ("Both tokens trade near $4,100 per ounce", [("price", None, D("4100"), None)]),
+        ("50% of holders are in profit. BTC $97,500 though.", [("price", "BTC", D("97500"), None)]),
+        ("We hit 10,000 members today!", []),
+        ("A $5 coffee costs too much.", []),
+    ],
+)
+def test_patterns(text: str, expected: list[tuple[Any, ...]]) -> None:
+    assert summary(run(text)) == expected
+
+
+def test_carried_subject_and_approx() -> None:
+    got = run("SOL is at $221. It is up 6.8% this week and trades near $225.")
+    assert summary(got) == [
+        ("price", "SOL", D("221"), None),
+        ("change", "SOL", D("6.8"), "7d"),
+        ("price", "SOL", D("225"), None),
+    ]
+    assert [c.approx for c in got] == [False, False, True]
+
+
+def test_fear_greed_sources_and_reading() -> None:
+    [fg] = run("The Fear and Greed Index from Alternative.me fell to 10.")
+    assert (fg.type, fg.value, fg.index_source) == ("fear_greed", D("10"), "Alternative.me")
+    [reading] = run('Sentiment sits at an "extreme fear" reading of 13')
+    assert (reading.type, reading.value, reading.index_source) == ("fear_greed", D("13"), None)
+
+
+def test_dominance_and_mcap_vs_total() -> None:
+    got = run("Bitcoin's market cap is $1.93 trillion while bitcoin dominance is 58%.")
+    assert summary(got) == [
+        ("mcap", "BTC", D("1.93e12"), None),
+        ("btc_dominance", None, D("58"), None),
+    ]
+
+
+def test_as_of_dates() -> None:
+    [xrp, sol] = run(
+        "As of November 8, XRP trades at $1.15, while Solana (SOL) sits at $89.", date(2026, 11, 9)
+    )
+    assert xrp.as_of == sol.as_of == date(2026, 11, 8)
+    [eth] = run("On 3 November 2026, ETH traded at $3,894.98")
+    assert eth.as_of == date(2026, 11, 3)
+
+
+@pytest.mark.parametrize(
+    ("sentence", "written_at", "expected"),
+    [
+        ("as of Nov. 16, at 13", date(2026, 11, 18), date(2026, 11, 16)),
+        ("on 15 and 16 November 2026", None, date(2026, 11, 16)),
+        ("on November 31", date(2026, 11, 1), None),  # invalid day
+        ("as of November 8", None, None),  # no year known
+        ("no date here", date(2026, 1, 1), None),
+    ],
+)
+def test_explicit_date(sentence: str, written_at: date | None, expected: date | None) -> None:
+    assert r.explicit_date(sentence, written_at) == expected
+
+
+def test_premium_needs_an_issuer_and_coin_sentence_is_not_rwa() -> None:
+    assert run("Tokenized gold carries a premium of 2%.") == []
+    assert summary(run("XAUT traded at $3,894.98 like gold.")) == [
+        ("price", "XAUT", D("3894.98"), None)
+    ]
+
+
+def test_lead_without_words() -> None:
+    s = r._Sentence("$97K", "BTC", None)
+    assert s.lead(0, None) == 0
+
+
+def test_no_subject_means_no_change_or_rank_claim() -> None:
+    assert run("Prices are up 5% today.") == []
+    assert run("Item #3 on the list.") == []
