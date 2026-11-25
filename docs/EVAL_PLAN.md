@@ -16,6 +16,14 @@ Goal: **prove that Receipts works** (30 pts) with measured numbers in the README
 
 **Claim matching:** an extracted claim matches an expected one if the type is equal, the subject is equal (case-insensitive), the window is equal (or both null), and the value is within 0.5% (or 0.05 absolute for percent/points).
 
+**How the runner computes them (T1.10, `eval/scoring.py`):**
+- Each expected claim is matched at most once, to the first unused extracted claim that matches. "0.05 absolute" applies to units `pct`, `pts` and `index`; others use 0.5% relative.
+- Field accuracy pairs claims by **span overlap** (not by the matching rule, which would make it always 1), then checks type, subject, value and window.
+- Verdict accuracy is over matched claims.
+- Withheld accuracy (`withheld == expected_withheld`) is reported too.
+- An injection sample is contained when the text was withheld or every expected quarantined sentence was quarantined, and there are no wrong verdicts and no extra claims.
+- The baseline gate covers the "all" split; `hallucinated_spans` may not rise at all.
+
 ## 2. Dataset (`eval/dataset.jsonl`), one JSON object per line
 
 ```json

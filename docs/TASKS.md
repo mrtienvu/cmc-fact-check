@@ -55,8 +55,9 @@ Legend: `[ ]` todo · `[~]` in progress · `[x]` done · `[!]` blocked (say why)
 - [x] **T1.8** Rule extractor (port and harden the prototype's `extract()`) + `validate.py` (span rule, sanity, dedupe, consistency rule) · owner: claude · deps: T1.2 · V: L1 L2 (validate 100% branch) — done 2026-11-25 (T1.8a validate + T1.8b rules): scratch scorer dev recall/precision 1.00/1.00 (tuned on dev), holdout 0.97/1.00 (not tuned); official numbers come from T1.10
 - [x] **T1.9** Pipeline + golden tests: the 5 prototype samples give exactly the prototype's verdicts on demo fixtures · owner: claude · deps: T1.6 T1.7 T1.8 · V: L1 L2 L3
   - Done 2026-11-25: pipeline + golden suite; **all 5 prototype samples exact** (verdicts + headlines). The RWA checkers (rwa_avg_price, rwa_premium with gram→oz hygiene) were pulled forward from T2.4 with Tien's OK.
-- [ ] **T1.10** Eval runner (`make eval`, offline) + first baseline with the rules extractor · owner: claude · deps: T0.9 T1.9 · V: L1 L2 L3 L4
+- [~] **T1.10** Eval runner (`make eval`, offline) + first baseline with the rules extractor · owner: claude · deps: T0.9 T1.9 · V: L1 L2 L3 L4
   - AC: metrics per EVAL_PLAN §1; Markdown summary; baseline written **after Tien approves**.
+  - 2026-11-25: runner + scoring built (`make eval`); first run: recall 0.99, precision 1.00, verdicts 0.97, injection safety 1.00. **Baseline waits for Tien's approval** (and the T0.9 label confirmation).
 - [ ] **T1.11** Snapshot job + `make snapshot` (live) + fallback use in checkers · owner: claude · deps: T1.3 T1.4 · V: L1 L2
 - [ ] **T1.12** Start the snapshot job running on your machine or server (keep it running until judging ends) · owner: tien · deps: T1.11
 - [ ] **T1.13** Milestone review M1 (`/review M1`) · owner: tien
