@@ -1,0 +1,128 @@
+"""The check pipeline (SPEC §4): guard → extract → validate → resolve/fetch → check → receipt.
+
+The extractor (LLM or rules) only proposes claims; validation decides which survive, and the
+pure checkers decide every verdict. In MOCK_MODE "today" is the fixture set's date.
+"""
+
+from __future__ import annotations
+
+import secrets
+import sqlite3
+from collections.abc import Callable, Mapping, Sequence
+from datetime import UTC, date, datetime
+from typing import Any, Literal
+
+from receipts.check.checkers import check_claim
+from receipts.check.fetch import Fetcher
+from receipts.check.tolerances import load_tolerances
+from receipts.cmc.client import CmcClient
+from receipts.config import Settings
+from receipts.extract import rules
+from receipts.extract.validate import validate
+from receipts.guard.sanitize import sanitize
+from receipts.models import CheckResult, ExtractionReport, Receipt, Verdict, summarize
+from receipts.resolve.timing import effective_date
+from receipts.store import db
+
+Extractor = Callable[[str, date], Sequence[Mapping[str, Any]]]
+
+
+def new_receipt_id() -> str:
+    """Short url-safe id, e.g. r_7Kq2mXa1."""
+    return "r_" + secrets.token_urlsafe(6)
+
+
+def headline(summary: Mapping[Verdict, int], n: int) -> str:
+    """The prototype's headline() (wording kept, CLAUDE.md §4.16)."""
+    if n == 0:
+        return "No number-based crypto claims found."
+    good = summary["correct"] + summary["roughly_right"]
+    wrong, old, na = summary["wrong"], summary["outdated"], summary["cant_check"]
+    if wrong == 0 and old == 0 and good > 0:
+        return f"Holds up: {good} of {n} claims check out."
+    if old > 0 and wrong == 0 and good == 0:
+        tail = f"; {na} can't be checked." if na else "."
+        return (
+            f"True when written, but outdated now: {old} of {n} claims no longer match "
+            f"today's data{tail}"
+        )
+    if wrong >= n / 2:
+        return f"Mostly wrong: {wrong} of {n} claims don't match CoinMarketCap data."
+    parts = [f"{good} of {n} check out"]
+    parts += [f"{wrong} wrong"] if wrong else []
+    parts += [f"{old} outdated"] if old else []
+    parts += [f"{na} can't be checked"] if na else []
+    return "Mixed: " + ", ".join(parts) + "."
+
+
+class Pipeline:
+    """Runs checks. One instance per app; safe to reuse across checks (CMC cache shared)."""
+
+    def __init__(
+        self,
+        settings: Settings,
+        client: CmcClient,
+        *,
+        conn: sqlite3.Connection | None = None,
+        extractor: Extractor = rules.extract,
+        extractor_name: Literal["llm", "rules"] = "rules",
+        clock: Callable[[], datetime] = lambda: datetime.now(UTC),
+        id_factory: Callable[[], str] = new_receipt_id,
+    ) -> None:
+        self.settings, self.client, self.conn = settings, client, conn
+        self.extractor, self.extractor_name = extractor, extractor_name
+        self.clock, self.id_factory = clock, id_factory
+        self.fetcher = Fetcher(client)
+        self.tolerances = load_tolerances(settings.tolerance_overrides)
+
+    def today(self) -> date:
+        """The fixture set's date in MOCK_MODE, else today's UTC date."""
+        fixture_today = getattr(self.client.fixtures, "today", None)
+        if self.settings.mock_mode and isinstance(fixture_today, date):
+            return fixture_today
+        return self.clock().astimezone(UTC).date()
+
+    async def check(
+        self, text: str, written_at: date | None = None, source: str | None = None
+    ) -> Receipt:
+        """Check one text and return (and store, if a DB is attached) its Receipt."""
+        if not text.strip():
+            raise ValueError("text is empty")
+        if len(text) > self.settings.max_text_chars:
+            raise ValueError(f"text is longer than {self.settings.max_text_chars} characters")
+        today = self.today()
+        written = written_at or today
+        guarded = sanitize(text)
+        raw = self.extractor(guarded.cleaned_text, written)
+        validated = validate(raw, guarded.cleaned_text, guarded.report)
+        results: list[CheckResult] = []
+        if not validated.withheld:
+            for claim in validated.claims:
+                day = effective_date(written, claim.as_of)
+                obs = await self.fetcher.observe(claim, day, today)
+                results.append(check_claim(claim, obs, self.tolerances, day=day, today=today))
+        summary = summarize(results)
+        title = (
+            f"Result withheld: {validated.withheld_reason}"
+            if validated.withheld
+            else headline(summary, len(results))
+        )
+        receipt = Receipt(
+            id=self.id_factory(),
+            text=text,
+            cleaned_text=guarded.cleaned_text,
+            written_at=written,
+            source=source,
+            checked_at=self.clock().astimezone(UTC).isoformat(timespec="seconds"),
+            plan=self.settings.cmc_plan,
+            guard=guarded.report,
+            extraction=ExtractionReport(extractor=self.extractor_name, dropped=validated.dropped),
+            withheld=validated.withheld,
+            withheld_reason=validated.withheld_reason,
+            results=results,
+            summary=summary,
+            headline=title,
+        )
+        if self.conn is not None:
+            db.save_receipt(self.conn, receipt)
+        return receipt

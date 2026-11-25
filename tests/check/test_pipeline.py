@@ -1,0 +1,138 @@
+"""Unit tests for receipts.check.pipeline (100% branch gate)."""
+
+from datetime import UTC, date, datetime
+from typing import Any
+
+import pytest
+
+from receipts.check import pipeline as p
+from receipts.cmc import client as cc
+from receipts.config import Settings
+from receipts.models import Verdict, summarize
+from receipts.store import db
+
+NOW = datetime(2026, 11, 25, 9, 30, tzinfo=UTC)
+
+
+def make(mock: bool = True, conn: Any = None, **kw: Any) -> p.Pipeline:
+    settings = Settings(mock_mode=mock, cmc_fixture_set="demo", **kw)
+    return p.Pipeline(
+        settings,
+        cc.build_client(settings, conn),
+        conn=conn,
+        clock=lambda: NOW,
+        id_factory=lambda: "r_test1234",
+    )
+
+
+def counts(**kw: int) -> dict[Verdict, int]:
+    base: dict[Verdict, int] = dict.fromkeys(
+        ("correct", "roughly_right", "outdated", "wrong", "cant_check"), 0
+    )
+    base.update(kw)  # type: ignore[typeddict-item]
+    return base
+
+
+@pytest.mark.parametrize(
+    ("summary", "n", "text"),
+    [
+        (counts(), 0, "No number-based crypto claims found."),
+        (counts(correct=2, roughly_right=1), 3, "Holds up: 3 of 3 claims check out."),
+        (counts(correct=1, cant_check=1), 2, "Holds up: 1 of 2 claims check out."),
+        (
+            counts(outdated=3),
+            3,
+            "True when written, but outdated now: 3 of 3 claims no longer match today's data.",
+        ),
+        (
+            counts(outdated=2, cant_check=1),
+            3,
+            "True when written, but outdated now: 2 of 3 "
+            "claims no longer match today's data; 1 can't be checked.",
+        ),
+        (
+            counts(wrong=4, correct=1, cant_check=1),
+            6,
+            "Mostly wrong: 4 of 6 claims don't match CoinMarketCap data.",
+        ),
+        (counts(correct=5, wrong=1), 6, "Mixed: 5 of 6 check out, 1 wrong."),
+        (
+            counts(correct=2, outdated=1, cant_check=1),
+            4,
+            "Mixed: 2 of 4 check out, 1 outdated, 1 can't be checked.",
+        ),
+        (counts(cant_check=2), 2, "Mixed: 0 of 2 check out, 2 can't be checked."),
+    ],
+)
+def test_headline_matches_prototype(summary: dict[Verdict, int], n: int, text: str) -> None:
+    assert p.headline(summary, n) == text
+
+
+def test_new_receipt_id_shape() -> None:
+    rid = p.new_receipt_id()
+    assert rid.startswith("r_")
+    assert len(rid) == 10
+
+
+async def test_check_stores_receipt_and_uses_fixture_today() -> None:
+    conn = db.connect(":memory:")
+    pipe = make(conn=conn)
+    assert pipe.today() == date(2026, 11, 22)
+    r = await pipe.check("BTC at 97K and ETH at 3.4K.", source="tweet")
+    assert r.written_at == date(2026, 11, 22)  # defaults to "today"
+    assert (r.id, r.source, r.plan, r.checked_at) == (
+        "r_test1234",
+        "tweet",
+        "basic",
+        "2026-11-25T09:30:00+00:00",
+    )
+    assert [x.verdict for x in r.results] == ["correct", "correct"]
+    assert r.summary == summarize(r.results)
+    assert r.extraction.extractor == "rules"
+    assert db.get_receipt(conn, r.id) == r
+
+
+async def test_withheld_has_no_results_and_explains() -> None:
+    def empty(text: str, written: date) -> list[Any]:
+        return []
+
+    pipe = make()
+    pipe.extractor = empty
+    r = await pipe.check("BTC is at $97K today.")
+    assert r.withheld
+    assert r.results == []
+    assert r.headline.startswith("Result withheld: The text has crypto numbers")
+
+
+async def test_no_claims_and_dropped_report() -> None:
+    def bad(text: str, written: date) -> list[Any]:
+        return [
+            {"span": "not in text", "type": "price", "subject": "BTC", "value": 1, "unit": "usd"}
+        ]
+
+    pipe = make()
+    pipe.extractor = bad
+    r = await pipe.check("Stay humble and stack sats.")
+    assert (r.withheld, r.results, r.headline) == (
+        False,
+        [],
+        "No number-based crypto claims found.",
+    )
+    assert r.extraction.dropped[0].reason == "span is not in the text (span rule)"
+
+
+async def test_live_mode_today_comes_from_clock() -> None:
+    pipe = make(mock=False)
+    assert pipe.today() == date(2026, 11, 25)
+
+
+@pytest.mark.parametrize(("text", "error"), [("   ", "empty"), ("x" * 4001, "longer than 4000")])
+async def test_rejects_bad_input(text: str, error: str) -> None:
+    with pytest.raises(ValueError, match=error):
+        await make().check(text)
+
+
+async def test_tolerance_overrides_are_used() -> None:
+    strict = make(tolerance_overrides={"price": {"correct": 0.1, "approx_correct": 0.1}})
+    r = await strict.check("BTC at 97K.")  # −0.42% vs $97,412.50
+    assert r.results[0].verdict == "roughly_right"
