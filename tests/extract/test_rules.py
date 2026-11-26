@@ -198,3 +198,50 @@ def test_no_subject_means_no_change_or_rank_claim() -> None:
 )
 def test_t18c_shapes(text: str, expected: list[tuple[Any, ...]]) -> None:
     assert summary(run(text)) == expected
+
+
+W = date(2026, 11, 22)
+
+
+@pytest.mark.parametrize(
+    "sentence",
+    [
+        "Ethereum declined 4% today.",
+        "Crypto markets 3% lower today, BTC at $97,000.",
+        "BTC market cap decreased 2 percent.",
+        "Marching 5 steps up, SOL at $90.",
+        "Decentraland 3 days ago",
+        "BTC rose 2 decades of gains",
+        "ETH may 5 times outperform",
+        "Augmented 7 points",
+        "Junebug 4",
+    ],
+)
+def test_words_that_start_like_months_are_not_dates(sentence: str) -> None:
+    assert r.explicit_date(sentence, W) is None
+
+
+@pytest.mark.parametrize(
+    ("sentence", "expected"),
+    [
+        ("from its Nov. 4 high", date(2026, 11, 4)),
+        ("on 4 Dec it fell", date(2026, 12, 4)),
+        ("December 4, 2025 close", date(2025, 12, 4)),
+        ("Sept 3 low", date(2026, 9, 3)),
+        ("Sept. 3 low", date(2026, 9, 3)),
+        ("On May 5 BTC hit", date(2026, 5, 5)),
+        ("on 16 november", date(2026, 11, 16)),
+    ],
+)
+def test_real_month_words_are_dates(sentence: str, expected: date) -> None:
+    assert r.explicit_date(sentence, W) == expected
+
+
+def test_declined_claim_keeps_written_date() -> None:
+    (claim,) = run("Ethereum declined 4% today.")
+    assert (claim.type, claim.as_of) == ("change", None)
+
+
+def test_by_market_close_is_not_a_forecast() -> None:
+    assert summary(run("BTC at $97,000 by market close.")) == [("price", "BTC", D("97000"), None)]
+    assert summary(run("BTC will hit $120K by March.")) == [("forecast", "BTC", D("120000"), None)]

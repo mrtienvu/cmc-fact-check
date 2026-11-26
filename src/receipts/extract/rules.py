@@ -31,10 +31,15 @@ APPROX = re.compile(
     r"circa)\b|~",
     re.I,
 )
+# A month is a full name or an exact abbreviation ("Nov.", "Sept"), never a word that merely
+# starts like one ("declined", "markets"); "May" only capitalised ("may" is a verb).
+MONTH = (
+    r"(?:january|february|march|april|june|july|august|september|october|november|december|"
+    r"jan|feb|mar|apr|jun|jul|aug|sept|sep|oct|nov|dec|(?-i:May))\b\.?"
+)
 FUTURE = re.compile(
-    r"\b(will|next stop|target|soon|by (jan|feb|mar|apr|may|jun|jul|aug|sep|"
-    r"oct|nov|dec)[a-z]*|by (summer|winter|spring|autumn|fall|year[- ]end|"
-    r"end of|next|q[1-4]|20\d\d))\b",
+    rf"\b(will|next stop|target|soon|by {MONTH}|by (summer|winter|spring|autumn|fall|"
+    r"year[- ]end|end of|next|q[1-4]|20\d\d)\b)",
     re.I,
 )
 _COIN_WORDS = sorted(COIN_ALIASES, key=len, reverse=True)
@@ -117,13 +122,10 @@ MONTHS = {
     )
 }
 DATE_MD = re.compile(
-    r"\b(?P<mon>jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.?\s+"
-    r"(?P<day>\d{1,2})(?:,?\s+(?P<year>20\d\d))?\b",
-    re.I,
+    rf"\b(?P<mon>{MONTH})\s+(?P<day>\d{{1,2}})(?:,?\s+(?P<year>20\d\d))?\b(?!\s*%)", re.I
 )
 DATE_DM = re.compile(
-    r"\b(?:\d{1,2}\s+and\s+)?(?P<day>\d{1,2})\s+(?P<mon>jan|feb|mar|apr|may|"
-    r"jun|jul|aug|sep|oct|nov|dec)[a-z]*\.?(?:\s+(?P<year>20\d\d))?\b",
+    rf"\b(?:\d{{1,2}}\s+and\s+)?(?P<day>\d{{1,2}})\s+(?P<mon>{MONTH})(?:\s+(?P<year>20\d\d))?",
     re.I,
 )
 

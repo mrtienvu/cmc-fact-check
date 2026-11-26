@@ -69,8 +69,9 @@ Legend: `[ ]` todo · `[~]` in progress · `[x]` done · `[!]` blocked (say why)
   - 2026-11-26 (split: >300 lines): **T1.11a** job + `make snapshot` done (≈4 credits/run); **T1.11b** fallback in the fetch step done (plan error → that day's snapshots, else cant_check plan).
 - [x] **T1.12** Start the snapshot job running on your machine or server (keep it running until judging ends) · owner: tien · deps: T1.11
   - Done 2026-11-26: live job running since 14:37 UTC (`MOCK_MODE=false CONFIRM_LIVE=yes make snapshot`): 50 coins + global + F&G + 3 RWA (GOLD, SILVER, NVDA) per run, 4 credits, hourly.
-- [ ] **T1.14** (review B1, blocker) Date parsing: only real month words/abbreviations are dates · owner: claude · deps: — · V: L1 L2 L3 L4
+- [x] **T1.14** (review B1, blocker) Date parsing: only real month words/abbreviations are dates · owner: claude · deps: — · V: L1 L2 L3 L4
   - AC: "declined 4%", "markets 3%", "decreased 2%", "Marching", "Decentraland" give no `as_of`; "Nov. 4", "4 Dec", "December 4, 2026", "Sept 3" still do.
+  - Done 2026-11-26: one shared `MONTH` pattern (full names or exact abbreviations at a word boundary; "May" only capitalised) used by DATE_MD, DATE_DM and FUTURE ("by market close" is no longer a forecast).
 - [ ] **T1.15** (review B2, blocker) Never crash on CMC values or shapes · owner: claude · deps: — · V: L1 L2 L3 L4
   - AC: zero/negative actual values → `cant_check` (no_data) instead of an exception; malformed shapes (dict `data`, missing `timestamp`, missing fields) → no_data; one claim's failure never fails the receipt (per-claim isolation in the pipeline); a test feeds random malformed CMC responses to every claim type and gets a Receipt each time; snapshot job never raises on malformed items.
 - [ ] **T1.16** (review S2, S13) RWA historical `time_start` is inclusive; record both conventions in CMC_API_NOTES; the mock matches · owner: claude · deps: — · V: L1 L2 L4
