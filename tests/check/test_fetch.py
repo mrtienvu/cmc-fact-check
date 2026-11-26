@@ -477,3 +477,40 @@ def test_fixture_snapshots_are_ignored_outside_mock_mode() -> None:
         "2026-11-22T14:00:00Z"
     ]
     assert len(mock._snapshots(conn, ("coin", "1"), TODAY)) == 2
+
+
+@pytest.mark.parametrize(
+    ("reply", "reason"),
+    [
+        (
+            (429, {"status": {"error_code": 1008, "error_message": "Wait 60 seconds"}}),
+            "rate_limited",
+        ),
+        ((503, {"status": {"error_code": 503, "error_message": "down"}}), "cmc_unavailable"),
+        ((400, {"status": {"error_code": 400, "error_message": "bad"}}), "no_data"),
+    ],
+)
+async def test_honest_reasons(reply: Any, reason: str) -> None:
+    f = scripted(**{"/v3/cryptocurrency/quotes/latest": reply})
+    obs = await f.observe(claim(), TODAY, TODAY)
+    assert obs.unavailable == reason
+    r = c.check_claim(claim(), obs, DEFAULTS, day=TODAY, today=TODAY)
+    assert (r.verdict, r.reason) == ("cant_check", reason)
+    assert r.rule == c.UNAVAILABLE_RULES[reason]
+
+
+async def test_rate_limit_falls_back_to_a_snapshot() -> None:
+    from receipts.store import db
+
+    conn = db.connect(":memory:")
+    payload = {"data": {"usd": {"price": 60500}}, "evidence": ev(1)}
+    db.save_snapshot(conn, "coin", "1", "2026-11-22T14:00:00Z", payload)
+    limited = (429, {"status": {"error_code": 1008, "error_message": "Wait 60 seconds"}})
+    client = cc.CmcClient(
+        Settings(mock_mode=True),
+        fixtures=Script(
+            {"/v1/cryptocurrency/map": MAP, "/v3/cryptocurrency/quotes/latest": limited}
+        ),
+    )
+    obs = await Fetcher(client, conn=conn).observe(claim(), TODAY, TODAY)
+    assert [p.value for p in obs.points] == [60500]

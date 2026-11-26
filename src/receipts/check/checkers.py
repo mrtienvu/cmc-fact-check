@@ -33,6 +33,8 @@ UNAVAILABLE_RULES: dict[str, str] = {
     "plan": "This needs CoinMarketCap data that the current API plan doesn't include.",
     "no_data": "CoinMarketCap has no data for this date.",
     "unknown_subject": "Couldn't tell which coin or asset this claim is about.",
+    "rate_limited": "CoinMarketCap's rate limit was reached. Try again in a minute.",
+    "cmc_unavailable": "CoinMarketCap didn't respond (network or server error). Try again later.",
 }
 GRAMS_PER_OZ = Decimal("31.1034768")  # troy ounce
 PER_GRAM_BAND = Decimal("0.1")  # a per-gram price * 31.1 lands within 10% of the per-oz average
@@ -363,7 +365,7 @@ def check_claim(
         rule = UNAVAILABLE_RULES.get(obs.unavailable, UNAVAILABLE_RULES["no_data"])
         return _cant(claim, obs.unavailable, rule, obs)
     if claim.type in ("rank", "altseason"):
-        return _cant(claim, "unsupported_claim", FIXED_RULES["other"], obs)
+        return _cant(claim, "unsupported_claim", FIXED_RULES["not_yet"], obs)
     obs = usable(claim, obs)
     tol = tolerances[claim.type]
     is_today = day == today

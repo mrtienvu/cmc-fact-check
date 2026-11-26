@@ -14,7 +14,7 @@ from decimal import Decimal
 from typing import Any
 
 from receipts.check.checkers import CMC_INDEX_NAMES, Observation, Point, RwaToken
-from receipts.cmc.client import CmcClient, CmcError, CmcResponse, PlanError
+from receipts.cmc.client import CmcClient, CmcDown, CmcError, CmcResponse, PlanError, RateLimited
 from receipts.models import CantCheckReason, Claim, Evidence
 from receipts.resolve import timing
 from receipts.resolve.entities import EntityResolver
@@ -113,8 +113,12 @@ class Fetcher:
                 if exc.reason == "plan":
                     return await self._fallback(claim, day, today, evidence)
                 return Observation(evidence=evidence, unavailable=exc.reason)
+            except RateLimited:
+                return await self._fallback(claim, day, today, evidence, "rate_limited")
             except PlanError:
                 return await self._fallback(claim, day, today, evidence)
+            except CmcDown:
+                return Observation(evidence=evidence, unavailable="cmc_unavailable")
             except CmcError:
                 return Observation(evidence=evidence, unavailable="no_data")
         except MALFORMED:
@@ -305,12 +309,17 @@ class Fetcher:
     # ------------------------------------------------------------ snapshot fallback
 
     async def _fallback(
-        self, claim: Claim, day: date, today: date, evidence: list[Evidence]
+        self,
+        claim: Claim,
+        day: date,
+        today: date,
+        evidence: list[Evidence],
+        reason: CantCheckReason = "plan",
     ) -> Observation:
-        """Rebuild the observation from snapshots (CLAUDE.md §4.12), else cant_check (plan)."""
+        """Rebuild the observation from snapshots (CLAUDE.md §4.12), else cant_check (reason)."""
         found = await self._from_snapshots(claim, day, today) if self.conn else None
         if found is None:
-            return Observation(evidence=evidence, unavailable="plan")
+            return Observation(evidence=evidence, unavailable=reason)
         return replace(found, evidence=evidence + found.evidence)
 
     async def _snapshot_key(self, claim: Claim) -> tuple[str, str] | None:

@@ -56,7 +56,15 @@ class PlanError(CmcError):
 
 
 class CmcUnavailable(CmcError):
-    """Network failure or server error; the data could not be fetched."""
+    """The data could not be fetched (a request CMC rejected, or an outage: see CmcDown)."""
+
+
+class CmcDown(CmcUnavailable):
+    """CMC didn't answer usefully: network failure or a 5xx server error."""
+
+
+class RateLimited(PlanError):
+    """Per-minute or IP rate limit (429, codes 1008/1011): temporary, unlike a plan limit."""
 
 
 @dataclass(frozen=True)
@@ -97,9 +105,11 @@ def classify(http_status: int, body: Any) -> CmcError | None:
     if http_status in PLAN_HTTP or code in PLAN_CODES:
         return PlanError(http_status, code, message)
     if http_status == 429 or code in RATE_CODES:
-        return PlanError(http_status, code, message or "rate limited")
+        return RateLimited(http_status, code, message or "rate limited")
     if http_status == 400 and LOOKBACK_MARKER in message.lower():
         return PlanError(http_status, code, message)
+    if http_status >= 500:
+        return CmcDown(f"CMC error {http_status}/{code}: {message}")
     return CmcUnavailable(f"CMC error {http_status}/{code}: {message}")
 
 
@@ -150,7 +160,7 @@ class CmcClient:
             status, body = await self._fetch(path, params)
         except httpx.HTTPError as exc:
             self._evidence(path, params, served, 0, None, error="network")
-            raise CmcUnavailable(f"network error: {type(exc).__name__}") from exc
+            raise CmcDown(f"network error: {type(exc).__name__}") from exc
         secret = self.settings.cmc_api_key.get_secret_value() if self.settings.cmc_api_key else ""
         st = body.get("status") if isinstance(body, dict) else None
         if isinstance(st, dict) and isinstance(st.get("error_message"), str):
@@ -160,7 +170,7 @@ class CmcClient:
         code = parse_error_code(body.get("status") if isinstance(body, dict) else None)
         evidence = self._evidence(path, params, served, credits, status, error=code)
         if error is not None:
-            if isinstance(error, PlanError):
+            if isinstance(error, PlanError) and not isinstance(error, RateLimited):
                 self.last_plan_error = f"{status}/{error.error_code}: {error.message}"
             raise error
         data = body.get("data")

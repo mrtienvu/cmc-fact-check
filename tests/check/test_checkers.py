@@ -212,3 +212,18 @@ def test_no_points_is_no_data() -> None:
 def test_claimed_display_index_unit_fallback() -> None:
     alt = claim(type="altseason", unit="index", subject=None, value=D("75"))
     assert c.claimed_display(alt) == "75"
+
+
+def test_rank_and_altseason_say_not_checked_yet() -> None:
+    from receipts.check.tolerances import DEFAULTS as TOLS
+
+    for kw in (
+        {"type": "rank", "unit": "rank", "value": 2},
+        {"type": "altseason", "unit": "index", "subject": None, "value": 75},
+    ):
+        claim = Claim(**({"span": "x", "subject": "ETH"} | kw))
+        r = c.check_claim(
+            claim, c.Observation(), TOLS, day=date(2026, 11, 22), today=date(2026, 11, 22)
+        )
+        assert (r.verdict, r.reason) == ("cant_check", "unsupported_claim")
+        assert r.rule == c.FIXED_RULES["not_yet"]

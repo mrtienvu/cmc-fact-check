@@ -64,7 +64,7 @@ class CheckResult(BaseModel):
     claimed_display: str; actual_display: str; diff_display: str
     today_display: str | None    # for outdated
     rule: str                    # human sentence, e.g. "±0.5% correct, ±3% roughly right"
-    reason: str | None           # for cant_check: forecast | plan | unknown_subject | no_data | unsupported_claim | different_index
+    reason: str | None           # for cant_check: forecast | plan | unknown_subject | no_data | unsupported_claim | different_index | rate_limited | cmc_unavailable
     evidence: list[Evidence]
 
 class Receipt(BaseModel):

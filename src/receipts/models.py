@@ -27,7 +27,14 @@ Window = Literal["24h", "7d", "30d"]
 Unit = Literal["usd", "pct", "pts", "bps", "rank", "index"]
 Verdict = Literal["correct", "roughly_right", "outdated", "wrong", "cant_check"]
 CantCheckReason = Literal[
-    "forecast", "plan", "unknown_subject", "no_data", "unsupported_claim", "different_index"
+    "forecast",
+    "plan",
+    "unknown_subject",
+    "no_data",
+    "unsupported_claim",
+    "different_index",
+    "rate_limited",  # 429 / 1008 / 1011: temporary (T1.17)
+    "cmc_unavailable",  # network or 5xx error (T1.17)
 ]
 ServedFrom = Literal["live", "cache", "snapshot", "fixture"]
 VERDICTS: tuple[Verdict, ...] = ("correct", "roughly_right", "outdated", "wrong", "cant_check")

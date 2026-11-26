@@ -231,3 +231,32 @@ async def test_mock_mode_without_source_fails_clearly() -> None:
     c = cc.CmcClient(Settings(mock_mode=True))
     with pytest.raises(cc.CmcUnavailable, match="no fixture source"):
         await c.get(PATH)
+
+
+def test_rate_limits_and_outages_are_their_own_errors() -> None:
+    rate = cc.classify(429, {"status": {"error_code": 1008, "error_message": "Wait 60 seconds"}})
+    assert isinstance(rate, cc.RateLimited)
+    assert isinstance(cc.classify(200, {"status": {"error_code": 1011}}), cc.RateLimited)
+    credits = cc.classify(429, {"status": {"error_code": 1009}})
+    assert isinstance(credits, cc.PlanError)
+    assert not isinstance(credits, cc.RateLimited)  # credits exhausted is a plan limit
+    assert isinstance(cc.classify(503, {}), cc.CmcDown)
+    bad_request = cc.classify(404, {"status": {"error_code": 404}})
+    assert isinstance(bad_request, cc.CmcUnavailable)
+    assert not isinstance(bad_request, cc.CmcDown)
+
+
+@respx.mock(base_url=BASE)
+async def test_rate_limit_does_not_set_last_plan_error(respx_mock: respx.MockRouter) -> None:
+    respx_mock.get(PATH).mock(return_value=err(429, 1008, "Wait 60 seconds"))
+    client = make(None, sleeps=[])
+    with pytest.raises(cc.RateLimited):
+        await client.get(PATH)
+    assert client.last_plan_error is None
+
+
+@respx.mock(base_url=BASE)
+async def test_network_error_is_cmc_down(respx_mock: respx.MockRouter) -> None:
+    respx_mock.get(PATH).mock(side_effect=httpx.ConnectError("down"))
+    with pytest.raises(cc.CmcDown):
+        await make(None).get(PATH)
