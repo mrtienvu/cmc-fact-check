@@ -220,3 +220,28 @@ async def test_topup_daily_replaces_series_and_appends_calls() -> None:
     assert len(out["meta"]["calls"]) == n_calls + len(fr.COIN_IDS) + 1
     assert out["meta"]["credits_used"] == sum(c["credits"] for c in out["meta"]["calls"])
     assert out["meta"]["topups"] == [f"daily series refetched ({fr.DAILY_DAYS} days)"]
+
+
+async def test_global_only_set_is_cheap_and_servable() -> None:
+    from receipts.cmc.fixtures_source import DatasetFixtures
+
+    with respx.mock(base_url=BASE, assert_all_called=False) as router:
+        mock(router)
+        async with httpx.AsyncClient(base_url=BASE) as client:
+            ds = await fr.build_global_only(fr.Fetcher(client, KEY), TODAY)
+    assert [c["endpoint"] for c in ds["meta"]["calls"]] == [
+        "/v1/global-metrics/quotes/latest",
+        "/v1/global-metrics/quotes/historical",
+    ]
+    assert ds["meta"]["scope"] == "global-only"
+    assert ds["meta"]["credits_used"] == 2
+    assert ds["global"]["daily"][0]["btc_dominance"] == 58.5
+    assert (ds["map"], ds["latest"], ds["rwa"]) == ([], {}, [])
+    served = DatasetFixtures(ds)
+    status, body = served.respond("/v1/global-metrics/quotes/latest", {})
+    assert status == 200
+    assert (
+        body["data"]["quote"]["USD"]["total_market_cap"]
+        == ds["global"]["latest"]["total_market_cap"]
+    )
+    assert served.respond("/v1/cryptocurrency/map", {"symbol": "BTC"})[1]["data"] == []

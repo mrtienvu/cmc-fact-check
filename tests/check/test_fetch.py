@@ -40,8 +40,9 @@ async def test_fetch_plus_checkers_reproduce_labels(sample: Any, idx: int, raw: 
     claim = Claim(**{k: v for k, v in raw.items() if v is not None or k == "subject"})
     day = timing.effective_date(date.fromisoformat(sample["written_at"]), claim.as_of)
     f = fetcher(sample.get("fixture", "demo"))
-    obs = await f.observe(claim, day, TODAY)
-    result = c.check_claim(claim, obs, DEFAULTS, day=day, today=TODAY)
+    today = f.client.fixtures.today  # each fixture set has its own "today"
+    obs = await f.observe(claim, day, today)
+    result = c.check_claim(claim, obs, DEFAULTS, day=day, today=today)
     assert result.verdict == sample["expected_verdicts"][idx], (
         f"{sample['id']}#{idx}: {result.verdict} vs label; {result.actual_display}"
     )

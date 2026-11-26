@@ -160,3 +160,21 @@ async def test_no_known_symbols_makes_no_quotes_call() -> None:
     report = await snap.take_snapshot(mock_client(conn), conn, ["NOPE"], NOW)
     assert report.saved["coin"] == 0
     assert report.credits == 3  # global + F&G + RWA only
+
+
+@pytest.mark.parametrize(("interval", "warned"), [(60, False), (58, False), (15, True), (1, True)])
+def test_budget_warning(interval: int, warned: bool) -> None:
+    msg = snap.budget_warning(interval)
+    assert (msg is not None) is warned
+    if msg:
+        assert "use 60 for ~96/day" in msg
+
+
+def test_cli_prints_budget_warning(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    monkeypatch.setenv("MOCK_MODE", "true")
+    monkeypatch.setenv("DB_PATH", str(tmp_path / "r.db"))
+    monkeypatch.setenv("SNAPSHOT_INTERVAL_MIN", "15")
+    assert snap.main(["--once"]) == 0
+    assert "~384 credits/day" in capsys.readouterr().out

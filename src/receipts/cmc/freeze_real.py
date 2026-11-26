@@ -245,6 +245,52 @@ async def fetch_daily(
     return daily, g_daily
 
 
+async def build_global_only(fetch: Fetcher, today: date) -> dict[str, Any]:
+    """A cheap set (~2 credits) with only global metrics: latest + DAILY_DAYS daily points.
+
+    For eval samples written after the main freeze whose claims need only market-wide data
+    (e.g. #37, a total market cap on 26 Nov). Other sections are empty.
+    """
+    g_latest = await fetch.get("/v1/global-metrics/quotes/latest") or {}
+    g_hist = await fetch.get("/v1/global-metrics/quotes/historical", _daily_params(today)) or {}
+    g_usd = _usd(g_latest.get("quote"))
+    return {
+        "meta": {
+            "today": today.isoformat(),
+            "generator": "receipts.cmc.freeze_real --global-only",
+            "version": 1,
+            "scope": "global-only",
+            "synthetic_values": False,
+            "note": "Real CMC global metrics (Basic plan) only; coin, F&G and RWA sections empty.",
+            "credits_used": sum(int(c.get("credits") or 0) for c in fetch.calls),
+            "calls": fetch.calls,
+            "errors": fetch.errors,
+        },
+        "map": [],
+        "latest": {},
+        "daily": {},
+        "hourly": {},
+        "fear_greed": {"latest": {}, "daily": []},
+        "global": {
+            "latest": {
+                "btc_dominance": g_latest.get("btc_dominance"),
+                "total_market_cap": g_usd.get("total_market_cap"),
+                "last_updated": g_latest.get("last_updated"),
+            },
+            "daily": [
+                {
+                    "timestamp": q.get("timestamp"),
+                    "btc_dominance": q.get("btc_dominance"),
+                    "total_market_cap": _usd(q.get("quote")).get("total_market_cap"),
+                }
+                for q in g_hist.get("quotes", [])
+            ],
+        },
+        "altseason": {"latest": {}, "daily": []},
+        "rwa": [],
+    }
+
+
 async def topup_daily(fetch: Fetcher, dataset: dict[str, Any]) -> dict[str, Any]:
     """Refetch only the daily series of an existing dataset (cheap: ~7 credits)."""
     today = date.fromisoformat(dataset["meta"]["today"])
@@ -276,7 +322,9 @@ async def _main() -> int:  # pragma: no cover - live entry point
     today = datetime.now(UTC).date()
     async with httpx.AsyncClient(base_url=settings.cmc_base_url, timeout=30.0) as client:
         fetch = Fetcher(client, key)
-        if "--daily-only" in sys.argv:
+        if "--global-only" in sys.argv:
+            dataset = await build_global_only(fetch, today)
+        elif "--daily-only" in sys.argv:
             existing = FIXTURES / f"real-{today.isoformat()}" / "dataset.json"
             before = len(json.loads(existing.read_text("utf-8"))["meta"]["calls"])
             dataset = await topup_daily(fetch, json.loads(existing.read_text("utf-8")))

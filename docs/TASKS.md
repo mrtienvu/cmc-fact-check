@@ -33,6 +33,7 @@ Legend: `[ ]` todo · `[~]` in progress · `[x]` done · `[!]` blocked (say why)
 - [~] **T0.9** Label the real samples (Claude proposes, Tien confirms) · owner: claude · deps: T0.7 T0.8
   - 2026-11-22: 25 real samples labelled as **proposals** against real frozen CMC data (`fixtures/real-2026-11-22`); waiting for Tien's confirmation + the missing tweets/chatbot answers.
   - 2026-11-26: #26–#40 labelled as proposals (r-026..r-040 in the dataset, 79 samples). **#37 held back**: written 26 Nov, after the 22 Nov freeze, and its total-market-cap level needs data from that day (a re-freeze needs Tien's yes). Waiting for Tien's confirmation of r-001..r-040.
+  - 2026-11-26: #37 added as r-037 (holdout) against a new global-only freeze `real-2026-11-26` (2 live credits, Tien: "choose the best option"). 80 samples.
   - AC: 60 samples total, each with a confirmed label; label decisions logged in DEVLOG.
 
 ## M1 · Deterministic core (no AI) — by Fri 27 Nov

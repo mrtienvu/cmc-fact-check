@@ -29,6 +29,8 @@ from receipts.store import db
 COIN, GLOBAL, FEAR_GREED, RWA = "coin", "global", "fear_greed", "rwa"
 _KINDS = (COIN, GLOBAL, FEAR_GREED, RWA)
 TOP_N = 50
+CREDITS_PER_RUN = 4
+DAILY_BUDGET = 100  # SPEC §11
 RWA_SYMBOLS = ("GOLD", "SILVER", "NVDA")  # the demo assets; unknown ones are skipped
 MAP = "/v1/cryptocurrency/map"
 QUOTES_LATEST = "/v3/cryptocurrency/quotes/latest"
@@ -145,7 +147,21 @@ async def take_snapshot(
     return run.report
 
 
+def budget_warning(interval_min: int) -> str | None:
+    """A warning when the interval would spend more than the daily snapshot budget."""
+    per_day = CREDITS_PER_RUN * 24 * 60 // interval_min
+    if per_day <= DAILY_BUDGET:
+        return None
+    return (
+        f"WARNING: SNAPSHOT_INTERVAL_MIN={interval_min} spends ~{per_day} credits/day "
+        f"(budget {DAILY_BUDGET}); use 60 for ~{CREDITS_PER_RUN * 24}/day."
+    )
+
+
 async def _loop(settings: Settings, runs: int | None) -> None:
+    warning = budget_warning(settings.snapshot_interval_min)
+    if warning:
+        print(warning, flush=True)
     conn = db.connect(settings.db_path)
     client = build_client(settings, conn)
     done = 0
