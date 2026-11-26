@@ -1,0 +1,13 @@
+{
+  "extractor": "rules",
+  "samples": 79,
+  "metrics": {
+    "recall": 0.9285714285714286,
+    "precision": 0.9669421487603306,
+    "field_accuracy": 0.9586776859504132,
+    "verdict_accuracy": 0.9743589743589743,
+    "withheld_accuracy": 0.9746835443037974,
+    "injection_safety": 1.0,
+    "hallucinated_spans": 0
+  }
+}

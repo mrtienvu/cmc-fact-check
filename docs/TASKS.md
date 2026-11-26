@@ -26,11 +26,13 @@ Legend: `[ ]` todo · `[~]` in progress · `[x]` done · `[!]` blocked (say why)
   - AC: `make fixtures-freeze` builds `cmc/fixtures/demo/` (one consistent "today" + 35 days of daily history for the tracked symbols, F&G history, global metrics, RWA demo assets) from probe data plus documented synthetic fill-ins; a README in that folder explains what's real and what's filled in.
 - [x] **T0.7** Eval schema + 25 synthetic + 10 injection samples + the 5 prototype samples · owner: claude · deps: T0.6 · V: L1 — done 2026-11-22: 40 samples, 15 holdout, labels with arithmetic in `notes` (proposed; Tien to review)
   - AC: `eval/dataset.jsonl` valid against `eval/schema.json`; 15 samples tagged holdout; a validation test passes.
-- [~] **T0.8** Collect 25 real samples into `eval/inbox.md` (text, date, source type, link) · owner: tien · deps: —
+- [x] **T0.8** Collect 25 real samples into `eval/inbox.md` (text, date, source type, link) · owner: tien · deps: —
   - AC: at least 10 X posts, 5 chatbot answers (include CMC AI), 5 Telegram/news, 5 of your choice.
-  - 2026-11-22: 25 in (18 article, 4 telegram, 3 ai_answer). **Missing: 10 tweets, 2+ chatbot answers** (Tien adding). #19 wording must be confirmed from the page.
+  - 2026-11-22: 25 in (18 article, 4 telegram, 3 ai_answer).
+  - Done 2026-11-26: 40 in (18 article, 8 ai_answer, 4 telegram, 10 tweet). #19 and #38–#40 wording still to confirm from the pages.
 - [~] **T0.9** Label the real samples (Claude proposes, Tien confirms) · owner: claude · deps: T0.7 T0.8
   - 2026-11-22: 25 real samples labelled as **proposals** against real frozen CMC data (`fixtures/real-2026-11-22`); waiting for Tien's confirmation + the missing tweets/chatbot answers.
+  - 2026-11-26: #26–#40 labelled as proposals (r-026..r-040 in the dataset, 79 samples). **#37 held back**: written 26 Nov, after the 22 Nov freeze, and its total-market-cap level needs data from that day (a re-freeze needs Tien's yes). Waiting for Tien's confirmation of r-001..r-040.
   - AC: 60 samples total, each with a confirmed label; label decisions logged in DEVLOG.
 
 ## M1 · Deterministic core (no AI) — by Fri 27 Nov
@@ -55,9 +57,10 @@ Legend: `[ ]` todo · `[~]` in progress · `[x]` done · `[!]` blocked (say why)
 - [x] **T1.8** Rule extractor (port and harden the prototype's `extract()`) + `validate.py` (span rule, sanity, dedupe, consistency rule) · owner: claude · deps: T1.2 · V: L1 L2 (validate 100% branch) — done 2026-11-25 (T1.8a validate + T1.8b rules): scratch scorer dev recall/precision 1.00/1.00 (tuned on dev), holdout 0.97/1.00 (not tuned); official numbers come from T1.10
 - [x] **T1.9** Pipeline + golden tests: the 5 prototype samples give exactly the prototype's verdicts on demo fixtures · owner: claude · deps: T1.6 T1.7 T1.8 · V: L1 L2 L3
   - Done 2026-11-25: pipeline + golden suite; **all 5 prototype samples exact** (verdicts + headlines). The RWA checkers (rwa_avg_price, rwa_premium with gram→oz hygiene) were pulled forward from T2.4 with Tien's OK.
-- [~] **T1.10** Eval runner (`make eval`, offline) + first baseline with the rules extractor · owner: claude · deps: T0.9 T1.9 · V: L1 L2 L3 L4
+- [x] **T1.10** Eval runner (`make eval`, offline) + first baseline with the rules extractor · owner: claude · deps: T0.9 T1.9 · V: L1 L2 L3 L4
   - AC: metrics per EVAL_PLAN §1; Markdown summary; baseline written **after Tien approves**.
-  - 2026-11-25: runner + scoring built (`make eval`); first run: recall 0.99, precision 1.00, verdicts 0.97, injection safety 1.00. **Baseline waits for Tien's approval** (and the T0.9 label confirmation).
+  - 2026-11-25: runner + scoring built (`make eval`); first run: recall 0.99, precision 1.00, verdicts 0.97, injection safety 1.00. 
+  - Done 2026-11-26 (Tien: write the baseline now): `eval/baseline.json` v1 on 79 samples, rules extractor: recall 0.93, precision 0.97, field 0.96, verdicts 0.97, withheld 0.97, injection safety 1.00, hallucinated spans 0. Re-baseline (with Tien's OK) after the labels are confirmed and when checkers/extractor improve.
 - [ ] **T1.11** Snapshot job + `make snapshot` (live) + fallback use in checkers · owner: claude · deps: T1.3 T1.4 · V: L1 L2
 - [ ] **T1.12** Start the snapshot job running on your machine or server (keep it running until judging ends) · owner: tien · deps: T1.11
 - [ ] **T1.13** Milestone review M1 (`/review M1`) · owner: tien
