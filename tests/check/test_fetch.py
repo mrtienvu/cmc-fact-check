@@ -459,3 +459,20 @@ async def test_snapshot_key_survives_resolver_errors() -> None:
     client = cc.CmcClient(Settings(mock_mode=True), fixtures=Script({}))
     f = Fetcher(client, resolver=Broken(client))
     assert await f._snapshot_key(claim()) is None
+
+
+def test_fixture_snapshots_are_ignored_outside_mock_mode() -> None:
+    from receipts.store import db
+
+    conn = db.connect(":memory:")
+    fixture_ev = ev(1) | {"served_from": "fixture"}
+    for ts, evidence in (("2026-11-22T13:00:00Z", fixture_ev), ("2026-11-22T14:00:00Z", ev(2))):
+        payload = {"data": {"usd": {"price": 1}}, "evidence": evidence}
+        db.save_snapshot(conn, "coin", "1", ts, payload)
+    # no calls are made: only the snapshot filter is exercised
+    live = Fetcher(cc.CmcClient(Settings(mock_mode=False)), conn=conn)
+    mock = Fetcher(cc.CmcClient(Settings(mock_mode=True), fixtures=Script({})), conn=conn)
+    assert [r["taken_at"] for r in live._snapshots(conn, ("coin", "1"), TODAY)] == [
+        "2026-11-22T14:00:00Z"
+    ]
+    assert len(mock._snapshots(conn, ("coin", "1"), TODAY)) == 2

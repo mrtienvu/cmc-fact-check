@@ -323,11 +323,20 @@ class Fetcher:
             "fear_greed": ("fear_greed", ""),
         }.get(claim.type)
 
+    def _snapshots(
+        self, conn: sqlite3.Connection, key: tuple[str, str], day: date
+    ) -> list[dict[str, Any]]:
+        """D's snapshots; demo fixture snapshots only count in MOCK_MODE (never live)."""
+        rows = db.snapshots_on(conn, *key, day)
+        if self.client.settings.mock_mode:
+            return rows
+        return [r for r in rows if r["payload"]["evidence"].get("served_from") != "fixture"]
+
     async def _from_snapshots(self, claim: Claim, day: date, today: date) -> Observation | None:
         key = await self._snapshot_key(claim)
         if key is None or self.conn is None:
             return None
-        rows = db.snapshots_on(self.conn, *key, day)
+        rows = self._snapshots(self.conn, key, day)
         if claim.type == "change" or day == today:
             pick = 0 if claim.type == "change" and day != today else -1
             rows = rows[pick:][:1] if rows else []  # D's first (≈ 00:00) or today's latest
@@ -343,7 +352,7 @@ class Fetcher:
         points = [Point(r["taken_at"], v) for r, v in values]
         now = None
         if day != today:
-            latest = db.snapshots_on(self.conn, *key, today)[-1:]
+            latest = self._snapshots(self.conn, key, today)[-1:]
             now_values = [
                 (r, v)
                 for r in latest

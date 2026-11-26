@@ -178,3 +178,24 @@ def test_cli_prints_budget_warning(
     monkeypatch.setenv("SNAPSHOT_INTERVAL_MIN", "15")
     assert snap.main(["--once"]) == 0
     assert "~384 credits/day" in capsys.readouterr().out
+
+
+def test_live_flag_refuses_mock_mode(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    monkeypatch.setenv("MOCK_MODE", "true")
+    monkeypatch.setenv("DB_PATH", str(tmp_path / "r.db"))
+    assert snap.main(["--live", "--once"]) == 2
+    assert "MOCK_MODE=false" in capsys.readouterr().out
+    assert not (tmp_path / "r.db").exists()  # nothing written
+
+
+def test_mock_run_says_it_is_fixture_data(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    monkeypatch.setenv("MOCK_MODE", "true")
+    monkeypatch.setenv("DB_PATH", str(tmp_path / "r.db"))
+    assert snap.main(["--once"]) == 0
+    out = capsys.readouterr().out
+    assert "FIXTURE data (MOCK_MODE), no live calls" in out
+    assert json.loads(out.splitlines()[-1])["source"] == "fixture"

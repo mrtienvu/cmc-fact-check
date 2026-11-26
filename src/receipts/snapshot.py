@@ -48,6 +48,7 @@ class RunReport:
     saved: dict[str, int] = field(default_factory=lambda: dict.fromkeys(_KINDS, 0))
     credits: int = 0
     errors: list[str] = field(default_factory=list)
+    source: str = "live"  # "fixture" in MOCK_MODE: simulated credits, no live calls
 
     def summary(self) -> dict[str, Any]:
         """JSON-friendly form (printed by the CLI)."""
@@ -56,6 +57,7 @@ class RunReport:
             "saved": self.saved,
             "credits": self.credits,
             "errors": self.errors,
+            "source": self.source,
         }
 
 
@@ -74,6 +76,8 @@ class _Run:
     async def get(self, path: str, params: dict[str, str] | None = None) -> CmcResponse:
         resp = await self.client.get(path, params)
         self.report.credits += resp.evidence.credits
+        if resp.evidence.served_from == "fixture":
+            self.report.source = "fixture"
         return resp
 
     def save(self, kind: str, subject: str, data: Any, resp: CmcResponse) -> None:
@@ -171,7 +175,10 @@ async def _loop(settings: Settings, runs: int | None) -> None:
                 client, conn, settings.tracked_symbol_list(), datetime.now(UTC)
             )
             saved = sum(report.saved.values())
-            print(f"snapshot {report.taken_at}: saved {saved}, credits {report.credits}")
+            note = (
+                " (FIXTURE data (MOCK_MODE), no live calls)" if report.source == "fixture" else ""
+            )
+            print(f"snapshot {report.taken_at}: saved {saved}, credits {report.credits}{note}")
             print(json.dumps(report.summary()), flush=True)
             done += 1
             if runs is not None and done >= runs:
@@ -186,8 +193,16 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Receipts snapshot job")
     parser.add_argument("--once", action="store_true", help="one run, then exit")
     parser.add_argument("--runs", type=int, default=None, help="stop after N runs")
+    parser.add_argument("--live", action="store_true", help="refuse to run in MOCK_MODE")
     args = parser.parse_args(argv)
-    asyncio.run(_loop(Settings(), 1 if args.once else args.runs))
+    settings = Settings()
+    if args.live and settings.mock_mode:
+        print(
+            "snapshot: MOCK_MODE is on, so this would save demo fixture data with real "
+            "timestamps. Run with MOCK_MODE=false for live snapshots."
+        )
+        return 2
+    asyncio.run(_loop(settings, 1 if args.once else args.runs))
     return 0
 
 
