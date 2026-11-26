@@ -23,7 +23,9 @@ _NUM = r"\d[\d,]*(?:\.\d+)?"
 _SCALE = r"(?:trillion|billion|million|thousand|tn|bn|mn|[kKmMbBtT])\b"
 MONEY = re.compile(rf"(?:\$\s?|\bUSD\s?)(?P<num>{_NUM})(?:\s?(?P<scale>{_SCALE}))?", re.I)
 BARE_K = re.compile(rf"\b(?P<num>{_NUM})(?P<scale>[kK])\b")
-PCT = re.compile(rf"(?:(?P<sign>[+\-{MINUS}])\s?)?(?P<num>\d+(?:\.\d+)?)\s?%")
+PCT = re.compile(
+    rf"(?:(?P<sign>[+\-{MINUS}])\s?)?(?P<num>\d+(?:\.\d+)?)\s?(?:%|percent\b|per cent\b)", re.I
+)
 APPROX = re.compile(
     r"\b(about|around|roughly|nearly|almost|near|approximately|approx|"
     r"circa)\b|~",
@@ -83,6 +85,23 @@ THRESHOLD = re.compile(
     r"high of)\s+(?:\w+\s+)?$",
     re.I,
 )
+# T1.8c: numbers v1 doesn't check, extracted as `other` so they are shown (and not withheld)
+NON_PRICE = re.compile(r"\b(volume|liquidat\w*|in-?flows?|out-?flows?|open interest)\b", re.I)
+NON_PRICE_AFTER = re.compile(
+    r"^\s+(?:in|of)\s+(?:\w+\s+){0,3}?(liquidat\w*|volume|in-?flows?|out-?flows?)\b", re.I
+)
+FROM_PEAK = re.compile(
+    r"^\s*(?:from|below|off)\s+(?:its|their|the)\s+(?:[\w.]+\s+){0,3}?"
+    r"(?:record high|all-time high|high|peak|top|ATH)\b",
+    re.I,
+)
+DOWN_BEFORE = re.compile(rf"\b(?P<verb>down|off)\s*[-{MINUS}]?\s*$", re.I)
+MOVE_TO = re.compile(
+    r"\b(?P<verb>crash\w*|drop\w*|plung\w*|dump\w*|tumbl\w*|dip\w*|slid\w*|sank|sink\w*)"
+    r"\s+to\s+(?:\w+\s+)?$",
+    re.I,
+)
+RANGE_TAIL = re.compile(rf"^\s?[-\u2013{MINUS}]\s?\$?{_NUM}")
 WEEKLY = re.compile(r"\b(the week|weekly close)\b", re.I)
 ODD_WINDOW = re.compile(r"^\s*(?:over|in)\s+(?:the\s+(?:past|last)\s+)?\d+\s+(hours?|days?)", re.I)
 MONTHS = {
@@ -234,6 +253,8 @@ def _money(s: _Sentence, asset: str | None) -> None:
         if ATH.search(before):
             s.add(s.lead(start, spos), end, "ath", value, "usd", subject=subject)
             continue
+        if _non_price(s, start, end, value, subject if spos is not None else None):
+            continue
         if asset is not None and (subject is None or spos is None):
             s.add(s.lead(start, None, 4), end, "rwa_avg_price", value, "usd", subject=asset)
             continue
@@ -246,7 +267,45 @@ def _money(s: _Sentence, asset: str | None) -> None:
             ctype = "forecast"
         elif THRESHOLD.search(before[-30:]) or (WEEKLY.search(before[-40:]) is not None):
             ctype = "other"
+        elif move := MOVE_TO.search(before, max(0, start - 30)):  # "crashing to $55,181": a low
+            rng = RANGE_TAIL.match(s.text[end:])
+            tail = rng.end() if rng else 0
+            s.add(
+                move.start(),
+                end + tail,
+                "other",
+                value,
+                "usd",
+                subject=subject,
+            )
+            continue
         s.add(s.lead(start, spos), end, ctype, value, "usd", subject=subject)
+
+
+def _non_price(s: _Sentence, start: int, end: int, value: str, subject: str | None) -> bool:
+    """Volume, liquidations, flows and drawdowns from a peak: `other` (not CMC price data)."""
+    before, after = s.text[:start], s.text[end:]
+    if NON_PRICE.search(before[-25:]):
+        s.add(
+            s.lead(start, None if subject is None else s.coin_before(start)[1]),
+            end,
+            "other",
+            value,
+            "usd",
+            subject=subject,
+        )
+        return True
+    if tail := NON_PRICE_AFTER.match(after):
+        s.add(start, end + tail.end(), "other", value, "usd", subject=subject)
+        return True
+    if peak := FROM_PEAK.match(after):
+        down = DOWN_BEFORE.search(before)
+        lead = down.start() if down else start
+        s.add(
+            lead, end + peak.end(), "other", ("-" if down else "") + value, "usd", subject=subject
+        )
+        return True
+    return False
 
 
 def _percentages(s: _Sentence) -> None:
@@ -280,6 +339,9 @@ def _percentages(s: _Sentence) -> None:
             continue
         odd = ODD_WINDOW.match(after)
         odd_end = odd.end() if odd and parse_window(odd.group(0)) is None else 0
+        peak = FROM_PEAK.match(after)
+        if peak:
+            odd_end = peak.end()
         if odd_end or re.match(r"\s*from\s+\$", after) or WEEKLY.search(before[-40:]):
             s.add(lead, end + odd_end, "other", value, "pct", subject=subject)
             continue

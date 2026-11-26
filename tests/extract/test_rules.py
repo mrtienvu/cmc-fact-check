@@ -152,3 +152,44 @@ def test_lead_without_words() -> None:
 def test_no_subject_means_no_change_or_rank_claim() -> None:
     assert run("Prices are up 5% today.") == []
     assert run("Item #3 on the list.") == []
+
+
+@pytest.mark.parametrize(
+    ("text", "expected"),
+    [
+        (
+            "Total Market Cap: ~$2.55T 24H Trading Volume: ~$611.49B BTC Dominance: ~59.9%",
+            [
+                ("total_mcap", None, D("2.55E12"), None),
+                ("other", None, D("6.1149E11"), None),
+                ("btc_dominance", None, D("59.9"), None),
+            ],
+        ),
+        (
+            "Over $1.2 billion in long liquidations hit the market.",
+            [("other", None, D("1.2E9"), None)],
+        ),
+        ("ETH volume hit $30 billion today.", [("other", "ETH", D("3E10"), None)]),
+        (
+            "Crypto markets are now down -$2.3 trillion from their record high.",
+            [("other", None, D("-2.3E12"), None)],
+        ),
+        ("ETH fell 20% from its August high.", [("other", "ETH", D("-20"), None)]),
+        (
+            "Bitcoin rebounded after crashing to $55,181 overnight.",
+            [("other", "BTC", D("55181"), None)],
+        ),
+        (
+            "BTC trades near $65,280 after a drop to roughly $61,947\u2013$62,080.",
+            [("price", "BTC", D("65280"), None), ("other", "BTC", D("61947"), None)],
+        ),
+        (
+            "Total crypto market cap is down about 2.2 percent over 24 hours",
+            [("other", None, D("-2.2"), None)],
+        ),
+        ("SOL gained 4 percent this week", [("change", "SOL", D("4"), "7d")]),
+        ("BCH made a 3.54-percentage-point move", []),
+    ],
+)
+def test_t18c_shapes(text: str, expected: list[tuple[Any, ...]]) -> None:
+    assert summary(run(text)) == expected
