@@ -172,7 +172,7 @@ The prototype's plan switch becomes a read-only status badge from `/api/status`.
 - p50 check latency < 4 s with the LLM, < 1 s in rules/mock mode; CMC calls are de-duplicated per check.
 - Works with no LLM key (rules extractor) and with no CMC key (MOCK_MODE).
 - Accessibility: keyboard reachable, visible focus, 4.5:1 contrast, verdicts never shown by colour alone (icon + label).
-- Credits budget (Basic: 15,000/month, 50 req/min): ≤ 6 CMC credits per typical check; the snapshot job ≤ 100 credits/day (hourly, ~3 credits per run).
+- Credits budget (Basic: 15,000/month, 50 req/min): ≤ 6 CMC credits per typical check; the snapshot job ≤ 100 credits/day (hourly, ~4 credits per run: coin quotes, global, Fear & Greed, RWA).
 - Privacy: store the text of checks for receipts; no user accounts; Telegram user ids hashed in logs.
 
 ## 12. Submission artifacts
