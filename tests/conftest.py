@@ -17,6 +17,7 @@ def _no_live_apis(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("LLM_BASE_URL", DEAD)
     monkeypatch.setenv("LLM_API_KEY", "")
     monkeypatch.setenv("TELEGRAM_BOT_TOKEN", "")
+    monkeypatch.setenv("TOLERANCE_OVERRIDES", "{}")  # .env must not change verdicts in tests
 
 
 def test_guard_points_live_settings_at_a_dead_address() -> None:

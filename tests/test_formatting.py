@@ -24,7 +24,7 @@ M = f.MINUS
         (Decimal("0.5"), "$0.50"),
         (0, "$0.00"),
         (Decimal("-5"), f"{M}$5.00"),
-        (Decimal("-0.00001"), "$0.00"),  # no "−$0.00"
+        (Decimal("-0.00001"), "\u2212$0.00001"),  # sub-cent: 4 significant digits (T1.19)
     ],
 )
 def test_format_usd(value: f.Number, expected: str) -> None:
@@ -120,3 +120,18 @@ def test_signed_round_trip(value: Decimal, func: object) -> None:
 def test_parse_signed_rejects(bad: str) -> None:
     with pytest.raises(ValueError, match="not a signed value"):
         f.parse_signed(bad)
+
+
+@pytest.mark.parametrize(
+    ("value", "text"),
+    [
+        ("0.00001234", "$0.00001234"),
+        ("0.000012345678", "$0.00001235"),
+        ("0.0099", "$0.0099"),
+        ("0.01", "$0.01"),
+        ("-0.00000052", "−$0.00000052"),
+    ],
+)
+def test_sub_cent_prices_keep_four_significant_digits(value: str, text: str) -> None:
+    assert f.format_usd(value) == text
+    assert f.parse_usd(text) == Decimal(text.replace("−", "-").replace("$", ""))

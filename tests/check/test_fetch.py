@@ -1,7 +1,7 @@
 """Tests for receipts.check.fetch (MOCK_MODE fixtures + a scripted fake source)."""
 
 import json
-from datetime import date
+from datetime import UTC, date, datetime
 from decimal import Decimal
 from pathlib import Path
 from typing import Any
@@ -98,7 +98,8 @@ async def test_future_and_beyond_lookback(ctype: str) -> None:
         kw |= {"subject": None, "unit": "index" if ctype == "fear_greed" else "usd"}
     f = fetcher()
     assert (await f.observe(claim(**kw), date(2026, 12, 1), TODAY)).unavailable == "no_data"
-    assert (await f.observe(claim(**kw), date(2024, 1, 1), TODAY)).unavailable == "plan"
+    old = "no_data" if ctype == "fear_greed" else "plan"  # F&G: no 12-month limit, ~500 days
+    assert (await f.observe(claim(**kw), date(2024, 1, 1), TODAY)).unavailable == old
 
 
 async def test_change_beyond_lookback_and_missing_points() -> None:
@@ -514,3 +515,47 @@ async def test_rate_limit_falls_back_to_a_snapshot() -> None:
     )
     obs = await Fetcher(client, conn=conn).observe(claim(), TODAY, TODAY)
     assert [p.value for p in obs.points] == [60500]
+
+
+class Counting(Script):
+    def __init__(self, routes: dict[str, Any]) -> None:
+        super().__init__(routes)
+        self.paths: list[str] = []
+
+    def respond(self, path: str, params: dict[str, str]) -> tuple[int, dict[str, Any]]:
+        self.paths.append(path)
+        return super().respond(path, params)
+
+
+@pytest.mark.parametrize(
+    ("cl", "day"),
+    [
+        (claim(), date(2026, 12, 1)),
+        (claim(), date(2024, 1, 1)),
+        (claim(type="change", unit="pct", window="7d"), date(2024, 1, 1)),
+        (claim(type="total_mcap", subject=None), date(2026, 12, 1)),
+        (claim(type="fear_greed", subject=None, unit="index"), date(2026, 12, 1)),
+    ],
+)
+async def test_no_credit_spent_for_dates_we_cannot_check(cl: Claim, day: date) -> None:
+    source = Counting({"/v1/cryptocurrency/map": MAP})
+    f = Fetcher(cc.CmcClient(Settings(mock_mode=True), fixtures=source))
+    obs = await f.observe(cl, day, TODAY)
+    assert obs.unavailable in ("no_data", "plan")
+    assert set(source.paths) <= {"/v1/cryptocurrency/map"}  # map is free
+
+
+async def test_fear_greed_history_beyond_a_year() -> None:
+    day = date(2025, 10, 1)  # ~417 days back: older than the crypto lookback
+    ts = str(int(datetime(2025, 10, 1, tzinfo=UTC).timestamp()))
+    f = scripted(
+        **{
+            "/v3/fear-and-greed/latest": {"value": 38, "value_classification": "Fear"},
+            "/v3/fear-and-greed/historical": [{"timestamp": ts, "value": 71}],
+        }
+    )
+    fg = claim(type="fear_greed", subject=None, unit="index")
+    obs = await f.observe(fg, day, TODAY)
+    assert obs.points[0].value == 71
+    too_old = await f.observe(fg, date(2025, 6, 1), TODAY)  # > 500 days of history
+    assert too_old.unavailable == "no_data"

@@ -42,7 +42,11 @@ def _sign(rounded: Decimal) -> str:
 
 
 def _money_body(value: Decimal) -> str:
-    """Absolute money amount without the $ sign."""
+    """Absolute money amount without the $ sign (sub-cent: 4 significant digits)."""
+    if 0 < value < Decimal("0.01"):
+        text = f"{_q(value, 3 - value.adjusted()):f}".rstrip("0")
+        whole, _, frac = text.partition(".")
+        return f"{whole}.{frac.ljust(2, '0')}"
     if value < 10:
         text = f"{_q(value, 4):,.4f}".rstrip("0")
         whole, _, frac = text.partition(".")

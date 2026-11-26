@@ -110,8 +110,11 @@ def premium_bps(token_price: Decimal, average: Decimal) -> Decimal:
 
 
 def wrong_direction(claimed: Decimal, actual: Decimal) -> bool:
-    """Up vs down mismatch, counted only when the actual move is meaningful (> 0.5)."""
-    return abs(actual) > CHANGE_DIRECTION_MIN and (claimed > 0) != (actual > 0)
+    """Up vs down mismatch, counted only when the actual move is meaningful (> 0.5).
+
+    A claimed 0% ("flat") has no direction; the bands judge it.
+    """
+    return claimed != 0 and abs(actual) > CHANGE_DIRECTION_MIN and (claimed > 0) != (actual > 0)
 
 
 def outdated(

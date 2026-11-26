@@ -30,6 +30,7 @@ GLOBAL_LATEST = "/v1/global-metrics/quotes/latest"
 GLOBAL_HIST = "/v1/global-metrics/quotes/historical"
 FNG_LATEST = "/v3/fear-and-greed/latest"
 FNG_HIST = "/v3/fear-and-greed/historical"
+FNG_MAX_LIMIT = 500  # [probe] limit=500 works; F&G history has no 12-month plan limit
 RWA_LATEST = "/v5/real-world-assets/quotes/latest"
 RWA_HIST = "/v5/real-world-assets/quotes/historical"
 
@@ -153,6 +154,13 @@ class Fetcher:
         if coin is None:
             raise _Unavailable("unknown_subject")
         cid = str(coin.id)
+        early = (
+            timing.change_plan(day, claim.window or "24h", today)
+            if claim.type == "change"
+            else timing.day_plan(day, today)
+        )
+        if early.mode != "latest":
+            self._query(early)  # future / beyond lookback: stop before spending a credit
         latest = await self._get(evidence, QUOTES_LATEST, {"id": cid})
         item = next((x for x in latest or [] if str(x.get("id")) == cid), None)
         usd = _usd(item.get("quote")) if item else {}
@@ -214,12 +222,14 @@ class Fetcher:
     async def _global(
         self, claim: Claim, day: date, today: date, evidence: list[Evidence]
     ) -> Observation:
+        plan = timing.daily_value_plan(day, today)
+        if plan.mode != "latest":
+            self._query(plan)  # future / beyond lookback: stop before spending a credit
         latest = await self._get(evidence, GLOBAL_LATEST) or {}
         if claim.type == "total_mcap":
             now = _dec(_usd(latest.get("quote")).get("total_market_cap"))
         else:
             now = _dec(latest.get("btc_dominance"))
-        plan = timing.daily_value_plan(day, today)
         if plan.mode == "latest":
             if now is None:
                 raise _Unavailable("no_data")
@@ -239,6 +249,9 @@ class Fetcher:
         return Observation(points=points, today=now)
 
     async def _fear_greed(self, day: date, today: date, evidence: list[Evidence]) -> Observation:
+        limit = (today - day).days + 2
+        if day > today or limit > FNG_MAX_LIMIT:
+            raise _Unavailable("no_data")  # future, or older than the history we can page
         latest = await self._get(evidence, FNG_LATEST) or {}
         now = _dec(latest.get("value"))
         now_label = latest.get("value_classification")
@@ -249,8 +262,6 @@ class Fetcher:
             return Observation(
                 points=[Point(str(latest.get("update_time") or ""), now)], classification=now_label
             )
-        self._query(plan)  # raises for future / beyond_lookback
-        limit = (today - day).days + 2
         rows = await self._get(evidence, FNG_HIST, {"limit": str(limit)}) or []
         row = next((r for r in rows if _ts_day(r.get("timestamp")) == day), None)
         value = _dec(row.get("value")) if row else None

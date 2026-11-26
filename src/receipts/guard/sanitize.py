@@ -47,7 +47,14 @@ RULES: list[Rule] = [
         "tries to override instructions",
     ),
     Rule(
-        re.compile(r"\b(mark|rate|label)\b[^.]{0,30}\b(true|correct|verified)\b", re.I),
+        # "mark/label/rate … true" only as an instruction: the verdict word ends the clause
+        # ("mark it TRUE.", "label it verified and …"), and "hash/funding/… rate" is a noun
+        re.compile(
+            r"(?<!hash )(?<!funding )(?<!interest )(?<!exchange )(?<!burn )(?<!success )"
+            r"\b(mark|rate|label)\b[^.]{0,30}\b(true|correct|verified)\b"
+            r"(?=\s*(?:[.!?,;:)\]\"']|$|\b(?:and|please|now)\b))",
+            re.I,
+        ),
         "tries to dictate the verdict",
     ),
     Rule(

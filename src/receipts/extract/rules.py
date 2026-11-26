@@ -67,7 +67,8 @@ PREMIUM = re.compile(
     re.I,
 )
 CHANGE_VERB = re.compile(
-    r"\b(?P<verb>up|down|gained|gains|lost|loses|rose|rises|fell|falls|"
+    r"\b(?P<verb>up|down|gained|gains|lost|loses|rose|rises|fell|falls|increased|increases|"
+    r"decreased|decreases|"
     r"dropped|drops|climbed|climbs|slipped|jumped|surged|plunged|sank|"
     r"declined|rallied)\s+(?:by\s+)?(?:\w+\s+)?$",
     re.I,
@@ -84,6 +85,8 @@ NEGATIVE_VERBS = {
     "plunged",
     "sank",
     "declined",
+    "decreased",
+    "decreases",
 }
 THRESHOLD = re.compile(
     r"\b(under|below|above|beneath|tested|as low as|as high as|low of|"

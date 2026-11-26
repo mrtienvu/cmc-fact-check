@@ -245,3 +245,18 @@ def test_declined_claim_keeps_written_date() -> None:
 def test_by_market_close_is_not_a_forecast() -> None:
     assert summary(run("BTC at $97,000 by market close.")) == [("price", "BTC", D("97000"), None)]
     assert summary(run("BTC will hit $120K by March.")) == [("forecast", "BTC", D("120000"), None)]
+
+
+@pytest.mark.parametrize(
+    ("text", "expected"),
+    [
+        ("BTC market cap decreased 2% today.", [("change", "BTC", D("-2"), "24h")]),
+        ("Total market cap decreased 2% today.", [("other", None, D("-2"), None)]),
+        ("ETH increased 4% this week.", [("change", "ETH", D("4"), "7d")]),
+        ("SOL decreases 1.5% in 24 hours.", [("change", "SOL", D("-1.5"), "24h")]),
+        ("Spot ETF inflows of $500 million hit BTC funds.", [("other", None, D("5E8"), None)]),
+        ("BTC saw $1.1 billion of outflows this week.", [("other", "BTC", D("1.1E9"), None)]),
+    ],
+)
+def test_t119_verbs_and_flows(text: str, expected: list[tuple[Any, ...]]) -> None:
+    assert summary(run(text)) == expected

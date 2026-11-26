@@ -82,7 +82,7 @@ def test_diffs() -> None:
         (D("-3"), D("4"), True),
         (D("5"), D("-0.4"), False),
         (D("-1"), D("-1.25"), False),
-        (D("0"), D("2"), True),
+        (D("0"), D("2"), False),  # a claimed 0% has no direction (M1 review N10)
     ],
 )
 def test_wrong_direction(claimed: D, actual: D, wrong: bool) -> None:
@@ -128,3 +128,15 @@ def test_overrides_from_settings_env(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("TOLERANCE_OVERRIDES", '{"price": {"correct": 0.4}}')
     table = t.load_tolerances(Settings(_env_file=None).tolerance_overrides)
     assert table["price"].correct == D("0.4")
+
+
+def test_boundaries_exactly_at_the_limits() -> None:
+    from decimal import Decimal as Dec
+
+    assert not t.wrong_direction(Dec(1), Dec("-0.5"))  # |actual| must be > 0.5
+    assert t.wrong_direction(Dec(1), Dec("-0.51"))
+    assert not t.wrong_direction(Dec(0), Dec(-5))  # a claimed 0% is not "down"
+    assert not t.wrong_direction(Dec(0), Dec(5))
+    price = t.DEFAULTS["price"]
+    assert t.outdated("correct", price.rough, price, "price") == "correct"  # must exceed rough
+    assert t.outdated("correct", price.rough + Dec("0.01"), price, "price") == "outdated"
