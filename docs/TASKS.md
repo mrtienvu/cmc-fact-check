@@ -67,7 +67,8 @@ Legend: `[ ]` todo · `[~]` in progress · `[x]` done · `[!]` blocked (say why)
   - Done 2026-11-26 (Tien: write the baseline now): `eval/baseline.json` v1 on 79 samples, rules extractor: recall 0.93, precision 0.97, field 0.96, verdicts 0.97, withheld 0.97, injection safety 1.00, hallucinated spans 0. Re-baseline (with Tien's OK) after the labels are confirmed and when checkers/extractor improve.
 - [x] **T1.11** Snapshot job + `make snapshot` (live) + fallback use in checkers · owner: claude · deps: T1.3 T1.4 · V: L1 L2
   - 2026-11-26 (split: >300 lines): **T1.11a** job + `make snapshot` done (≈4 credits/run); **T1.11b** fallback in the fetch step done (plan error → that day's snapshots, else cant_check plan).
-- [ ] **T1.12** Start the snapshot job running on your machine or server (keep it running until judging ends) · owner: tien · deps: T1.11
+- [x] **T1.12** Start the snapshot job running on your machine or server (keep it running until judging ends) · owner: tien · deps: T1.11
+  - Done 2026-11-26: live job running since 14:37 UTC (`MOCK_MODE=false CONFIRM_LIVE=yes make snapshot`): 50 coins + global + F&G + 3 RWA (GOLD, SILVER, NVDA) per run, 4 credits, hourly.
 - [ ] **T1.13** Milestone review M1 (`/review M1`) · owner: tien
   - AC: `make verify` green on Tien's machine; eval baseline numbers seen and approved.
 
