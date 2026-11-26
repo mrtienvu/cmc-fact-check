@@ -7,6 +7,7 @@ network/server errors become `no_data`. Claims that need no data make no calls.
 
 from __future__ import annotations
 
+import sqlite3
 from dataclasses import replace
 from datetime import UTC, date, datetime
 from decimal import Decimal
@@ -17,6 +18,7 @@ from receipts.cmc.client import CmcClient, CmcError, CmcResponse, PlanError
 from receipts.models import CantCheckReason, Claim, Evidence
 from receipts.resolve import timing
 from receipts.resolve.entities import EntityResolver
+from receipts.store import db
 
 NO_FETCH = {"forecast", "other", "ath", "rank", "altseason"}
 QUOTES_LATEST = "/v3/cryptocurrency/quotes/latest"
@@ -53,6 +55,27 @@ def _rwa_rows(data: Any) -> list[dict[str, Any]]:
     return [r for r in rows if isinstance(r, dict)] if isinstance(rows, list) else []
 
 
+def _snapshot_value(claim: Claim, data: dict[str, Any]) -> Decimal | None:
+    """The claim's number inside a snapshot's data (the job's payload shapes)."""
+    if claim.type in ("price", "mcap", "change"):
+        field = {"price": "price", "mcap": "market_cap"}.get(
+            claim.type, f"percent_change_{claim.window or '24h'}"
+        )
+        return _dec(data.get("usd", {}).get(field))
+    if claim.type == "total_mcap":
+        return _dec(_usd(data.get("quote")).get("total_market_cap"))
+    if claim.type == "btc_dominance":
+        return _dec(data.get("btc_dominance"))
+    if claim.type == "fear_greed":
+        return _dec(data.get("value"))
+    return _dec(data.get("average_tokenized_price"))
+
+
+def _snapshot_evidence(row: dict[str, Any]) -> Evidence:
+    """The original call's evidence, marked as served from a snapshot (0 credits now)."""
+    return Evidence(**(row["payload"]["evidence"] | {"served_from": "snapshot", "credits": 0}))
+
+
 class _Unavailable(Exception):
     def __init__(self, reason: CantCheckReason) -> None:
         self.reason = reason
@@ -61,9 +84,15 @@ class _Unavailable(Exception):
 class Fetcher:
     """Builds Observations for one check; the client's cache de-duplicates repeated calls."""
 
-    def __init__(self, client: CmcClient, resolver: EntityResolver | None = None) -> None:
+    def __init__(
+        self,
+        client: CmcClient,
+        resolver: EntityResolver | None = None,
+        conn: sqlite3.Connection | None = None,
+    ) -> None:
         self.client = client
         self.resolver = resolver or EntityResolver(client)
+        self.conn = conn  # snapshots: the fallback when a plan error blocks a call
 
     async def observe(self, claim: Claim, day: date, today: date) -> Observation:
         """CMC data for one claim at day D (never raises)."""
@@ -77,9 +106,11 @@ class Fetcher:
         try:
             obs = await self._observe(claim, day, today, evidence)
         except _Unavailable as exc:
+            if exc.reason == "plan":
+                return await self._fallback(claim, day, today, evidence)
             return Observation(evidence=evidence, unavailable=exc.reason)
         except PlanError:
-            return Observation(evidence=evidence, unavailable="plan")
+            return await self._fallback(claim, day, today, evidence)
         except CmcError:
             return Observation(evidence=evidence, unavailable="no_data")
         return replace(obs, evidence=evidence)
@@ -264,6 +295,64 @@ class Fetcher:
             if (v := _dec(q.get("average_tokenized_price"))) is not None
         ]
         return Observation(points=points, today=now)
+
+    # ------------------------------------------------------------ snapshot fallback
+
+    async def _fallback(
+        self, claim: Claim, day: date, today: date, evidence: list[Evidence]
+    ) -> Observation:
+        """Rebuild the observation from snapshots (CLAUDE.md §4.12), else cant_check (plan)."""
+        found = await self._from_snapshots(claim, day, today) if self.conn else None
+        if found is None:
+            return Observation(evidence=evidence, unavailable="plan")
+        return replace(found, evidence=evidence + found.evidence)
+
+    async def _snapshot_key(self, claim: Claim) -> tuple[str, str] | None:
+        try:
+            if claim.type in ("price", "mcap", "change") and claim.subject is not None:
+                coin = await self.resolver.coin(claim.subject)
+                return None if coin is None else ("coin", str(coin.id))
+            if claim.type == "rwa_avg_price" and claim.subject is not None:
+                asset = await self.resolver.rwa(claim.subject)
+                return None if asset is None else ("rwa", str(asset.id))
+        except CmcError:
+            return None
+        return {
+            "total_mcap": ("global", ""),
+            "btc_dominance": ("global", ""),
+            "fear_greed": ("fear_greed", ""),
+        }.get(claim.type)
+
+    async def _from_snapshots(self, claim: Claim, day: date, today: date) -> Observation | None:
+        key = await self._snapshot_key(claim)
+        if key is None or self.conn is None:
+            return None
+        rows = db.snapshots_on(self.conn, *key, day)
+        if claim.type == "change" or day == today:
+            pick = 0 if claim.type == "change" and day != today else -1
+            rows = rows[pick:][:1] if rows else []  # D's first (≈ 00:00) or today's latest
+        values = [
+            (r, v) for r in rows if (v := _snapshot_value(claim, r["payload"]["data"])) is not None
+        ]
+        if not values:
+            return None
+        evidence = [_snapshot_evidence(r) for r, _ in values]
+        if claim.type == "change":
+            return Observation(change=values[0][1], evidence=evidence)
+        label = values[-1][0]["payload"]["data"].get("value_classification")
+        points = [Point(r["taken_at"], v) for r, v in values]
+        now = None
+        if day != today:
+            latest = db.snapshots_on(self.conn, *key, today)[-1:]
+            now_values = [
+                (r, v)
+                for r in latest
+                if (v := _snapshot_value(claim, r["payload"]["data"])) is not None
+            ]
+            if now_values:
+                evidence += [_snapshot_evidence(now_values[0][0])]
+                now = now_values[0][1]
+        return Observation(points=points, today=now, classification=label, evidence=evidence)
 
     @staticmethod
     def _query(plan: timing.DayPlan) -> timing.HistoryQuery:

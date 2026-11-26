@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import json
 import sqlite3
-from datetime import datetime
+from datetime import date, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
@@ -166,6 +166,23 @@ def nearest_snapshot(
     if row is None:
         return None
     return {"taken_at": row["taken_at"], "payload": json.loads(row["payload"])}
+
+
+def snapshots_on(
+    conn: sqlite3.Connection, kind: str, subject: str, day: date
+) -> list[dict[str, Any]]:
+    """Every snapshot of (kind, subject) taken on UTC day `day`, oldest first."""
+    rows = conn.execute(
+        "SELECT taken_at, payload FROM snapshots WHERE kind = ? AND subject = ?"
+        " AND taken_at >= ? AND taken_at < ? ORDER BY taken_at",
+        (
+            kind,
+            subject,
+            f"{day.isoformat()}T00:00:00Z",
+            f"{(day + timedelta(days=1)).isoformat()}T00:00:00Z",
+        ),
+    ).fetchall()
+    return [{"taken_at": r["taken_at"], "payload": json.loads(r["payload"])} for r in rows]
 
 
 def snapshot_coverage(conn: sqlite3.Connection) -> dict[str, str | None]:

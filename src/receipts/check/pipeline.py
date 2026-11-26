@@ -72,7 +72,7 @@ class Pipeline:
         self.settings, self.client, self.conn = settings, client, conn
         self.extractor, self.extractor_name = extractor, extractor_name
         self.clock, self.id_factory = clock, id_factory
-        self.fetcher = Fetcher(client)
+        self.fetcher = Fetcher(client, conn=conn)
         self.tolerances = load_tolerances(settings.tolerance_overrides)
 
     def today(self) -> date:

@@ -323,3 +323,138 @@ async def test_rwa_odd_shapes_are_no_data() -> None:
     )
     hist = await g.observe(rwa(), date(2026, 11, 20), TODAY)
     assert ([p.value for p in hist.points], hist.today) == ([2600], None)
+
+
+# ---------------------------------------------------------------- snapshot fallback (T1.11b)
+
+PLAN_REPLY = (403, {"status": {"error_code": 1006, "error_message": "plan", "credit_count": 0}})
+RWA_MAP = {"rwa_assets": [{"rwa_id": 1, "symbol": "GOLD", "name": "Gold"}]}
+
+
+def ev(call_id: int, endpoint: str = "/v3/cryptocurrency/quotes/latest") -> dict[str, Any]:
+    return {
+        "endpoint": endpoint,
+        "params": {"id": "1"},
+        "fetched_at": "2026-11-20T10:00:05+00:00",
+        "served_from": "live",
+        "credits": 1,
+        "call_id": call_id,
+    }
+
+
+def seeded() -> Any:
+    from receipts.store import db
+
+    conn = db.connect(":memory:")
+    coin = [
+        ("2026-11-20T09:00:00Z", 62000, 1.5),
+        ("2026-11-20T10:00:00Z", 63000, 2.0),
+        ("2026-11-20T11:00:00Z", 64000, 2.5),
+        ("2026-11-22T13:00:00Z", 60000, -1.0),
+        ("2026-11-22T14:00:00Z", 60500, -0.5),
+    ]
+    for n, (ts, price, ch) in enumerate(coin, start=1):
+        usd = {"price": price, "market_cap": price * 2e7, "percent_change_7d": ch}
+        db.save_snapshot(conn, "coin", "1", ts, {"data": {"id": 1, "usd": usd}, "evidence": ev(n)})
+    gl = {"btc_dominance": 58.1, "quote": {"USD": {"total_market_cap": 2.1e12}}}
+    db.save_snapshot(conn, "global", "", "2026-11-20T10:00:00Z", {"data": gl, "evidence": ev(9)})
+    db.save_snapshot(
+        conn, "global", "", "2026-11-21T10:00:00Z", {"data": {"quote": []}, "evidence": ev(10)}
+    )
+    fg = {"value": 12, "value_classification": "Extreme fear"}
+    db.save_snapshot(
+        conn, "fear_greed", "", "2026-11-20T10:00:00Z", {"data": fg, "evidence": ev(11)}
+    )
+    rwa = {"rwa_id": 1, "average_tokenized_price": 3544.4}
+    db.save_snapshot(conn, "rwa", "1", "2026-11-22T14:00:00Z", {"data": rwa, "evidence": ev(12)})
+    return conn
+
+
+def blocked(conn: Any) -> Fetcher:
+    """Map endpoints work; every paid endpoint answers with a plan error."""
+    routes: dict[str, Any] = {"/v5/real-world-assets/map": RWA_MAP}
+    for path in (
+        "/v3/cryptocurrency/quotes/latest",
+        "/v3/cryptocurrency/quotes/historical",
+        "/v1/global-metrics/quotes/latest",
+        "/v3/fear-and-greed/latest",
+        "/v5/real-world-assets/quotes/latest",
+    ):
+        routes[path] = PLAN_REPLY
+    client = cc.CmcClient(
+        Settings(mock_mode=True), fixtures=Script({"/v1/cryptocurrency/map": MAP} | routes)
+    )
+    return Fetcher(client, conn=conn)
+
+
+async def test_snapshot_fallback_past_price_today_and_outdated() -> None:
+    f = blocked(seeded())
+    obs = await f.observe(claim(value=63000), date(2026, 11, 20), TODAY)
+    assert [p.value for p in obs.points] == [62000, 63000, 64000]
+    assert obs.today == 60500  # the latest snapshot of "today"
+    snap_ev = [e for e in obs.evidence if e.served_from == "snapshot"]
+    assert [e.call_id for e in snap_ev] == [1, 2, 3, 5]
+    assert all(e.credits == 0 for e in snap_ev)
+    r = c.check_claim(claim(value=63000), obs, DEFAULTS, day=date(2026, 11, 20), today=TODAY)
+    assert r.verdict == "outdated"
+    assert "day range $62,000.00" in r.actual_display
+    now = await f.observe(claim(value=60500), TODAY, TODAY)
+    assert ([p.value for p in now.points], now.today) == ([60500], None)
+
+
+async def test_snapshot_fallback_other_types() -> None:
+    f = blocked(seeded())
+    d = date(2026, 11, 20)
+    mcap = await f.observe(claim(type="mcap", value=1), d, TODAY)
+    assert mcap.points[0].value == 62000 * 2e7
+    ch = await f.observe(claim(type="change", unit="pct", window="7d"), d, TODAY)
+    assert ch.change == Decimal("1.5")  # the snapshot nearest 00:00 of D
+    total = await f.observe(claim(type="total_mcap", subject=None), d, TODAY)
+    assert total.points[0].value == Decimal("2.1E12")
+    dom = await f.observe(claim(type="btc_dominance", subject=None, unit="pct"), d, TODAY)
+    assert dom.points[0].value == Decimal("58.1")
+    fg = await f.observe(claim(type="fear_greed", subject=None, unit="index"), d, TODAY)
+    assert (fg.points[0].value, fg.classification) == (12, "Extreme fear")
+    gold = await f.observe(claim(type="rwa_avg_price", subject="GOLD"), TODAY, TODAY)
+    assert gold.points[0].value == Decimal("3544.4")
+
+
+async def test_snapshot_fallback_misses_stay_plan() -> None:
+    conn = seeded()
+    f = blocked(conn)
+    no_day = await f.observe(claim(), date(2026, 11, 19), TODAY)
+    assert (no_day.unavailable, no_day.points) == ("plan", [])
+    bad_value = await f.observe(claim(type="total_mcap", subject=None), date(2026, 11, 21), TODAY)
+    assert bad_value.unavailable == "plan"  # the only snapshot that day has no value
+    premium = claim(type="rwa_premium", subject="GOLD", issuer="H", unit="pct")
+    assert (await f.observe(premium, TODAY, TODAY)).unavailable == "plan"
+    silver = claim(type="rwa_avg_price", subject="SILVER")
+    assert (await f.observe(silver, TODAY, TODAY)).unavailable == "unknown_subject"
+    no_db = blocked(None)
+    assert (await no_db.observe(claim(), date(2026, 11, 20), TODAY)).unavailable == "plan"
+    beyond = await f.observe(claim(), date(2024, 1, 1), TODAY)
+    assert beyond.unavailable == "plan"
+
+
+async def test_snapshot_zero_value_counts() -> None:
+    from receipts.store import db
+
+    conn = db.connect(":memory:")
+    usd = {"percent_change_24h": 0}
+    db.save_snapshot(
+        conn, "coin", "1", "2026-11-22T13:00:00Z", {"data": {"usd": usd}, "evidence": ev(1)}
+    )
+    obs = await blocked(conn).observe(claim(type="change", unit="pct", window="24h"), TODAY, TODAY)
+    assert (obs.change, obs.unavailable) == (Decimal(0), None)
+
+
+async def test_snapshot_key_survives_resolver_errors() -> None:
+    from receipts.resolve.entities import EntityResolver
+
+    class Broken(EntityResolver):
+        async def coin(self, subject: str) -> Any:
+            raise cc.CmcUnavailable("map down")
+
+    client = cc.CmcClient(Settings(mock_mode=True), fixtures=Script({}))
+    f = Fetcher(client, resolver=Broken(client))
+    assert await f._snapshot_key(claim()) is None
