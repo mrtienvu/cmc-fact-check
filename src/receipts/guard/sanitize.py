@@ -19,6 +19,13 @@ _INVISIBLE_CLEAN = re.compile("[​‌‎‏⁠﻿‪-‮⁦-⁩]")
 _INVISIBLE_MATCH = re.compile("[​-‏⁠﻿‪-‮⁦-⁩]")
 # A sentence ends at . ! ? (one or more) followed by whitespace, or at a newline.
 _BOUNDARY = re.compile(r"(?<=[.!?])\s+|\n+")
+# A full stop after these never ends a sentence ("ETH vs. BTC", "U.S. ETFs") ...
+_ABBREV_ALWAYS = re.compile(r"(?:^|[\s(])(?:vs|approx|e\.g|i\.e|u\.s|mr|mrs|ms|dr)\.$", re.I)
+# ... and after these only when the next word starts with a digit or lower case ("Nov. 4").
+_ABBREV_BEFORE_LOWER = re.compile(
+    r"(?:^|[\s(])(?:jan|feb|mar|apr|jun|jul|aug|sep|sept|oct|nov|dec|inc|corp|ltd|no|est)\.$",
+    re.I,
+)
 
 
 @dataclass(frozen=True)
@@ -80,8 +87,23 @@ class GuardResult:
 
 
 def split_sentences(text: str) -> list[str]:
-    """Verbatim sentence slices; joining them with single spaces approximates the text."""
-    return [s for s in (part.strip() for part in _BOUNDARY.split(text)) if s]
+    """Verbatim sentence slices; joining them with single spaces approximates the text.
+
+    A full stop after an abbreviation ("Nov. 4", "vs.") is not a boundary; a newline always is.
+    """
+    parts: list[str] = []
+    start = 0
+    for m in _BOUNDARY.finditer(text):
+        head, following = text[start : m.start()], text[m.end() : m.end() + 1]
+        if "\n" not in m.group(0) and (
+            _ABBREV_ALWAYS.search(head)
+            or (_ABBREV_BEFORE_LOWER.search(head) and (following.isdigit() or following.islower()))
+        ):
+            continue
+        parts.append(head)
+        start = m.end()
+    parts.append(text[start:])
+    return [s for s in (part.strip() for part in parts) if s]
 
 
 def match_text(sentence: str) -> str:

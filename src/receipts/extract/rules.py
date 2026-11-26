@@ -101,6 +101,11 @@ MOVE_TO = re.compile(
     r"\s+to\s+(?:\w+\s+)?$",
     re.I,
 )
+PEAK_TO = re.compile(  # "from its Nov. 4 high to $62,081": the low after a fall from a peak
+    r"\b(?:from|off)\s+(?:its|their|the)\s+(?:[\w.]+\s+){0,3}?"
+    r"(?:record high|all-time high|high|peak|top|ATH)\s+(?P<to>to)\s+(?:\w+\s+)?$",
+    re.I,
+)
 RANGE_TAIL = re.compile(rf"^\s?[-\u2013{MINUS}]\s?\$?{_NUM}")
 WEEKLY = re.compile(r"\b(the week|weekly close)\b", re.I)
 ODD_WINDOW = re.compile(r"^\s*(?:over|in)\s+(?:the\s+(?:past|last)\s+)?\d+\s+(hours?|days?)", re.I)
@@ -267,19 +272,22 @@ def _money(s: _Sentence, asset: str | None) -> None:
             ctype = "forecast"
         elif THRESHOLD.search(before[-30:]) or (WEEKLY.search(before[-40:]) is not None):
             ctype = "other"
-        elif move := MOVE_TO.search(before, max(0, start - 30)):  # "crashing to $55,181": a low
+        elif (
+            low_at := _low_start(before, start)
+        ) is not None:  # "crashing to $55,181": a low, not the price
             rng = RANGE_TAIL.match(s.text[end:])
-            tail = rng.end() if rng else 0
-            s.add(
-                move.start(),
-                end + tail,
-                "other",
-                value,
-                "usd",
-                subject=subject,
-            )
+            s.add(low_at, end + (rng.end() if rng else 0), "other", value, "usd", subject=subject)
             continue
         s.add(s.lead(start, spos), end, ctype, value, "usd", subject=subject)
+
+
+def _low_start(before: str, start: int) -> int | None:
+    """Where a "move to a level" phrase starts ("crashing to", "from its high to"), or None."""
+    if move := MOVE_TO.search(before, max(0, start - 30)):
+        return move.start()
+    if peak := PEAK_TO.search(before, max(0, start - 60)):
+        return peak.start("to")
+    return None
 
 
 def _non_price(s: _Sentence, start: int, end: int, value: str, subject: str | None) -> bool:

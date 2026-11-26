@@ -188,6 +188,11 @@ def test_no_subject_means_no_change_or_rank_claim() -> None:
             [("other", None, D("-2.2"), None)],
         ),
         ("SOL gained 4 percent this week", [("change", "SOL", D("4"), "7d")]),
+        ("BTC crashed. Dropped to $55,181 overnight.", [("other", "BTC", D("55181"), None)]),
+        (
+            "ETH fell 20% from its Aug. 4 high to $2,400.",
+            [("other", "ETH", D("-20"), None), ("other", "ETH", D("2400"), None)],
+        ),
         ("BCH made a 3.54-percentage-point move", []),
     ],
 )

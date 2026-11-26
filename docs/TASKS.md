@@ -57,6 +57,7 @@ Legend: `[ ]` todo · `[~]` in progress · `[x]` done · `[!]` blocked (say why)
 - [x] **T1.8** Rule extractor (port and harden the prototype's `extract()`) + `validate.py` (span rule, sanity, dedupe, consistency rule) · owner: claude · deps: T1.2 · V: L1 L2 (validate 100% branch) — done 2026-11-25 (T1.8a validate + T1.8b rules): scratch scorer dev recall/precision 1.00/1.00 (tuned on dev), holdout 0.97/1.00 (not tuned); official numbers come from T1.10
 - [x] **T1.8c** Harden the rule extractor on the new real dev failures (T1.10 baseline v1) · owner: claude · deps: T1.10 · V: L1 L2 L3 L4
   - Done 2026-11-26: volume / liquidations / flows, drawdowns "from its/their … high|peak", moves to a level ("crashing to", "a drop to … $A–$B") → `other`; "percent" as %. Dev 1.00 on recall/precision/field; baseline v2 (Tien's OK).
+  - 2026-11-26 (Tien: option a): sentence splitter no longer breaks after abbreviations ("Nov. 4", "vs.", "U.S."); "from its … high to $Y" → `other`; r-039 moved holdout → dev (24 holdout left).
 - [x] **T1.9** Pipeline + golden tests: the 5 prototype samples give exactly the prototype's verdicts on demo fixtures · owner: claude · deps: T1.6 T1.7 T1.8 · V: L1 L2 L3
   - Done 2026-11-25: pipeline + golden suite; **all 5 prototype samples exact** (verdicts + headlines). The RWA checkers (rwa_avg_price, rwa_premium with gram→oz hygiene) were pulled forward from T2.4 with Tien's OK.
 - [x] **T1.10** Eval runner (`make eval`, offline) + first baseline with the rules extractor · owner: claude · deps: T0.9 T1.9 · V: L1 L2 L3 L4
