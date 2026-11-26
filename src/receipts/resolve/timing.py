@@ -103,11 +103,15 @@ def day_plan(day: date, today: date) -> DayPlan:
     return DayPlan(mode, day)
 
 
-def daily_value_plan(day: date, today: date) -> DayPlan:
-    """One daily 00:00 point for D (F&G, dominance, total market cap); latest if D is today."""
+def daily_value_plan(day: date, today: date, *, inclusive: bool = False) -> DayPlan:
+    """Daily 00:00 points D and D+1 (dominance, total market cap, RWA); latest if D is today.
+
+    Crypto and global history treat `time_start` as exclusive, RWA history as inclusive
+    [probe], so RWA asks from D 00:00 (`inclusive=True`) and the others from D−1 00:00.
+    """
     mode = _classify(day, today)
     if mode in ("hourly", "daily"):
-        start = _midnight(day) - timedelta(days=1)
+        start = _midnight(day) - timedelta(days=0 if inclusive else 1)
         return DayPlan("daily", day, HistoryQuery("daily", iso_z(start), 2))
     return DayPlan(mode, day)
 

@@ -89,8 +89,10 @@ class DatasetFixtures:
                 ids.append(str(best["id"]))
         return [i for i in ids if i in self.ds["latest"]]
 
-    def _window(self, series: list[dict[str, Any]], params: dict[str, str]) -> Reply | list[Any]:
-        """Apply time_start (exclusive), time_end (inclusive), count and the plan lookback."""
+    def _window(
+        self, series: list[dict[str, Any]], params: dict[str, str], *, inclusive: bool = False
+    ) -> Reply | list[Any]:
+        """Apply time_start (exclusive; inclusive for RWA [probe]), time_end, count, lookback."""
         start = _parse_time(params["time_start"]) if "time_start" in params else None
         if start is not None and start.date() < self.today - timedelta(days=LOOKBACK_DAYS):
             limit = (self.today - timedelta(days=LOOKBACK_DAYS)).isoformat()
@@ -105,7 +107,11 @@ class DatasetFixtures:
         points = [
             p
             for p in series
-            if (start is None or _parse_time(p["timestamp"]) > start)
+            if (
+                start is None
+                or _parse_time(p["timestamp"]) > start
+                or (inclusive and _parse_time(p["timestamp"]) == start)
+            )
             and (end is None or _parse_time(p["timestamp"]) <= end)
         ]
         return points[:count]
@@ -256,7 +262,7 @@ class DatasetFixtures:
     def _rwa_hist(self, params: dict[str, str]) -> Reply:
         rows = []
         for a in self._rwa_assets(params):
-            points = self._window(list(a.get("daily", [])), params)
+            points = self._window(list(a.get("daily", [])), params, inclusive=True)
             if isinstance(points, tuple):
                 return points
             rows.append({"rwa_id": a["rwa_id"], "symbol": a["symbol"], "quotes": points})

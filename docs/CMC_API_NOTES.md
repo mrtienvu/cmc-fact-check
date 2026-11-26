@@ -73,6 +73,7 @@ Lookback source: REF `cryptocurrency/quotes-historical` ("Basic (intraday: 1 mon
 - Params:
   - `id` or `symbol` (no `slug`).
   - `time_start`, `time_end`: Unix or ISO; `time_end` inclusive.
+  - **`time_start` is exclusive** [probe]: `time_start=2026-11-19T00:00Z, interval=daily, count=2` returns the 20 Nov and 21 Nov points (also global-metrics historical).
   - `count`: default 10, "current query limit is 10000".
   - `interval`: `yearly, monthly, weekly, daily, hourly, 5m … 12h, 24h, 1d, 2d, 3d, 7d, 14d, 15d, 30d, 60d, 90d, 365d`.
   - `convert` ("up to 3"; Basic 1 [docs:pricing]), `convert_id`.
@@ -258,3 +259,5 @@ Fixtures: `src/receipts/cmc/fixtures/probe/*.json` (key redacted; secrets-check 
   - a derivative proxy: "XAU", issuer "NA (Derivatives)", `volume_24h` 0.
   - The average (3544) is close to the per-oz tokens, so CMC seems to exclude or down-weight the per-gram ones. Still unverified.
 - quotes/historical daily: 00:00Z points with `average_tokenized_price`.
+  - Params used: `rwa_id`, `interval=daily`, `time_start`, `count` (`fixtures/probe/rwa_quotes_hist.json`).
+  - **`time_start` is inclusive here** (unlike crypto/global history) [probe]: `time_start=2026-11-19T00:00Z, count=2` returned the 19 Nov and 20 Nov points. The fetch step asks from D 00:00 for RWA (T1.16).

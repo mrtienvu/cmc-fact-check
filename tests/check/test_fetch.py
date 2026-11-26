@@ -274,7 +274,8 @@ async def test_rwa_real_gold_premium_and_past_average() -> None:
     vr = c.check_claim(vnx, await f.observe(vnx, TODAY, TODAY), DEFAULTS, day=TODAY, today=TODAY)
     assert (vr.verdict, vr.reason) == ("cant_check", "no_data")
     past = await f.observe(rwa(value=4100), date(2026, 10, 25), TODAY)
-    assert len(past.points) == 2  # D and D+1 at 00:00
+    assert [p.ts[:10] for p in past.points] == ["2026-10-25", "2026-10-26"]  # D and D+1 00:00
+    assert past.evidence[-1].params["time_start"] == "2026-10-25T00:00:00Z"  # RWA: inclusive
     assert past.today is not None
     assert past.evidence[-1].endpoint == "/v5/real-world-assets/quotes/historical"
 

@@ -143,8 +143,8 @@ def test_rwa_history_real_set_and_lookback() -> None:
         )
     )
     assert [q["timestamp"][:10] for q in h["rwa_assets"][0]["quotes"]] == [
+        "2026-11-19",  # RWA history includes time_start [probe: rwa_quotes_hist.json]
         "2026-11-20",
-        "2026-11-21",
     ]
     assert real.respond(path, {"rwa_id": "1", "time_start": "2020-01-01"})[0] == 400
 
@@ -201,3 +201,22 @@ async def test_build_client_real_set_and_live_mode() -> None:
     assert live.fixtures is None
     await real.aclose()
     await live.aclose()
+
+
+def test_rwa_history_start_is_inclusive_like_the_real_api() -> None:
+    real = DatasetFixtures.from_set("real-2026-11-22")
+    params = {
+        "rwa_id": "1",
+        "interval": "daily",
+        "time_start": "2026-11-19T00:00:00Z",
+        "count": "2",
+    }
+    quotes = body(real.respond("/v5/real-world-assets/quotes/historical", params))["rwa_assets"][0]
+    assert [q["timestamp"][:10] for q in quotes["quotes"]] == [
+        "2026-11-19",
+        "2026-11-20",
+    ]  # [probe]
+    coin = {"id": "1", "interval": "daily", "time_start": "2026-11-19T00:00:00Z", "count": "2"}
+    hist = body(real.respond("/v3/cryptocurrency/quotes/historical", coin))["1"]
+    hist = hist[0] if isinstance(hist, list) else hist
+    assert hist["quotes"][0]["timestamp"][:10] == "2026-11-20"  # crypto: exclusive [probe]

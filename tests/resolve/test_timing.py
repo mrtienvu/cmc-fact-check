@@ -91,3 +91,9 @@ def test_change_plan() -> None:
 def test_iso_z_converts_to_utc() -> None:
     local = datetime(2026, 11, 22, 7, 0, tzinfo=timezone(timedelta(hours=7)))
     assert t.iso_z(local) == "2026-11-22T00:00:00Z"
+
+
+def test_daily_value_plan_inclusive_start_for_rwa() -> None:
+    plan = t.daily_value_plan(date(2026, 11, 16), TODAY, inclusive=True)
+    assert plan.query is not None
+    assert (plan.query.time_start, plan.query.count) == ("2026-11-16T00:00:00Z", 2)

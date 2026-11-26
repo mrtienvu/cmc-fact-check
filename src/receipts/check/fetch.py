@@ -270,7 +270,7 @@ class Fetcher:
         evidence.extend(e for e in [self.resolver.last_evidence] if e is not None)
         if asset is None:
             raise _Unavailable("unknown_subject")
-        plan = timing.daily_value_plan(day, today)
+        plan = timing.daily_value_plan(day, today, inclusive=True)  # RWA: inclusive start
         if claim.type == "rwa_premium" and plan.mode != "latest":
             raise _Unavailable("no_data")  # RWA history is the average only, no tokens[]
         rid = str(asset.id)
