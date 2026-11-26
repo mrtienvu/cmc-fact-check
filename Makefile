@@ -88,9 +88,9 @@ probe: ## LIVE: one call per CMC endpoint
 	$(live_guard)
 	$(RUN) python -m receipts.cmc.probe
 
-snapshot: ## LIVE: snapshot job
+snapshot: ## LIVE: snapshot job (runs until stopped; ONCE=1 for one run, ~4 credits/run)
 	$(live_guard)
-	@echo "snapshot: not built yet (T1.11)"
+	$(RUN) python -m receipts.snapshot $(if $(ONCE),--once,)
 
 fixtures-freeze-real: ## LIVE: freeze real CMC data for real eval samples (~60 credits)
 	$(live_guard)
