@@ -209,11 +209,10 @@ async def test_history_shapes_and_gaps() -> None:
     price = await f.observe(claim(), date(2026, 11, 17), TODAY)  # hourly plan: D only
     assert [p.value for p in price.points] == [65000]
     assert price.today == 60000
-    ch = await f.observe(claim(type="change", unit="pct", window="24h"), date(2026, 11, 18), TODAY)
-    assert (ch.change_from and ch.change_from.value, ch.change_to and ch.change_to.value) == (
-        65000,
-        64000,
-    )
+    # the 24h of 17 Nov: 17 Nov 00:00 → 18 Nov 00:00 (T1.20)
+    ch = await f.observe(claim(type="change", unit="pct", window="24h"), date(2026, 11, 17), TODAY)
+    # only the window ending 18 Nov 00:00 has both points (16 Nov is missing)
+    assert [(a.value, b.value) for a, b in ch.change_windows] == [(65000, 64000)]
     dom = await f.observe(
         claim(type="btc_dominance", subject=None, unit="pct"), date(2026, 11, 17), TODAY
     )
@@ -235,7 +234,7 @@ async def test_change_with_missing_price_and_bad_history() -> None:
         **{"/v3/cryptocurrency/quotes/latest": [], "/v3/cryptocurrency/quotes/historical": hist}
     )
     ch = claim(type="change", unit="pct", window="24h")
-    assert (await f.observe(ch, date(2026, 11, 18), TODAY)).unavailable == "no_data"
+    assert (await f.observe(ch, date(2026, 11, 17), TODAY)).unavailable == "no_data"
     bad = scripted(
         **{
             "/v3/cryptocurrency/quotes/latest": [],

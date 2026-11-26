@@ -117,12 +117,17 @@ def daily_value_plan(day: date, today: date, *, inclusive: bool = False) -> DayP
 
 
 def change_plan(day: date, window: Window, today: date) -> DayPlan:
-    """% change over `window` ending at D: latest percent_change_* today, else daily D vs D−W."""
+    """% change over `window` at D: latest percent_change_* today, else daily points.
+
+    The time of writing within D is unknown (like rule A for prices), so a past claim is
+    compared with both day-boundary windows: ending at D 00:00 and ending at D+1 00:00
+    (decided in T1.20, Tien option a). One daily call fetches the points D−W … D+1.
+    """
     first = day - timedelta(days=WINDOW_DAYS[window])
     mode = _classify(first, today) if day != today else "latest"
     if day > today:
         mode = "future"
     if mode in ("hourly", "daily"):
-        start = _midnight(first) - timedelta(days=1)
-        return DayPlan("daily", day, HistoryQuery("daily", iso_z(start), WINDOW_DAYS[window] + 1))
+        start = _midnight(first) - timedelta(days=1)  # exclusive → first point D−W 00:00
+        return DayPlan("daily", day, HistoryQuery("daily", iso_z(start), WINDOW_DAYS[window] + 2))
     return DayPlan(mode, day)

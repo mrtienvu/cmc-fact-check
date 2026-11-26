@@ -208,16 +208,17 @@ class Fetcher:
         by_day: dict[date, Any] = {}
         for q in quotes:  # keep the first (00:00) point of each day
             by_day.setdefault(_ts_day(q["timestamp"]), q)
-        start = day.fromordinal(day.toordinal() - timing.WINDOW_DAYS[window])
-        if start not in by_day or day not in by_day:
+        windows: list[tuple[Point, Point]] = []
+        for end in (day, day.fromordinal(day.toordinal() + 1)):  # ends at D or D+1 00:00
+            start = end.fromordinal(end.toordinal() - timing.WINDOW_DAYS[window])
+            a, b = by_day.get(start), by_day.get(end)
+            pa = _dec(_usd(a.get("quote")).get("price")) if a else None
+            pb = _dec(_usd(b.get("quote")).get("price")) if b else None
+            if a and b and pa is not None and pb is not None:
+                windows.append((Point(a["timestamp"], pa), Point(b["timestamp"], pb)))
+        if not windows:
             raise _Unavailable("no_data")
-        a, b = by_day[start], by_day[day]
-        pa, pb = _dec(_usd(a.get("quote")).get("price")), _dec(_usd(b.get("quote")).get("price"))
-        if pa is None or pb is None:
-            raise _Unavailable("no_data")
-        return Observation(
-            change_from=Point(a["timestamp"], pa), change_to=Point(b["timestamp"], pb), today=now
-        )
+        return Observation(change_windows=windows, today=now)
 
     async def _global(
         self, claim: Claim, day: date, today: date, evidence: list[Evidence]

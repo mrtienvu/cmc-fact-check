@@ -147,7 +147,7 @@ def test_usable_drops_non_positive_values_only_where_a_pct_diff_needs_them() -> 
     fg = Claim(**base, type="fear_greed", subject=None, unit="index")
     assert c.usable(fg, obs) is obs  # 0 is a valid index value
     change = Claim(**base, type="change", subject="BTC", unit="pct", window="24h")
-    bad = c.Observation(change_from=pts[0], change_to=pts[1])
-    assert c.usable(change, bad).change_from is None
-    good = c.Observation(change_from=pts[1], change_to=pts[1])
+    bad = c.Observation(change_windows=[(pts[0], pts[1]), (pts[1], pts[1])])
+    assert c.usable(change, bad).change_windows == [(pts[1], pts[1])]
+    good = c.Observation(change_windows=[(pts[1], pts[1])])
     assert c.usable(change, good) is good

@@ -152,14 +152,26 @@ def test_change_today_wrong_direction_and_bands() -> None:
 def test_change_past_from_points_never_outdated() -> None:
     ch = claim(type="change", unit="pct", value=D("-3.51"), window="24h")
     obs = c.Observation(
-        change_from=c.Point("2026-11-12T00:00:00Z", D("73925.19")),
-        change_to=c.Point("2026-11-13T00:00:00Z", D("71371.76")),
+        change_windows=[
+            (
+                c.Point("2026-11-12T00:00:00Z", D("73925.19")),
+                c.Point("2026-11-13T00:00:00Z", D("71371.76")),
+            ),
+            (
+                c.Point("2026-11-13T00:00:00Z", D("71371.76")),
+                c.Point("2026-11-14T00:00:00Z", D("72000")),
+            ),
+        ],
         today=D("0.47"),
     )
     r = run(ch, obs, day=date(2026, 11, 13))
-    assert r.verdict == "correct"
-    assert r.actual_display == "−3.45% (24h) to 13 Nov 2026"
-    assert "Computed from $73,925.19 to $71,371.76" in r.rule
+    assert r.verdict == "correct"  # the window ending 13 Nov 00:00 (−3.45%) is the closest
+    assert r.actual_display == "−3.45% (24h) to 13 Nov 2026 00:00 UTC"
+    assert (
+        "Computed from $73,925.19 (12 Nov 2026 00:00 UTC) to $71,371.76 (13 Nov 2026 00:00 UTC)."
+        in r.rule
+    )
+    assert "the window to 14 Nov 2026 00:00 UTC gives +0.88%" in r.rule
 
 
 def test_change_past_reported_change_and_missing() -> None:
@@ -167,7 +179,7 @@ def test_change_past_reported_change_and_missing() -> None:
     r = run(ch, c.Observation(change=D("-1.2")), day=date(2026, 11, 13))
     assert r.verdict == "correct"
     assert "Computed from" not in r.rule
-    missing = run(ch, c.Observation(change_from=c.Point("t", D("1"))), day=date(2026, 11, 13))
+    missing = run(ch, c.Observation(change_windows=[]), day=date(2026, 11, 13))
     assert (missing.verdict, missing.reason) == ("cant_check", "no_data")
 
 

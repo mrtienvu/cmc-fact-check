@@ -80,10 +80,14 @@ def test_daily_value_plan() -> None:
 def test_change_plan() -> None:
     assert t.change_plan(TODAY, "7d", TODAY).mode == "latest"
     assert t.change_plan(TODAY + timedelta(days=2), "24h", TODAY).mode == "future"
+    # T1.20 (Tien: option a): windows ending at D 00:00 and at D+1 00:00 are both candidates,
+    # so the points D−W … D+1 are fetched: 7d on 10 Nov = 3 Nov … 11 Nov (9 points)
     p = t.change_plan(date(2026, 11, 10), "7d", TODAY)
-    assert (p.mode, p.query) == ("daily", t.HistoryQuery("daily", "2026-11-02T00:00:00Z", 8))
+    assert (p.mode, p.query) == ("daily", t.HistoryQuery("daily", "2026-11-02T00:00:00Z", 9))
     p30 = t.change_plan(date(2026, 11, 18), "30d", TODAY)
-    assert p30.query == t.HistoryQuery("daily", "2026-10-18T00:00:00Z", 31)
+    assert p30.query == t.HistoryQuery("daily", "2026-10-18T00:00:00Z", 32)
+    yesterday = t.change_plan(TODAY - timedelta(days=1), "24h", TODAY)  # up to today 00:00
+    assert yesterday.query == t.HistoryQuery("daily", "2026-11-19T00:00:00Z", 3)
     # D itself within 365 days, but D − 30d is beyond the lookback window
     assert t.change_plan(TODAY - timedelta(days=350), "30d", TODAY).mode == "beyond_lookback"
 

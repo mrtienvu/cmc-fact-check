@@ -155,6 +155,7 @@ class Receipt(_Strict):
     results: list[CheckResult] = []
     summary: dict[Verdict, int]
     headline: str
+    notes: list[str] = []  # e.g. the written date was moved (time zone, demo day) (T1.20)
 
     @model_validator(mode="after")
     def _consistent(self) -> Receipt:

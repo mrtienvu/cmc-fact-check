@@ -80,13 +80,17 @@ def observe(claim: Claim, day: date, ds: Any) -> c.Observation:
         if day == today:
             return c.Observation(change=dec(ds["latest"][cid][key]))
         days = timing.WINDOW_DAYS[claim.window or "24h"]
-        a = on(ds["daily"][cid], day - timedelta(days=days))[0]
-        b = on(ds["daily"][cid], day)[0]
-        return c.Observation(
-            change_from=c.Point(a["timestamp"], dec(a["price"])),
-            change_to=c.Point(b["timestamp"], dec(b["price"])),
-            today=dec(ds["latest"][cid][key]),
-        )
+        windows = []
+        for end in (day, day + timedelta(days=1)):  # T1.20: windows ending D 00:00 and D+1 00:00
+            a, b = on(ds["daily"][cid], end - timedelta(days=days)), on(ds["daily"][cid], end)
+            if a and b:
+                windows.append(
+                    (
+                        c.Point(a[0]["timestamp"], dec(a[0]["price"])),
+                        c.Point(b[0]["timestamp"], dec(b[0]["price"])),
+                    )
+                )
+        return c.Observation(change_windows=windows, today=dec(ds["latest"][cid][key]))
     if t in ("total_mcap", "btc_dominance"):
         field = "total_market_cap" if t == "total_mcap" else "btc_dominance"
         now = dec(ds["global"]["latest"][field])

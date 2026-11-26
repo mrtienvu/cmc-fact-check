@@ -66,8 +66,8 @@ class Observation:
     points: list[Point] = field(default_factory=list)  # value(s) at D (rule A candidates)
     today: Decimal | None = None  # latest value now (for the outdated rule)
     change: Decimal | None = None  # change claims: CMC's % change for the window ending at D
-    change_from: Point | None = None  # past change: the D−W price it was computed from
-    change_to: Point | None = None
+    # past change: candidate (start, end) price pairs, windows ending at D and D+1 00:00
+    change_windows: list[tuple[Point, Point]] = field(default_factory=list)
     classification: str | None = None  # F&G label at D
     today_classification: str | None = None
     rwa_tokens: list[RwaToken] = field(default_factory=list)  # RWA issuer tokens (latest only)
@@ -191,26 +191,44 @@ def check_level(
     )
 
 
+def _stamp(ts: str) -> str:
+    when_day, when_time = _when(ts)
+    return f"{fmt.format_date(when_day)} {when_time}"
+
+
 def check_change(
     claim: Claim, obs: Observation, tol: Tolerance, *, day: date, is_today: bool
 ) -> CheckResult:
-    """% change over a window ending at D (never 'outdated')."""
-    actual = obs.change
-    if actual is None and obs.change_from is not None and obs.change_to is not None:
-        actual = pct_diff(obs.change_to.value, obs.change_from.value)
-    if actual is None:
+    """% change over a window at D (never 'outdated').
+
+    Past claims: the time of writing within D is unknown, so the candidate windows (ending at
+    D 00:00 and at D+1 00:00) are all computed and the one closest to the claim is used, like
+    rule A for prices; the receipt names the other window too.
+    """
+    rule = rule_text("change", tol)
+    if obs.change is not None:
+        actual = obs.change
+        actual_text = f"{fmt.format_pct(actual)} ({claim.window})"
+        if not is_today:
+            actual_text += f" to {fmt.format_date(day)}"
+    elif obs.change_windows:
+        options = [(a, b, pct_diff(b.value, a.value)) for a, b in obs.change_windows]
+        start, end, actual = min(options, key=lambda o: abs(claim.value - o[2]))
+        actual_text = f"{fmt.format_pct(actual)} ({claim.window}) to {_stamp(end.ts)}"
+        rule += (
+            f" Computed from {fmt.format_usd(start.value)} ({_stamp(start.ts)}) to "
+            f"{fmt.format_usd(end.value)} ({_stamp(end.ts)})."
+        )
+        for _, other_end, other in options:
+            if other_end is not end:
+                rule += (
+                    " The time of writing is unknown, so both day-boundary windows were "
+                    f"checked; the window to {_stamp(other_end.ts)} gives {fmt.format_pct(other)}."
+                )
+    else:
         return _cant(claim, "no_data", UNAVAILABLE_RULES["no_data"], obs)
     d = pts_diff(claim.value, actual)
     verdict: Verdict = "wrong" if wrong_direction(claim.value, actual) else grade(d, tol)
-    actual_text = f"{fmt.format_pct(actual)} ({claim.window})"
-    rule = rule_text("change", tol)
-    if not is_today:
-        actual_text += f" to {fmt.format_date(day)}"
-        if obs.change_from is not None and obs.change_to is not None:
-            rule += (
-                f" Computed from {fmt.format_usd(obs.change_from.value)} to "
-                f"{fmt.format_usd(obs.change_to.value)} (daily 00:00 UTC prices)."
-            )
     return CheckResult(
         claim=claim,
         verdict=verdict,
@@ -320,9 +338,8 @@ POSITIVE_TYPES = {"price", "mcap", "total_mcap", "rwa_avg_price", "rwa_premium"}
 def usable(claim: Claim, obs: Observation) -> Observation:
     """Drop CMC values a % difference can't use (zero or negative): they mean "no data"."""
     if claim.type == "change":
-        if obs.change_from is not None and obs.change_from.value <= 0:
-            return replace(obs, change_from=None, change_to=None)
-        return obs
+        windows = [(a, b) for a, b in obs.change_windows if a.value > 0]
+        return obs if windows == obs.change_windows else replace(obs, change_windows=windows)
     if claim.type not in POSITIVE_TYPES:
         return obs
     today = obs.today if obs.today is not None and obs.today > 0 else None

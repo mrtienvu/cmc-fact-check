@@ -147,5 +147,5 @@ AC met · every relevant verification level green · coverage gates held · no s
 ## 9. Style
 - ruff defaults, line length 100, full type hints, docstrings on public functions.
 - Money in `Decimal` inside `check/`; format only through `formatting.py`. Use the same formatting in the UI, the bot and receipts.
-- Times are UTC, ISO 8601. `written_at` is a date (UTC); "today" means the 24h ending at `written_at` 23:59 UTC, or now if `written_at` is today.
+- Times are UTC, ISO 8601. `written_at` is a date (UTC). A % change on a past `written_at` is judged against the windows ending at `written_at` 00:00 and 23:59 UTC (the closer one counts, T1.20); on today, against now.
 - Front end: no framework. Small render functions like the prototype. `textContent` for any text that came from the user or the API.

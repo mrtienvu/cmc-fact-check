@@ -19,6 +19,7 @@ from receipts.cmc.client import CmcClient
 from receipts.config import Settings
 from receipts.extract import rules
 from receipts.extract.validate import validate
+from receipts.formatting import format_date
 from receipts.guard.sanitize import sanitize
 from receipts.models import CheckResult, Claim, ExtractionReport, Receipt, Verdict, summarize
 from receipts.resolve.timing import effective_date
@@ -102,6 +103,22 @@ class Pipeline:
             return fixture_today
         return self.clock().astimezone(UTC).date()
 
+    def _written(self, written: date, today: date) -> tuple[date, list[str]]:
+        """A written date after today: the demo day in MOCK_MODE; +1 day (time zones) → today."""
+        if written <= today:
+            return written, []
+        if self.settings.mock_mode:
+            return today, [
+                f"Demo mode: CoinMarketCap data is frozen at {format_date(today)}, so the post "
+                "was checked as of that day."
+            ]
+        if (written - today).days == 1:
+            return today, [
+                f"The post's date ({format_date(written)}) is ahead of UTC, probably a time "
+                f"zone; it was checked as of {format_date(today)}."
+            ]
+        raise ValueError(f"written_at {written.isoformat()} is in the future")
+
     async def check(
         self, text: str, written_at: date | None = None, source: str | None = None
     ) -> Receipt:
@@ -111,7 +128,7 @@ class Pipeline:
         if len(text) > self.settings.max_text_chars:
             raise ValueError(f"text is longer than {self.settings.max_text_chars} characters")
         today = self.today()
-        written = written_at or today
+        written, notes = self._written(written_at or today, today)
         guarded = sanitize(text)
         raw = self.extractor(guarded.cleaned_text, written)
         validated = validate(raw, guarded.cleaned_text, guarded.report)
@@ -146,6 +163,7 @@ class Pipeline:
             results=results,
             summary=summary,
             headline=title,
+            notes=notes,
         )
         if self.conn is not None:
             db.save_receipt(self.conn, receipt)

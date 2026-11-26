@@ -136,3 +136,32 @@ async def test_tolerance_overrides_are_used() -> None:
     strict = make(tolerance_overrides={"price": {"correct": 0.1, "approx_correct": 0.1}})
     r = await strict.check("BTC at 97K.")  # −0.42% vs $97,412.50
     assert r.results[0].verdict == "roughly_right"
+
+
+async def test_live_written_at_one_day_ahead_is_today_with_a_note() -> None:
+    pipe = make(mock=False)  # today = 25 Nov from the clock; no CMC calls for a claimless text
+    r = await pipe.check("Stay humble and stack sats.", date(2026, 11, 26))
+    assert r.written_at == date(2026, 11, 25)
+    assert r.notes == [
+        "The post's date (26 Nov 2026) is ahead of UTC, probably a time zone; "
+        "it was checked as of 25 Nov 2026."
+    ]
+
+
+async def test_live_written_at_further_ahead_is_rejected() -> None:
+    with pytest.raises(ValueError, match="in the future"):
+        await make(mock=False).check("BTC at $97K.", date(2026, 11, 27))
+
+
+async def test_mock_mode_clamps_later_dates_to_the_demo_day() -> None:
+    r = await make().check("BTC at 97K.", date(2026, 12, 15))
+    assert r.written_at == date(2026, 11, 22)
+    assert r.results[0].verdict == "correct"
+    assert r.notes == [
+        "Demo mode: CoinMarketCap data is frozen at 22 Nov 2026, so the post was "
+        "checked as of that day."
+    ]
+
+
+async def test_no_notes_normally() -> None:
+    assert (await make().check("BTC at 97K.")).notes == []
