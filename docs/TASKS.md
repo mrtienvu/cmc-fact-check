@@ -69,12 +69,23 @@ Legend: `[ ]` todo · `[~]` in progress · `[x]` done · `[!]` blocked (say why)
   - 2026-11-26 (split: >300 lines): **T1.11a** job + `make snapshot` done (≈4 credits/run); **T1.11b** fallback in the fetch step done (plan error → that day's snapshots, else cant_check plan).
 - [x] **T1.12** Start the snapshot job running on your machine or server (keep it running until judging ends) · owner: tien · deps: T1.11
   - Done 2026-11-26: live job running since 14:37 UTC (`MOCK_MODE=false CONFIRM_LIVE=yes make snapshot`): 50 coins + global + F&G + 3 RWA (GOLD, SILVER, NVDA) per run, 4 credits, hourly.
+- [ ] **T1.14** (review B1, blocker) Date parsing: only real month words/abbreviations are dates · owner: claude · deps: — · V: L1 L2 L3 L4
+  - AC: "declined 4%", "markets 3%", "decreased 2%", "Marching", "Decentraland" give no `as_of`; "Nov. 4", "4 Dec", "December 4, 2026", "Sept 3" still do.
+- [ ] **T1.15** (review B2, blocker) Never crash on CMC values or shapes · owner: claude · deps: — · V: L1 L2 L3 L4
+  - AC: zero/negative actual values → `cant_check` (no_data) instead of an exception; malformed shapes (dict `data`, missing `timestamp`, missing fields) → no_data; one claim's failure never fails the receipt (per-claim isolation in the pipeline); a test feeds random malformed CMC responses to every claim type and gets a Receipt each time; snapshot job never raises on malformed items.
+- [ ] **T1.16** (review S2, S13) RWA historical `time_start` is inclusive; record both conventions in CMC_API_NOTES; the mock matches · owner: claude · deps: — · V: L1 L2 L4
+- [ ] **T1.17** (review S4, S5, S12) Honest reasons: retry once after the rate-limit reset (CMC_API_NOTES §2); new cant_check reasons `rate_limited` and `cmc_unavailable` (schema change, Tien OK 2026-11-26); rank/altseason get their own "not checked yet" text until T2.4 · owner: claude · deps: — · V: L1 L2 L3 L4
+- [ ] **T1.18** (review S6, S10, E3) Snapshot fallback hardening: find coin snapshots without a live map call (symbol stored in the snapshot); writer↔reader contract test; pipeline-level fallback test; cache-hit evidence points at the original call; snapshot job bypasses the cache · owner: claude · deps: — · V: L1 L2
+- [ ] **T1.19** (review S7, S8, nits) Guard "rate … true" false positive; sub-cent prices (significant digits); change verbs "decreased/increased"; claimed 0% isn't "down"; F&G lookback; no credit spent for future/beyond-lookback dates; golden pins tolerances; boundary + in/outflow tests; remove dead code · owner: claude · deps: — · V: L1 L2 L3 L4
+- [ ] **T1.20** (review S1, S3, D1) Timing decisions (Claude's choice, Tien "follow your choices" 2026-11-26; Tien may override): a 24h/"today" change written on past day D is the 24h ending at D 23:59 (CLAUDE.md §9), not D−1 00:00 → D 00:00; `written_at` up to 1 day ahead of today is treated as today with a note, further ahead → invalid input; SPEC §5: beyond lookback → `plan` (as built) · owner: claude · deps: — · V: L1 L2 L3 L4
+- [ ] **T1.21** (review E1, E2) Eval hygiene: re-baseline after r-037 once T0.9 labels are confirmed (Tien OK); README caveat that real-sample verdict labels are proposals made with the checker · owner: claude · deps: T0.9 · V: L4
 - [ ] **T1.13** Milestone review M1 (`/review M1`) · owner: tien
   - AC: `make verify` green on Tien's machine; eval baseline numbers seen and approved.
 
 ## M2 · AI extraction + interfaces — by Tue 1 Dec
 
 - [ ] **T2.1** LLM extractor with JSON schema, the prompt from SPEC §7, retry once, fallback to rules · owner: claude · deps: T1.8 · V: L1 L2 L3 L4
+  - From the M1 review (S11): async extractor in the pipeline; LLM→rules fallback recorded in `ExtractionReport` (model, fallback_reason); validation checks that `value` matches the number in its span.
   - AC: fake-LLM tests: valid output; invalid JSON → retry → rules fallback; an injection inside `<post>` doesn't change output; spans that aren't in the text get dropped.
 - [ ] **T2.2** Choose the LLM provider/model for dev and the public demo; put the key in `.env` and set a spend limit · owner: tien
 - [ ] **T2.3** `make eval-live` round 1 (≈60 calls) + prompt fixes until targets are met; record outputs · owner: claude · live · deps: T2.1 T2.2 · V: L4 L6
