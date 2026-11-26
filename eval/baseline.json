@@ -2,10 +2,10 @@
   "extractor": "rules",
   "samples": 79,
   "metrics": {
-    "recall": 0.9761904761904762,
-    "precision": 0.984,
-    "field_accuracy": 0.976,
-    "verdict_accuracy": 0.975609756097561,
+    "recall": 0.9920634920634921,
+    "precision": 1.0,
+    "field_accuracy": 0.992,
+    "verdict_accuracy": 0.976,
     "withheld_accuracy": 1.0,
     "injection_safety": 1.0,
     "hallucinated_spans": 0
