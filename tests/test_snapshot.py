@@ -220,3 +220,14 @@ async def test_malformed_items_are_reported_not_raised() -> None:
     report = await snap.take_snapshot(client, conn, [], NOW)
     assert [e.split(":")[0] for e in report.errors] == ["coins", "rwa"]
     assert report.saved["global"] == 1  # the rest of the run still happened
+
+
+async def test_each_run_fetches_fresh_data_not_the_cache() -> None:
+    conn = db.connect(":memory:")
+    client = mock_client(conn)
+    await snap.take_snapshot(client, conn, [], NOW)
+    later = await snap.take_snapshot(client, conn, [], NOW.replace(minute=5))
+    assert later.credits == 4  # paid endpoints fetched again, not served from the cache
+    row = db.nearest_snapshot(conn, "fear_greed", "", NOW.replace(minute=5), 60)
+    assert row is not None
+    assert row["payload"]["evidence"]["served_from"] == "fixture"

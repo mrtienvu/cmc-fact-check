@@ -76,7 +76,8 @@ class _Run:
         self.report = RunReport(taken_at)
 
     async def get(self, path: str, params: dict[str, str] | None = None) -> CmcResponse:
-        resp = await self.client.get(path, params)
+        # paid data is always fetched fresh: a cached value would be saved under a new time
+        resp = await self.client.get(path, params, fresh=path not in (MAP, RWA_MAP))
         self.report.credits += resp.evidence.credits
         if resp.evidence.served_from == "fixture":
             self.report.source = "fixture"

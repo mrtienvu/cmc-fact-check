@@ -260,3 +260,28 @@ async def test_network_error_is_cmc_down(respx_mock: respx.MockRouter) -> None:
     respx_mock.get(PATH).mock(side_effect=httpx.ConnectError("down"))
     with pytest.raises(cc.CmcDown):
         await make(None).get(PATH)
+
+
+@respx.mock(base_url=BASE)
+async def test_cache_hit_evidence_points_at_the_original_call(
+    respx_mock: respx.MockRouter, conn: sqlite3.Connection
+) -> None:
+    respx_mock.get(PATH).mock(return_value=ok([1]))
+    c = make(conn, Clock())
+    first = await c.get(PATH, {"id": "1"})
+    hit = await c.get(PATH, {"id": "1"})
+    assert (hit.evidence.call_id, hit.evidence.fetched_at) == (
+        first.evidence.call_id,
+        first.evidence.fetched_at,
+    )
+    assert (hit.evidence.served_from, hit.evidence.credits) == ("cache", 0)
+
+
+@respx.mock(base_url=BASE)
+async def test_fresh_bypasses_the_cache(respx_mock: respx.MockRouter) -> None:
+    route = respx_mock.get(PATH).mock(return_value=ok([1]))
+    c = make(None, Clock())
+    await c.get(PATH, {"id": "1"})
+    again = await c.get(PATH, {"id": "1"}, fresh=True)
+    assert again.evidence.served_from == "live"
+    assert route.call_count == 2

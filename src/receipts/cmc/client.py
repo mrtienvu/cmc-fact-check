@@ -145,16 +145,26 @@ class CmcClient:
         self.settings, self.conn, self.fixtures = settings, conn, fixtures
         self.http = http or httpx.AsyncClient(base_url=settings.cmc_base_url, timeout=20.0)
         self._clock, self._sleep = clock, sleep
-        self._cache: dict[tuple[str, tuple[tuple[str, str], ...]], tuple[float, Any, int]] = {}
+        self._cache: dict[tuple[str, tuple[tuple[str, str], ...]], tuple[float, Any, Evidence]] = {}
         self.last_plan_error: str | None = None
 
-    async def get(self, path: str, params: dict[str, str] | None = None) -> CmcResponse:
-        """Fetch `data` for an endpoint, from cache, fixtures (MOCK_MODE) or the live API."""
+    async def get(
+        self, path: str, params: dict[str, str] | None = None, *, fresh: bool = False
+    ) -> CmcResponse:
+        """Fetch `data` from cache, fixtures (MOCK_MODE) or the live API (`fresh`: skip cache).
+
+        A cache hit is logged, and its evidence points at the original call (its call_id and
+        fetched_at), marked served_from="cache" with 0 credits (CLAUDE.md §4.11).
+        """
         params = {k: str(v) for k, v in (params or {}).items()}
         key = (path, tuple(sorted(params.items())))
         hit = self._cache.get(key)
-        if hit is not None and self._clock() - hit[0] < ttl_for(path):
-            return CmcResponse(hit[1], self._evidence(path, params, "cache", 0, 200))
+        if not fresh and hit is not None and self._clock() - hit[0] < ttl_for(path):
+            self._evidence(path, params, "cache", 0, 200)
+            original: Evidence = hit[2]
+            return CmcResponse(
+                hit[1], original.model_copy(update={"served_from": "cache", "credits": 0})
+            )
         served: ServedFrom = "fixture" if self.settings.mock_mode else "live"
         try:
             status, body = await self._fetch(path, params)
@@ -174,7 +184,7 @@ class CmcClient:
                 self.last_plan_error = f"{status}/{error.error_code}: {error.message}"
             raise error
         data = body.get("data")
-        self._cache[key] = (self._clock(), data, evidence.call_id)
+        self._cache[key] = (self._clock(), data, evidence)
         return CmcResponse(data, evidence)
 
     async def _fetch(self, path: str, params: dict[str, str]) -> tuple[int, Any]:

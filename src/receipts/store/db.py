@@ -185,6 +185,20 @@ def snapshots_on(
     return [{"taken_at": r["taken_at"], "payload": json.loads(r["payload"])} for r in rows]
 
 
+def snapshot_subject_by_symbol(conn: sqlite3.Connection, kind: str, symbol: str) -> str | None:
+    """The subject (CMC id / rwa_id) of the latest snapshot whose data has this symbol.
+
+    Lets the fallback find coin/RWA snapshots when the map endpoints are blocked too.
+    """
+    row = conn.execute(
+        "SELECT subject FROM snapshots WHERE kind = ?"
+        " AND upper(json_extract(payload, '$.data.symbol')) = upper(?)"
+        " ORDER BY taken_at DESC LIMIT 1",
+        (kind, symbol),
+    ).fetchone()
+    return None if row is None else str(row["subject"])
+
+
 def snapshot_coverage(conn: sqlite3.Connection) -> dict[str, str | None]:
     """First and last snapshot times, for /api/status."""
     row = conn.execute("SELECT MIN(taken_at), MAX(taken_at) FROM snapshots").fetchone()

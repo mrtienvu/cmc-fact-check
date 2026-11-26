@@ -17,7 +17,7 @@ from receipts.check.checkers import CMC_INDEX_NAMES, Observation, Point, RwaToke
 from receipts.cmc.client import CmcClient, CmcDown, CmcError, CmcResponse, PlanError, RateLimited
 from receipts.models import CantCheckReason, Claim, Evidence
 from receipts.resolve import timing
-from receipts.resolve.entities import EntityResolver
+from receipts.resolve.entities import EntityResolver, coin_symbol, rwa_symbol
 from receipts.store import db
 
 # A malformed CMC response (missing field, wrong shape, non-numeric value) is "no data",
@@ -323,15 +323,19 @@ class Fetcher:
         return replace(found, evidence=evidence + found.evidence)
 
     async def _snapshot_key(self, claim: Claim) -> tuple[str, str] | None:
-        try:
-            if claim.type in ("price", "mcap", "change") and claim.subject is not None:
+        """(kind, subject) of the snapshots for this claim; by symbol if the map is blocked."""
+        if claim.subject is not None and claim.type in ("price", "mcap", "change"):
+            try:
                 coin = await self.resolver.coin(claim.subject)
-                return None if coin is None else ("coin", str(coin.id))
-            if claim.type == "rwa_avg_price" and claim.subject is not None:
+            except CmcError:
+                return self._by_symbol("coin", coin_symbol(claim.subject))
+            return None if coin is None else ("coin", str(coin.id))
+        if claim.subject is not None and claim.type == "rwa_avg_price":
+            try:
                 asset = await self.resolver.rwa(claim.subject)
-                return None if asset is None else ("rwa", str(asset.id))
-        except CmcError:
-            return None
+            except CmcError:
+                return self._by_symbol("rwa", rwa_symbol(claim.subject))
+            return None if asset is None else ("rwa", str(asset.id))
         return {
             "total_mcap": ("global", ""),
             "btc_dominance": ("global", ""),
@@ -346,6 +350,10 @@ class Fetcher:
         if self.client.settings.mock_mode:
             return rows
         return [r for r in rows if r["payload"]["evidence"].get("served_from") != "fixture"]
+
+    def _by_symbol(self, kind: str, symbol: str) -> tuple[str, str] | None:
+        subject = db.snapshot_subject_by_symbol(self.conn, kind, symbol) if self.conn else None
+        return None if subject is None else (kind, subject)
 
     async def _from_snapshots(self, claim: Claim, day: date, today: date) -> Observation | None:
         key = await self._snapshot_key(claim)

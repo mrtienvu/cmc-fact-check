@@ -146,3 +146,24 @@ def test_receipts_round_trip_and_replace(conn: sqlite3.Connection) -> None:
     assert loaded.headline == "updated"
     assert conn.execute("SELECT COUNT(*) FROM receipts").fetchone()[0] == 1
     assert db.get_receipt(conn, "r_missing") is None
+
+
+def test_snapshot_subject_by_symbol() -> None:
+    conn = db.connect(":memory:")
+    ev = {
+        "endpoint": "e",
+        "params": {},
+        "fetched_at": "t",
+        "served_from": "live",
+        "credits": 1,
+        "call_id": 1,
+    }
+    db.save_snapshot(
+        conn, "coin", "1", "2026-11-22T13:00:00Z", {"data": {"symbol": "BTC"}, "evidence": ev}
+    )
+    db.save_snapshot(
+        conn, "rwa", "1", "2026-11-22T13:00:00Z", {"data": {"symbol": "GOLD"}, "evidence": ev}
+    )
+    assert db.snapshot_subject_by_symbol(conn, "coin", "btc") == "1"
+    assert db.snapshot_subject_by_symbol(conn, "rwa", "GOLD") == "1"
+    assert db.snapshot_subject_by_symbol(conn, "coin", "ETH") is None
