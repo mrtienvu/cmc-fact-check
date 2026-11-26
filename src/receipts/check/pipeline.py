@@ -12,7 +12,7 @@ from collections.abc import Callable, Mapping, Sequence
 from datetime import UTC, date, datetime
 from typing import Any, Literal
 
-from receipts.check.checkers import check_claim
+from receipts.check.checkers import DASH, check_claim, claimed_display
 from receipts.check.fetch import Fetcher
 from receipts.check.tolerances import load_tolerances
 from receipts.cmc.client import CmcClient
@@ -20,11 +20,31 @@ from receipts.config import Settings
 from receipts.extract import rules
 from receipts.extract.validate import validate
 from receipts.guard.sanitize import sanitize
-from receipts.models import CheckResult, ExtractionReport, Receipt, Verdict, summarize
+from receipts.models import CheckResult, Claim, ExtractionReport, Receipt, Verdict, summarize
 from receipts.resolve.timing import effective_date
 from receipts.store import db
 
 Extractor = Callable[[str, date], Sequence[Mapping[str, Any]]]
+
+
+FAILED_RULE = (
+    "This claim couldn't be checked because of an unexpected problem with the data; "
+    "the other claims are not affected."
+)
+
+
+def failed_result(claim: Claim) -> CheckResult:
+    """The result for a claim whose check raised: never fail the whole receipt (review B2)."""
+    return CheckResult(
+        claim=claim,
+        verdict="cant_check",
+        claimed_display=claimed_display(claim),
+        actual_display=DASH,
+        diff_display=DASH,
+        rule=FAILED_RULE,
+        reason="no_data",
+        evidence=[],
+    )
 
 
 def new_receipt_id() -> str:
@@ -99,8 +119,12 @@ class Pipeline:
         if not validated.withheld:
             for claim in validated.claims:
                 day = effective_date(written, claim.as_of)
-                obs = await self.fetcher.observe(claim, day, today)
-                results.append(check_claim(claim, obs, self.tolerances, day=day, today=today))
+                try:
+                    obs = await self.fetcher.observe(claim, day, today)
+                    result = check_claim(claim, obs, self.tolerances, day=day, today=today)
+                except Exception:  # one bad claim must not fail the receipt (review B2)
+                    result = failed_result(claim)
+                results.append(result)
         summary = summarize(results)
         title = (
             f"Result withheld: {validated.withheld_reason}"

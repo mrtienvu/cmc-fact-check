@@ -8,7 +8,7 @@ through formatting.py.
 from __future__ import annotations
 
 from collections.abc import Mapping
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import date, datetime
 from decimal import Decimal
 
@@ -312,6 +312,21 @@ def check_rwa_premium(claim: Claim, obs: Observation, tol: Tolerance) -> CheckRe
     )
 
 
+POSITIVE_TYPES = {"price", "mcap", "total_mcap", "rwa_avg_price", "rwa_premium"}
+
+
+def usable(claim: Claim, obs: Observation) -> Observation:
+    """Drop CMC values a % difference can't use (zero or negative): they mean "no data"."""
+    if claim.type == "change":
+        if obs.change_from is not None and obs.change_from.value <= 0:
+            return replace(obs, change_from=None, change_to=None)
+        return obs
+    if claim.type not in POSITIVE_TYPES:
+        return obs
+    today = obs.today if obs.today is not None and obs.today > 0 else None
+    return replace(obs, points=[p for p in obs.points if p.value > 0], today=today)
+
+
 def check_claim(
     claim: Claim,
     obs: Observation,
@@ -349,6 +364,7 @@ def check_claim(
         return _cant(claim, obs.unavailable, rule, obs)
     if claim.type in ("rank", "altseason"):
         return _cant(claim, "unsupported_claim", FIXED_RULES["other"], obs)
+    obs = usable(claim, obs)
     tol = tolerances[claim.type]
     is_today = day == today
     if claim.type == "change":

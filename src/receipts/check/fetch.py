@@ -20,6 +20,9 @@ from receipts.resolve import timing
 from receipts.resolve.entities import EntityResolver
 from receipts.store import db
 
+# A malformed CMC response (missing field, wrong shape, non-numeric value) is "no data",
+# never an exception (review B2).
+MALFORMED = (KeyError, TypeError, ValueError, AttributeError, IndexError, ArithmeticError)
 NO_FETCH = {"forecast", "other", "ath", "rank", "altseason"}
 QUOTES_LATEST = "/v3/cryptocurrency/quotes/latest"
 QUOTES_HIST = "/v3/cryptocurrency/quotes/historical"
@@ -104,14 +107,17 @@ class Fetcher:
         ):
             return Observation()
         try:
-            obs = await self._observe(claim, day, today, evidence)
-        except _Unavailable as exc:
-            if exc.reason == "plan":
+            try:
+                obs = await self._observe(claim, day, today, evidence)
+            except _Unavailable as exc:
+                if exc.reason == "plan":
+                    return await self._fallback(claim, day, today, evidence)
+                return Observation(evidence=evidence, unavailable=exc.reason)
+            except PlanError:
                 return await self._fallback(claim, day, today, evidence)
-            return Observation(evidence=evidence, unavailable=exc.reason)
-        except PlanError:
-            return await self._fallback(claim, day, today, evidence)
-        except CmcError:
+            except CmcError:
+                return Observation(evidence=evidence, unavailable="no_data")
+        except MALFORMED:
             return Observation(evidence=evidence, unavailable="no_data")
         return replace(obs, evidence=evidence)
 

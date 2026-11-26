@@ -28,6 +28,8 @@ from receipts.store import db
 
 COIN, GLOBAL, FEAR_GREED, RWA = "coin", "global", "fear_greed", "rwa"
 _KINDS = (COIN, GLOBAL, FEAR_GREED, RWA)
+# CMC errors and malformed responses are reported per part, never raised (review B2)
+_FAILURES = (CmcError, KeyError, TypeError, ValueError, AttributeError, IndexError)
 TOP_N = 50
 CREDITS_PER_RUN = 4
 DAILY_BUDGET = 100  # SPEC §11
@@ -113,7 +115,7 @@ class _Run:
             try:
                 resp = await self.get(path)
                 self.save(kind, "", resp.data, resp)
-            except CmcError as exc:
+            except _FAILURES as exc:
                 self.report.errors.append(f"{kind}: {exc}")
 
     async def rwa(self) -> None:
@@ -141,12 +143,12 @@ async def take_snapshot(
     run = _Run(client, conn, taken_at)
     try:
         await run.coins([s.upper() for s in symbols], top)
-    except CmcError as exc:
+    except _FAILURES as exc:
         run.report.errors.append(f"coins: {exc}")
     await run.market()
     try:
         await run.rwa()
-    except CmcError as exc:
+    except _FAILURES as exc:
         run.report.errors.append(f"rwa: {exc}")
     return run.report
 

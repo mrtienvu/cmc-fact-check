@@ -199,3 +199,24 @@ def test_mock_run_says_it_is_fixture_data(
     out = capsys.readouterr().out
     assert "FIXTURE data (MOCK_MODE), no live calls" in out
     assert json.loads(out.splitlines()[-1])["source"] == "fixture"
+
+
+class Junk:
+    """Map works; quotes and RWA quotes return malformed items."""
+
+    def respond(self, path: str, params: dict[str, str]) -> tuple[int, dict[str, Any]]:
+        data: Any = {
+            "/v1/cryptocurrency/map": [{"id": 1, "symbol": "BTC", "rank": 1}],
+            "/v3/cryptocurrency/quotes/latest": [{"quote": [{"symbol": "USD", "price": 1}]}],
+            "/v5/real-world-assets/map": {"rwa_assets": [{"rwa_id": 1}]},
+            "/v5/real-world-assets/quotes/latest": {"rwa_assets": ["junk"]},
+        }.get(path, {})
+        return 200, {"status": {"error_code": 0, "credit_count": 1}, "data": data}
+
+
+async def test_malformed_items_are_reported_not_raised() -> None:
+    conn = db.connect(":memory:")
+    client = cc.CmcClient(Settings(mock_mode=True), conn=conn, fixtures=Junk())
+    report = await snap.take_snapshot(client, conn, [], NOW)
+    assert [e.split(":")[0] for e in report.errors] == ["coins", "rwa"]
+    assert report.saved["global"] == 1  # the rest of the run still happened
