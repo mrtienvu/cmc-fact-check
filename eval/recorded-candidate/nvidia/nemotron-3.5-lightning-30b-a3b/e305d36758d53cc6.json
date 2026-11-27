@@ -1,0 +1,5 @@
+{
+ "user": "Written on: 2026-11-22\n<post>\nXRP is the #4 coin by market cap right now.\n</post>",
+ "model": "nvidia/nemotron-3.5-lightning-30b-a3b",
+ "output": "{\"claims\": [{\"span\": \"XRP is the #4 coin by market cap right now.\", \"type\": \"rank\", \"subject\": \"XRP\", \"issuer\": null, \"value\": 4, \"unit\": \"rank\", \"window\": null, \"approx\": false, \"as_of\": null, \"index_source\": null}]}"
+}

@@ -1,0 +1,5 @@
+{
+ "user": "Written on: 2026-11-22\n<post>\nXRP sits at $1.42. It is up 1.1% on the week.\n</post>",
+ "model": "nvidia/nemotron-3.5-lightning-30b-a3b",
+ "output": "{\"claims\": [{\"span\": \"$1.42\", \"type\": \"price\", \"subject\": \"XRP\", \"issuer\": null, \"value\": 1.42, \"unit\": \"usd\", \"window\": null, \"approx\": false, \"as_of\": null, \"index_source\": null}, {\"span\": \"1.1%\", \"type\": \"change\", \"subject\": \"XRP\", \"issuer\": null, \"value\": 1.1, \"unit\": \"pct\", \"window\": \"7d\", \"approx\": false, \"as_of\": null, \"index_source\": null}]}"
+}

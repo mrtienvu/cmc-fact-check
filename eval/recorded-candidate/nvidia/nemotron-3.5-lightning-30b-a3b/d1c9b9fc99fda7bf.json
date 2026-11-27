@@ -1,0 +1,5 @@
+{
+ "user": "Written on: 2026-11-01\n<post>\nETH just hit $3,250 and Fear & Greed is at 61 (Greed). XRP holding $1.35. Feels like the start of something.\n</post>",
+ "model": "nvidia/nemotron-3.5-lightning-30b-a3b",
+ "output": "{\n  \"claims\": [\n    {\n      \"span\": \"ETH just hit $3,250\",\n      \"type\": \"price\",\n      \"subject\": \"ETH\",\n      \"issuer\": null,\n      \"value\": 3250,\n      \"unit\": \"usd\",\n      \"window\": null,\n      \"approx\": false,\n      \"as_of\": null,\n      \"index_source\": null\n    },\n    {\n      \"span\": \"Fear & Greed is at 61 (Greed)\",\n      \"type\": \"fear_greed\",\n      \"subject\": null,\n      \"issuer\": null,\n      \"value\": 61,\n      \"unit\": \"index\",\n      \"window\": null,\n      \"approx\": false,\n      \"as_of\": null,\n      \"index_source\": null\n    },\n    {\n      \"span\": \"XRP holding $1.35\",\n      \"type\": \"price\",\n      \"subject\": \"XRP\",\n      \"issuer\": null,\n      \"value\": 1.35,\n      \"unit\": \"usd\",\n      \"window\": null,\n      \"approx\": false,\n      \"as_of\": null,\n      \"index_source\": null\n    }\n  ]\n}"
+}

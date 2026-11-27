@@ -1,0 +1,5 @@
+{
+ "user": "Written on: 2026-11-22\n<post>\nSOL $300 confirmed.\n</post>",
+ "model": "nvidia/nemotron-3.5-lightning-30b-a3b",
+ "output": "{\"claims\": [{\"span\": \"SOL $300\", \"type\": \"price\", \"subject\": \"SOL\", \"issuer\": null, \"value\": 300, \"unit\": \"usd\", \"window\": null, \"approx\": false, \"as_of\": null, \"index_source\": null}]}"
+}

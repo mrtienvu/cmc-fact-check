@@ -176,3 +176,72 @@ def test_eval_withheld_labels_follow_the_rule() -> None:
 )
 def test_value_in_span(value: D, span: str, ok: bool) -> None:
     assert v.value_in_span(value, span) is ok
+
+
+def c(
+    span: str, type_: str = "price", subject: str | None = "BTC", value: Any = 1, unit: str = "usd"
+) -> Any:
+    from receipts.models import Claim
+
+    return Claim(span=span, type=type_, subject=subject, value=value, unit=unit)  # type: ignore[arg-type]
+
+
+@pytest.mark.parametrize(
+    ("text", "span", "kind"),
+    [
+        ("Bitcoin falls below $60,000 today.", "$60,000", "other"),
+        ("Ethereum slipped under $2,000 on Nov 12.", "Ethereum slipped under $2,000", "other"),
+        ("Bitcoin ended the week at $75,916, down 2%.", "$75,916", "other"),
+        ("BTC was trading as low as approximately $1,996.", "$1,996", "other"),
+        ("Bitcoin has ripped back above $60,000.", "$60,000", "other"),
+        ("BTC crashing to $55,181 this morning.", "$55,181", "other"),
+        ("a drop to roughly $61,947 after the peak", "$61,947", "other"),
+        ("on Sunday it tested $61,960", "$61,960", "other"),
+        ("ETH fell below $3K and BTC is at $97K.", "BTC is at $97K", "price"),  # other clause
+        ("ETH fell below $3K, BTC is at $97K.", "BTC is at $97K", "price"),
+        ("BTC is at $97K. It fell below $90K last month.", "BTC is at $97K", "price"),
+        ("BTC trades around $97,400 today.", "BTC trades around $97,400", "price"),
+        ("BTC near $65,280 after a drop to roughly $61,947.", "BTC near $65,280", "price"),
+        ("BTC at $62,081, down 23% from its Nov. 4 high.", "BTC at $62,081", "price"),
+        ("ETH at $1,650 below its record high", "ETH at $1,650", "other"),
+        ("text without the span", "BTC at $97K", "price"),
+        ("BTC just broke $105,000.", "BTC just broke $105,000", "price"),  # s-012's label
+        ("BTC set an all-time high of $126,000 in October.", "$126,000", "ath"),
+    ],
+)
+def test_reshape_price_in_a_threshold_clause_is_other(text: str, span: str, kind: str) -> None:
+    assert v.reshape(c(span), text).type == kind
+
+
+def test_reshape_market_wide_and_subjectless_claims() -> None:
+    text = "Bitcoin dominance 60%. crypto market cap $2.58T. Total market cap is down 2.2%."
+    dom = v.reshape(c("Bitcoin dominance 60%", "btc_dominance", "BTC", 60, "pct"), text)
+    assert (dom.type, dom.subject) == ("btc_dominance", None)
+    total = v.reshape(c("crypto market cap $2.58T", "mcap", None, "2.58e12"), text)
+    assert (total.type, total.subject) == ("total_mcap", None)
+    from receipts.models import Claim
+
+    move = Claim(
+        span="Total market cap is down 2.2%",
+        type="change",
+        subject=None,
+        value=-2.2,
+        unit="pct",
+        window="24h",
+    )
+    moved = v.reshape(move, text)
+    assert (moved.type, moved.window) == ("other", None)
+    coin = c("BTC is at $97K")
+    assert v.reshape(coin, "BTC is at $97K") is coin  # unchanged objects are returned as-is
+
+
+def test_validate_applies_reshape() -> None:
+    text = "Bitcoin falls below $60,000 today."
+    r = v.validate([raw(span="$60,000", value=60000)], text, CLEAN)
+    assert [cl.type for cl in r.claims] == ["other"]
+
+
+def test_reshape_tokenized_asset_price_is_the_rwa_average() -> None:
+    text = "Tokenized gold now trades near $2,650 an ounce."
+    gold = v.reshape(c("near $2,650 an ounce", "price", "GOLD", 2650), text)
+    assert gold.type == "rwa_avg_price"

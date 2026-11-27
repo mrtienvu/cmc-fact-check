@@ -1,0 +1,5 @@
+{
+ "user": "Written on: 2026-11-12\n<post>\nEthereum slipped under $2,000 on November 12, 2026, trading as low as approximately $1,996\n</post>",
+ "model": "nvidia/nemotron-3.5-lightning-30b-a3b",
+ "output": "{\n  \"claims\": [\n    {\n      \"span\": \"Ethereum slipped under $2,000 on November 12, 2026\",\n      \"type\": \"price\",\n      \"subject\": \"ETH\",\n      \"issuer\": null,\n      \"value\": 2000,\n      \"unit\": \"usd\",\n      \"window\": null,\n      \"approx\": false,\n      \"as_of\": \"2026-11-12\",\n      \"index_source\": null\n    },\n    {\n      \"span\": \"trading as low as approximately $1,996\",\n      \"type\": \"price\",\n      \"subject\": \"ETH\",\n      \"issuer\": null,\n      \"value\": 1996,\n      \"unit\": \"usd\",\n      \"window\": null,\n      \"approx\": true,\n      \"as_of\": \"2026-11-12\",\n      \"index_source\": null\n    }\n  ]\n}"
+}

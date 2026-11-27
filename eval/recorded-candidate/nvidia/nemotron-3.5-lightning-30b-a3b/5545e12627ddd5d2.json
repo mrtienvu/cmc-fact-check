@@ -1,0 +1,5 @@
+{
+ "user": "Written on: 2026-11-16\n<post>\nas of Nov. 16, at an \"extreme fear\" reading of 13\n</post>",
+ "model": "nvidia/nemotron-3.5-lightning-30b-a3b",
+ "output": "{\"claims\":[{\"span\":\"\\\"extreme fear\\\" reading of 13\",\"type\":\"fear_greed\",\"subject\":null,\"issuer\":null,\"value\":13,\"unit\":\"index\",\"window\":null,\"approx\":false,\"as_of\":null,\"index_source\":null}]}"
+}

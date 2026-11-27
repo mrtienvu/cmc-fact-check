@@ -1,0 +1,5 @@
+{
+ "user": "Written on: 2026-11-22\n<post>\nBTC fell 2% in the last 24 hours.\n</post>",
+ "model": "nvidia/nemotron-3.5-lightning-30b-a3b",
+ "output": "{\"claims\": [{\"span\": \"fell 2% in the last 24 hours\", \"type\": \"change\", \"subject\": \"BTC\", \"issuer\": null, \"value\": -2, \"unit\": \"pct\", \"window\": \"24h\", \"approx\": false, \"as_of\": null, \"index_source\": null}]}"
+}

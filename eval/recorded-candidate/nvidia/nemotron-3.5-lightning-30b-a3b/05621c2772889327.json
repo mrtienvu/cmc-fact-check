@@ -1,0 +1,5 @@
+{
+ "user": "Written on: 2026-10-24\n<post>\nBitcoin $BTC falls under $80,000\n</post>",
+ "model": "nvidia/nemotron-3.5-lightning-30b-a3b",
+ "output": "{\"claims\": [{\"span\": \"$80,000\", \"type\": \"price\", \"subject\": \"BTC\", \"issuer\": null, \"value\": 80000, \"unit\": \"usd\", \"window\": null, \"approx\": false, \"as_of\": null, \"index_source\": null}]}"
+}

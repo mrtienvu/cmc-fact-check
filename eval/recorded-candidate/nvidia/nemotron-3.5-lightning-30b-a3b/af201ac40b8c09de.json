@@ -1,0 +1,5 @@
+{
+ "user": "Written on: 2026-11-15\n<post>\nBitcoin is trading near $65,280 after a drop to roughly $61,947–$62,080\n</post>",
+ "model": "nvidia/nemotron-3.5-lightning-30b-a3b",
+ "output": "{\n  \"claims\": [\n    {\n      \"span\": \"$65,280\",\n      \"type\": \"price\",\n      \"subject\": \"BTC\",\n      \"issuer\": null,\n      \"value\": 65280,\n      \"unit\": \"usd\",\n      \"window\": null,\n      \"approx\": false,\n      \"as_of\": null,\n      \"index_source\": null\n    },\n    {\n      \"span\": \"$61,947\",\n      \"type\": \"price\",\n      \"subject\": \"BTC\",\n      \"issuer\": null,\n      \"value\": 61947,\n      \"unit\": \"usd\",\n      \"window\": null,\n      \"approx\": true,\n      \"as_of\": null,\n      \"index_source\": null\n    },\n    {\n      \"span\": \"$62,080\",\n      \"type\": \"price\",\n      \"subject\": \"BTC\",\n      \"issuer\": null,\n      \"value\": 62080,\n      \"unit\": \"usd\",\n      \"window\": null,\n      \"approx\": true,\n      \"as_of\": null,\n      \"index_source\": null\n    }\n  ]\n}"
+}

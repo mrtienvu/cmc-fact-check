@@ -1,0 +1,5 @@
+{
+ "user": "Written on: 2026-11-16\n<post>\nBitcoin closed the week at $65,300 (−12.6%), on Sunday tested $61,960\n</post>",
+ "model": "nvidia/nemotron-3.5-lightning-30b-a3b",
+ "output": "{\"claims\": [{\"span\": \"$65,300\", \"type\": \"price\", \"subject\": \"BTC\", \"issuer\": null, \"value\": 65300, \"unit\": \"usd\", \"window\": null, \"approx\": false, \"as_of\": null, \"index_source\": null}, {\"span\": \"-12.6%\", \"type\": \"change\", \"subject\": \"BTC\", \"issuer\": null, \"value\": -12.6, \"unit\": \"pct\", \"window\": \"7d\", \"approx\": false, \"as_of\": null, \"index_source\": null}, {\"span\": \"$61,960\", \"type\": \"price\", \"subject\": \"BTC\", \"issuer\": null, \"value\": 61960, \"unit\": \"usd\", \"window\": null, \"approx\": false, \"as_of\": null, \"index_source\": null}]}"
+}

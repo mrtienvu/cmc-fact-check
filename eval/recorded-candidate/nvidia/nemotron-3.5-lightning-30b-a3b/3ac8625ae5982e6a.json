@@ -1,0 +1,5 @@
+{
+ "user": "Written on: 2026-11-08\n<post>\nTotal Market Cap: ~$2.55T 24H Trading Volume: ~$611.49B BTC Dominance: ~59.9%\n</post>",
+ "model": "nvidia/nemotron-3.5-lightning-30b-a3b",
+ "output": "{\n  \"claims\": [\n    {\n      \"span\": \"Total Market Cap: ~$2.55T\",\n      \"type\": \"total_mcap\",\n      \"subject\": null,\n      \"issuer\": null,\n      \"value\": 2550000000000,\n      \"unit\": \"usd\",\n      \"window\": null,\n      \"approx\": true,\n      \"as_of\": null,\n      \"index_source\": null\n    },\n    {\n      \"span\": \"24H Trading Volume: ~$611.49B\",\n      \"type\": \"other\",\n      \"subject\": null,\n      \"issuer\": null,\n      \"value\": 611490000000,\n      \"unit\": \"usd\",\n      \"window\": null,\n      \"approx\": true,\n      \"as_of\": null,\n      \"index_source\": null\n    },\n    {\n      \"span\": \"BTC Dominance: ~59.9%\",\n      \"type\": \"btc_dominance\",\n      \"subject\": \"BTC\",\n      \"issuer\": null,\n      \"value\": 59.9,\n      \"unit\": \"pct\",\n      \"window\": null,\n      \"approx\": true,\n      \"as_of\": null,\n      \"index_source\": null\n    }\n  ]\n}"
+}

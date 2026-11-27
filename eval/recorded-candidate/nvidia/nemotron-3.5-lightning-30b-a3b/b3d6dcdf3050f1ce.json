@@ -1,0 +1,5 @@
+{
+ "user": "Written on: 2026-11-14\n<post>\nEthereum fell 4.2% over 35 hours due to macro risk-off\n</post>",
+ "model": "nvidia/nemotron-3.5-lightning-30b-a3b",
+ "output": "{\"claims\": [{\"span\": \"Ethereum fell 4.2% over 35 hours\", \"type\": \"change\", \"subject\": \"ETH\", \"issuer\": null, \"value\": -4.2, \"unit\": \"pct\", \"window\": null, \"approx\": false, \"as_of\": null, \"index_source\": null}]}"
+}

@@ -1,0 +1,5 @@
+{
+ "user": "Written on: 2026-11-09\n<post>\nEthereum (ETH) traded at $2,136.61 on Monday, November 9, down 4.4% over 24 hours\n</post>",
+ "model": "nvidia/nemotron-3.5-lightning-30b-a3b",
+ "output": "{\n  \"claims\": [\n    {\n      \"span\": \"$2,136.61\",\n      \"type\": \"price\",\n      \"subject\": \"ETH\",\n      \"issuer\": null,\n      \"value\": 2136.61,\n      \"unit\": \"usd\",\n      \"window\": null,\n      \"approx\": false,\n      \"as_of\": \"2026-11-09\",\n      \"index_source\": null\n    },\n    {\n      \"span\": \"down 4.4% over 24 hours\",\n      \"type\": \"change\",\n      \"subject\": \"ETH\",\n      \"issuer\": null,\n      \"value\": -4.4,\n      \"unit\": \"pct\",\n      \"window\": \"24h\",\n      \"approx\": false,\n      \"as_of\": null,\n      \"index_source\": null\n    }\n  ]\n}"
+}

@@ -1,0 +1,5 @@
+{
+ "user": "Written on: 2026-11-22\n<post>\nXRP's market cap is about $90 billion.\n</post>",
+ "model": "nvidia/nemotron-3.5-lightning-30b-a3b",
+ "output": "{\"claims\": [{\"span\": \"about $90 billion\", \"type\": \"mcap\", \"subject\": \"XRP\", \"issuer\": null, \"value\": 90000000000, \"unit\": \"usd\", \"window\": null, \"approx\": true, \"as_of\": null, \"index_source\": null}]}"
+}

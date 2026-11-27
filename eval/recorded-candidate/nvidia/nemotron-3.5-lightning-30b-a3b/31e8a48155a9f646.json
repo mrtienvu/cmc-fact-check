@@ -1,0 +1,5 @@
+{
+ "user": "Written on: 2026-11-15\n<post>\n$1.64 billion in leveraged long liquidations when bitcoin broke below $70,000 on Nov. 13\n</post>",
+ "model": "nvidia/nemotron-3.5-lightning-30b-a3b",
+ "output": "{\n  \"claims\": [\n    {\n      \"span\": \"$1.64 billion in leveraged long liquidations\",\n      \"type\": \"other\",\n      \"subject\": null,\n      \"issuer\": null,\n      \"value\": 1640000000,\n      \"unit\": \"usd\",\n      \"window\": null,\n      \"approx\": false,\n      \"as_of\": null,\n      \"index_source\": null\n    },\n    {\n      \"span\": \"$70,000\",\n      \"type\": \"price\",\n      \"subject\": \"BTC\",\n      \"issuer\": null,\n      \"value\": 70000,\n      \"unit\": \"usd\",\n      \"window\": null,\n      \"approx\": false,\n      \"as_of\": null,\n      \"index_source\": null\n    }\n  ]\n}"
+}

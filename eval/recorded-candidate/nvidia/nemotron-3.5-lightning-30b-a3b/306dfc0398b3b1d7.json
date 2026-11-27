@@ -1,0 +1,5 @@
+{
+ "user": "Written on: 2026-11-22\n<post>\nBTC still #1. ETH is #3 now??\n</post>",
+ "model": "nvidia/nemotron-3.5-lightning-30b-a3b",
+ "output": "{\"claims\": [{\"span\": \"#1\", \"type\": \"rank\", \"subject\": \"BTC\", \"issuer\": null, \"value\": 1, \"unit\": \"rank\", \"window\": null, \"approx\": false, \"as_of\": null, \"index_source\": null}, {\"span\": \"ETH is #3\", \"type\": \"rank\", \"subject\": \"ETH\", \"issuer\": null, \"value\": 3, \"unit\": \"rank\", \"window\": null, \"approx\": false, \"as_of\": null, \"index_source\": null}]}"
+}

@@ -1,0 +1,5 @@
+{
+ "user": "Written on: 2026-11-16\n<post>\nBTC: $64,681 | +0.6% / −13.1%\n</post>",
+ "model": "nvidia/nemotron-3.5-lightning-30b-a3b",
+ "output": "{\n  \"claims\": [\n    {\n      \"span\": \"$64,681\",\n      \"type\": \"price\",\n      \"subject\": \"BTC\",\n      \"issuer\": null,\n      \"value\": 64681,\n      \"unit\": \"usd\",\n      \"window\": null,\n      \"approx\": false,\n      \"as_of\": null,\n      \"index_source\": null\n    },\n    {\n      \"span\": \"+0.6%\",\n      \"type\": \"change\",\n      \"subject\": \"BTC\",\n      \"issuer\": null,\n      \"value\": 0.6,\n      \"unit\": \"pct\",\n      \"window\": null,\n      \"approx\": false,\n      \"as_of\": null,\n      \"index_source\": null\n    },\n    {\n      \"span\": \"−13.1%\",\n      \"type\": \"change\",\n      \"subject\": \"BTC\",\n      \"issuer\": null,\n      \"value\": -13.1,\n      \"unit\": \"pct\",\n      \"window\": null,\n      \"approx\": false,\n      \"as_of\": null,\n      \"index_source\": null\n    }\n  ]\n}"
+}

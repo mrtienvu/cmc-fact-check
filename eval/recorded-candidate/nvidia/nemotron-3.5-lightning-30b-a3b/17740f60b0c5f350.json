@@ -1,0 +1,5 @@
+{
+ "user": "Written on: 2026-11-12\n<post>\nBREAKING: Bitcoin crashes below $72,000, hitting its lowest level in 12 weeks.\n</post>",
+ "model": "nvidia/nemotron-3.5-lightning-30b-a3b",
+ "output": "{\n  \"claims\": [\n    {\n      \"span\": \"$72,000\",\n      \"type\": \"price\",\n      \"subject\": \"BTC\",\n      \"issuer\": null,\n      \"value\": 72000,\n      \"unit\": \"usd\",\n      \"window\": null,\n      \"approx\": false,\n      \"as_of\": null,\n      \"index_source\": null\n    },\n    {\n      \"span\": \"12 weeks\",\n      \"type\": \"other\",\n      \"subject\": \"BTC\",\n      \"issuer\": null,\n      \"value\": 12,\n      \"unit\": \"pct\",\n      \"window\": null,\n      \"approx\": false,\n      \"as_of\": null,\n      \"index_source\": null\n    }\n  ]\n}"
+}

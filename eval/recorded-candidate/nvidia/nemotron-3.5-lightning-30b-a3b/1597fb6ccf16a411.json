@@ -1,0 +1,5 @@
+{
+ "user": "Written on: 2026-11-22\n<post>\nSolana sits at #5 and XRP is #4.\n</post>",
+ "model": "nvidia/nemotron-3.5-lightning-30b-a3b",
+ "output": "{\"claims\": [{\"span\": \"Solana sits at #5\", \"type\": \"rank\", \"subject\": \"SOL\", \"issuer\": null, \"value\": 5, \"unit\": \"rank\", \"window\": null, \"approx\": false, \"as_of\": null, \"index_source\": null}, {\"span\": \"XRP is #4\", \"type\": \"rank\", \"subject\": \"XRP\", \"issuer\": null, \"value\": 4, \"unit\": \"rank\", \"window\": null, \"approx\": false, \"as_of\": null, \"index_source\": null}]}"
+}

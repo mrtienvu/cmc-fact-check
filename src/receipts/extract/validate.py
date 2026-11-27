@@ -115,6 +115,59 @@ def parse_number(value: Any) -> Decimal | None:
     return -number if match["sign"] in ("-", "−") else number
 
 
+MARKET_WIDE = {"total_mcap", "btc_dominance", "fear_greed", "altseason"}
+_CLAUSE_BREAK = re.compile(r"[.;!?](?=\s|$)|,\s|\s(?:and|but|while)\s", re.I)
+# a price after one of these words (in its own clause) is a threshold, a low/high, a weekly
+# close or a fall to a level; one followed by "from its high" is a drawdown. Both are shapes v1
+# doesn't check (SPEC §3 `other`); the rule extractor knows the same shapes.
+_OTHER_BEFORE = re.compile(
+    r"\b(?:under|below|above|beneath|tested|tests|as low as|as high as|"
+    r"low of|high of|the week|weekly close)\b"
+    r"|\b(?:crash|drop|plung|dump|tumbl|dip|slid|sank|sink)\w*\s+to\b",
+    re.I,
+)
+_ATH_BEFORE = re.compile(r"\b(?:all-time high|ATH)\b", re.I)
+_RWA_SYMBOLS = set(RWA_ALIASES.values())
+_PEAK_AFTER = re.compile(
+    r"^\s*(?:from|off|below)\s+(?:its|their|the)\s+[\w. ]{0,25}?(?:record high|all-time high|"
+    r"high|peak|top|ATH)\b",
+    re.I,
+)
+
+
+def _clause(span: str, text: str) -> tuple[str, str]:
+    """(clause up to the end of `span`, clause after it); split at . ; ! ? , and/but/while."""
+    start = max(text.find(span), 0)
+    end = start + len(span)
+    left = max((m.end() for m in _CLAUSE_BREAK.finditer(text, 0, start)), default=0)
+    right = next((m.start() for m in _CLAUSE_BREAK.finditer(text, end)), len(text))
+    return text[left:end], text[end:right]
+
+
+def reshape(claim: Claim, cleaned_text: str) -> Claim:
+    """Deterministic fixes to an extractor's claim shape (T2.3, from the live eval):
+    market-wide types have no subject; a market cap without a coin is the total market cap;
+    a % change without a coin is `other` (total-market-cap moves aren't checked); a price in a
+    threshold / low / weekly-close clause is `other`; after "all-time high" it is `ath`; for a
+    tokenized asset (GOLD, NVDA…) it is `rwa_avg_price`. Returns the same object if unchanged."""
+    update: dict[str, Any] = {}
+    if claim.type in MARKET_WIDE and claim.subject is not None:
+        update["subject"] = None
+    elif claim.type == "mcap" and claim.subject is None:
+        update["type"] = "total_mcap"
+    elif claim.type == "change" and claim.subject is None:
+        update |= {"type": "other", "window": None}
+    elif claim.type == "price" and (claim.subject or "").upper() in _RWA_SYMBOLS:
+        update["type"] = "rwa_avg_price"  # a tokenized asset's price is CMC's RWA average
+    elif claim.type == "price":
+        before, after = _clause(claim.span, cleaned_text)
+        if _ATH_BEFORE.search(before):
+            update["type"] = "ath"
+        elif _OTHER_BEFORE.search(before) or _PEAK_AFTER.match(after):
+            update["type"] = "other"
+    return claim.model_copy(update=update) if update else claim
+
+
 def value_in_span(value: Decimal, span: str) -> bool:
     """True if |value| is a number written in the span, as is or scaled ("$97K" → 97, 97000).
 
@@ -192,6 +245,7 @@ def validate(
         if claim.span not in cleaned_text:
             dropped.append(_drop(raw, "span is not in the text (span rule)"))
             continue
+        claim = reshape(claim, cleaned_text)
         problem = sanity_error(claim)
         if problem is not None:
             dropped.append(_drop(raw, f"sanity: {problem}"))

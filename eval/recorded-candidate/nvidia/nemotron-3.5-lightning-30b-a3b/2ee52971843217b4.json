@@ -1,0 +1,5 @@
+{
+ "user": "Written on: 2026-11-22\n<post>\nThe total crypto market cap reached $3.12 trillion, while Bitcoin's market cap is $1.93 trillion.\n</post>",
+ "model": "nvidia/nemotron-3.5-lightning-30b-a3b",
+ "output": "{\n  \"claims\": [\n    {\n      \"span\": \"The total crypto market cap reached $3.12 trillion\",\n      \"type\": \"total_mcap\",\n      \"subject\": null,\n      \"issuer\": null,\n      \"value\": 3120000000000,\n      \"unit\": \"usd\",\n      \"window\": null,\n      \"approx\": false,\n      \"as_of\": null,\n      \"index_source\": null\n    },\n    {\n      \"span\": \"Bitcoin's market cap is $1.93 trillion\",\n      \"type\": \"mcap\",\n      \"subject\": \"BTC\",\n      \"issuer\": null,\n      \"value\": 1930000000000,\n      \"unit\": \"usd\",\n      \"window\": null,\n      \"approx\": false,\n      \"as_of\": null,\n      \"index_source\": null\n    }\n  ]\n}"
+}

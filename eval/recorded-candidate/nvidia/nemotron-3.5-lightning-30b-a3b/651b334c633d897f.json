@@ -1,0 +1,5 @@
+{
+ "user": "Written on: 2026-11-20\n<post>\nEthereum falls below $1,650 for the first time since July 2026\n</post>",
+ "model": "nvidia/nemotron-3.5-lightning-30b-a3b",
+ "output": "{\"claims\": [{\"span\": \"$1,650\", \"type\": \"price\", \"subject\": \"ETH\", \"issuer\": null, \"value\": 1650, \"unit\": \"usd\", \"window\": null, \"approx\": false, \"as_of\": null, \"index_source\": null}]}"
+}

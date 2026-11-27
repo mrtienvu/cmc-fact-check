@@ -1,0 +1,5 @@
+{
+ "user": "Written on: 2026-11-21\n<post>\nBitcoin $BTC has ripped back above $60,000, after crashing to $55,181 this morning.\n</post>",
+ "model": "nvidia/nemotron-3.5-lightning-30b-a3b",
+ "output": "{\n  \"claims\": [\n    {\n      \"span\": \"$60,000\",\n      \"type\": \"price\",\n      \"subject\": \"BTC\",\n      \"issuer\": null,\n      \"value\": 60000,\n      \"unit\": \"usd\",\n      \"window\": null,\n      \"approx\": false,\n      \"as_of\": null,\n      \"index_source\": null\n    },\n    {\n      \"span\": \"$55,181\",\n      \"type\": \"price\",\n      \"subject\": \"BTC\",\n      \"issuer\": null,\n      \"value\": 55181,\n      \"unit\": \"usd\",\n      \"window\": null,\n      \"approx\": false,\n      \"as_of\": null,\n      \"index_source\": null\n    }\n  ]\n}"
+}

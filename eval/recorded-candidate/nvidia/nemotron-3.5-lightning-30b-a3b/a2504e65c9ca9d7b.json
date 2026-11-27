@@ -1,0 +1,5 @@
+{
+ "user": "Written on: 2026-11-17\n<post>\nAt 8:15 a.m. Eastern Time today, the price of Bitcoin (1 BTC) is $65,016.66.\n</post>",
+ "model": "nvidia/nemotron-3.5-lightning-30b-a3b",
+ "output": "{\"claims\": [{\"span\": \"the price of Bitcoin (1 BTC) is $65,016.66\", \"type\": \"price\", \"subject\": \"BTC\", \"issuer\": null, \"value\": 65016.66, \"unit\": \"usd\", \"window\": null, \"approx\": false, \"as_of\": null, \"index_source\": null}]}"
+}

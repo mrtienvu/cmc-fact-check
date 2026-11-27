@@ -1,0 +1,5 @@
+{
+ "user": "Written on: 2026-11-22\n<post>\nTokenized gold now trades near $2,650 an ounce across issuers, but Issuer H's token on Polygon carries a premium of almost 2%. Meanwhile tokenized Nvidia from Issuer E trades about 2.3% above the average.\n</post>",
+ "model": "nvidia/nemotron-3.5-lightning-30b-a3b",
+ "output": "{\"claims\": [{\"span\": \"Tokenized gold now trades near $2,650 an ounce across issuers\", \"type\": \"price\", \"subject\": \"GOLD\", \"issuer\": null, \"value\": 2650, \"unit\": \"usd\", \"window\": null, \"approx\": true, \"as_of\": null, \"index_source\": null}, {\"span\": \"Issuer H's token on Polygon carries a premium of almost 2%\", \"type\": \"rwa_premium\", \"subject\": \"GOLD\", \"issuer\": \"Issuer H\", \"value\": 2, \"unit\": \"pct\", \"window\": null, \"approx\": true, \"as_of\": null, \"index_source\": null}, {\"span\": \"tokenized Nvidia from Issuer E trades about 2.3% above the average\", \"type\": \"rwa_premium\", \"subject\": \"NVDA\", \"issuer\": \"Issuer E\", \"value\": 2.3, \"unit\": \"pct\", \"window\": null, \"approx\": true, \"as_of\": null, \"index_source\": null}]}"
+}

@@ -1,0 +1,5 @@
+{
+ "user": "Written on: 2026-11-20\n<post>\nSolana is currently ranked #5 by market cap.\n</post>",
+ "model": "nvidia/nemotron-3.5-lightning-30b-a3b",
+ "output": "{\"claims\": [{\"span\": \"ranked #5\", \"type\": \"rank\", \"subject\": \"SOL\", \"issuer\": null, \"value\": 5, \"unit\": \"rank\", \"window\": null, \"approx\": false, \"as_of\": null, \"index_source\": null}]}"
+}

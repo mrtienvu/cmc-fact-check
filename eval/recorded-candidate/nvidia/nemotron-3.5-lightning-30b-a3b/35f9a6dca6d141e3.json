@@ -1,0 +1,5 @@
+{
+ "user": "Written on: 2026-11-22\n<post>\nETH ~$3,420 right now and down 1% this week.\n</post>",
+ "model": "nvidia/nemotron-3.5-lightning-30b-a3b",
+ "output": "{\"claims\": [{\"span\": \"~$3,420\", \"type\": \"price\", \"subject\": \"ETH\", \"issuer\": null, \"value\": 3420, \"unit\": \"usd\", \"window\": null, \"approx\": true, \"as_of\": null, \"index_source\": null}, {\"span\": \"down 1% this week\", \"type\": \"change\", \"subject\": \"ETH\", \"issuer\": null, \"value\": -1, \"unit\": \"pct\", \"window\": \"7d\", \"approx\": false, \"as_of\": null, \"index_source\": null}]}"
+}

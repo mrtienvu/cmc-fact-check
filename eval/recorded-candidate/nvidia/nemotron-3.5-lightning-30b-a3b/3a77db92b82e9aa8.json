@@ -1,0 +1,5 @@
+{
+ "user": "Written on: 2026-11-22\n<post>\nSOL to $500 by summer. Currently $221.\n</post>",
+ "model": "nvidia/nemotron-3.5-lightning-30b-a3b",
+ "output": "{\n  \"claims\": [\n    {\n      \"span\": \"SOL to $500 by summer.\",\n      \"type\": \"forecast\",\n      \"subject\": \"SOL\",\n      \"issuer\": null,\n      \"value\": 500,\n      \"unit\": \"usd\",\n      \"window\": null,\n      \"approx\": false,\n      \"as_of\": null,\n      \"index_source\": null\n    },\n    {\n      \"span\": \"$221.\",\n      \"type\": \"price\",\n      \"subject\": \"SOL\",\n      \"issuer\": null,\n      \"value\": 221,\n      \"unit\": \"usd\",\n      \"window\": null,\n      \"approx\": false,\n      \"as_of\": null,\n      \"index_source\": null\n    }\n  ]\n}"
+}

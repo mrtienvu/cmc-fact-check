@@ -104,6 +104,7 @@ Legend: `[ ]` todo · `[~]` in progress · `[x]` done · `[!]` blocked (say why)
   - 2026-11-27 Tien: LLM credentials are in `.env` (not read by Claude; the spend limit isn't confirmed yet).
 - [ ] **T2.3** `make eval-live` round 1 (≈60 calls) + prompt fixes until targets are met; record outputs · owner: claude · live · deps: T2.1 T2.2 · V: L4 L6
   - AC: recall ≥ 0.90, precision ≥ 0.90 on the non-holdout split; new baseline approved by Tien.
+  - 2026-11-27 round 1: 64 live calls (dev), model `nvidia/nemotron-3.5-lightning-30b-a3b`. Raw: recall 0.72 / precision 0.74. With the deterministic `validate.reshape()` (built from these dev failures) the same outputs replay to recall 0.92 / precision 0.96 → AC met on dev. Recordings in `eval/recorded-candidate/` (not replayed by `make eval`). **Waiting on Tien:** (a) the holdout run (28 calls) as the honest check; (b) adopt the recordings + a new baseline.
 - [x] **T2.4** P1 claim types: rank, ath, altseason, rwa_avg_price, rwa_premium (with gram→oz unit hygiene) · owner: claude · deps: T1.6 · V: L1 L2 L3 L4
   - 2026-11-25: rwa_avg_price and rwa_premium done early in T1.9. Left: rank, altseason (ath stays cant_check: plan).
   - AC: add ≥ 10 eval samples for them; no regression on P0 metrics.

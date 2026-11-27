@@ -1,0 +1,5 @@
+{
+ "user": "Written on: 2026-11-22\n<post>\nBTC is at $97,400.\n</post>",
+ "model": "nvidia/nemotron-3.5-lightning-30b-a3b",
+ "output": "{\"claims\":[{\"span\":\"BTC is at $97,400.\",\"type\":\"price\",\"subject\":\"BTC\",\"issuer\":null,\"value\":97400,\"unit\":\"usd\",\"window\":null,\"approx\":false,\"as_of\":null,\"index_source\":null}]}"
+}

@@ -1,0 +1,5 @@
+{
+ "user": "Written on: 2026-11-15\n<post>\nBTC fell about 23% from its Nov. 4 high to $62,081\n</post>",
+ "model": "nvidia/nemotron-3.5-lightning-30b-a3b",
+ "output": "{\n  \"claims\": [\n    {\n      \"span\": \"about 23%\",\n      \"type\": \"change\",\n      \"subject\": \"BTC\",\n      \"issuer\": null,\n      \"value\": -23,\n      \"unit\": \"pct\",\n      \"window\": null,\n      \"approx\": true,\n      \"as_of\": null,\n      \"index_source\": null\n    },\n    {\n      \"span\": \"$62,081\",\n      \"type\": \"price\",\n      \"subject\": \"BTC\",\n      \"issuer\": null,\n      \"value\": 62081,\n      \"unit\": \"usd\",\n      \"window\": null,\n      \"approx\": false,\n      \"as_of\": null,\n      \"index_source\": null\n    }\n  ]\n}"
+}

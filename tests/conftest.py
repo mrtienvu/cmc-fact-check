@@ -5,19 +5,24 @@ mock_mode=False points at a dead local address with no key: any accidental live 
 fast instead of spending credits.
 """
 
+from pathlib import Path
+
 import pytest
 
 DEAD = "http://127.0.0.1:9"
 
 
 @pytest.fixture(autouse=True)
-def _no_live_apis(monkeypatch: pytest.MonkeyPatch) -> None:
+def _no_live_apis(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     monkeypatch.setenv("CMC_BASE_URL", DEAD)
     monkeypatch.setenv("CMC_API_KEY", "")
     monkeypatch.setenv("LLM_BASE_URL", DEAD)
     monkeypatch.setenv("LLM_API_KEY", "")
     monkeypatch.setenv("TELEGRAM_BOT_TOKEN", "")
     monkeypatch.setenv("TOLERANCE_OVERRIDES", "{}")  # .env must not change verdicts in tests
+    # recorded LLM outputs (eval/recorded/, written by make eval-live) are for `make eval`
+    # only; unit and golden tests stay on the rule extractor unless a test opts in
+    monkeypatch.setenv("LLM_RECORDED_DIR", str(tmp_path / "no-recordings"))
 
 
 def test_guard_points_live_settings_at_a_dead_address() -> None:

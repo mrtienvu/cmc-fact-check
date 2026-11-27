@@ -1,0 +1,5 @@
+{
+ "user": "Written on: 2026-11-18\n<post>\nBitcoin traded near USD 64,542 and Ether around USD 1,812.\n</post>",
+ "model": "nvidia/nemotron-3.5-lightning-30b-a3b",
+ "output": "{\n  \"claims\": [\n    {\n      \"span\": \"Bitcoin traded near USD 64,542\",\n      \"type\": \"price\",\n      \"subject\": \"BTC\",\n      \"issuer\": null,\n      \"value\": 64542,\n      \"unit\": \"usd\",\n      \"window\": null,\n      \"approx\": false,\n      \"as_of\": null,\n      \"index_source\": null\n    },\n    {\n      \"span\": \"Ether around USD 1,812\",\n      \"type\": \"price\",\n      \"subject\": \"ETH\",\n      \"issuer\": null,\n      \"value\": 1812,\n      \"unit\": \"usd\",\n      \"window\": null,\n      \"approx\": true,\n      \"as_of\": null,\n      \"index_source\": null\n    }\n  ]\n}"
+}

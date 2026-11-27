@@ -1,0 +1,5 @@
+{
+ "user": "Written on: 2026-11-07\n<post>\nBitcoin ended the week at $75,916, down 2.10% from $77,543.\n</post>",
+ "model": "nvidia/nemotron-3.5-lightning-30b-a3b",
+ "output": "{\"claims\": [{\"span\": \"$75,916\", \"type\": \"price\", \"subject\": \"BTC\", \"issuer\": null, \"value\": 75916, \"unit\": \"usd\", \"window\": null, \"approx\": false, \"as_of\": null, \"index_source\": null}, {\"span\": \"down 2.10%\", \"type\": \"change\", \"subject\": \"BTC\", \"issuer\": null, \"value\": -2.10, \"unit\": \"pct\", \"window\": \"7d\", \"approx\": false, \"as_of\": null, \"index_source\": null}]}"
+}

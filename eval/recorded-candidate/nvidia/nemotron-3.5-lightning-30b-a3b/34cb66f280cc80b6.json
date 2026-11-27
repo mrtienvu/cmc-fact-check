@@ -1,0 +1,5 @@
+{
+ "user": "Written on: 2026-11-20\n<post>\nJUST IN: Bitcoin falls below $60,000 for the first time since June.\n</post>",
+ "model": "nvidia/nemotron-3.5-lightning-30b-a3b",
+ "output": "{\"claims\": [{\"span\": \"$60,000\", \"type\": \"price\", \"subject\": \"BTC\", \"issuer\": null, \"value\": 60000, \"unit\": \"usd\", \"window\": null, \"approx\": false, \"as_of\": null, \"index_source\": null}]}"
+}

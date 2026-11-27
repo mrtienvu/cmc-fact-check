@@ -1,0 +1,5 @@
+{
+ "user": "Written on: 2026-11-13\n<post>\nBitcoin (BTC) is trading at $68,981, down 3.58% over the last 24 hours.\n</post>",
+ "model": "nvidia/nemotron-3.5-lightning-30b-a3b",
+ "output": "{\n  \"claims\": [\n    {\n      \"span\": \"$68,981\",\n      \"type\": \"price\",\n      \"subject\": \"BTC\",\n      \"issuer\": null,\n      \"value\": 68981,\n      \"unit\": \"usd\",\n      \"window\": null,\n      \"approx\": false,\n      \"as_of\": null,\n      \"index_source\": null\n    },\n    {\n      \"span\": \"down 3.58% over the last 24 hours\",\n      \"type\": \"change\",\n      \"subject\": \"BTC\",\n      \"issuer\": null,\n      \"value\": -3.58,\n      \"unit\": \"pct\",\n      \"window\": \"24h\",\n      \"approx\": false,\n      \"as_of\": null,\n      \"index_source\": null\n    }\n  ]\n}"
+}

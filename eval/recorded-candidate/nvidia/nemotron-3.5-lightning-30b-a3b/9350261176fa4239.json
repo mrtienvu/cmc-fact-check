@@ -1,0 +1,5 @@
+{
+ "user": "Written on: 2026-11-20\n<post>\nTotal cryptocurrency market capitalization is down 5.3% over 24 hours.\n</post>",
+ "model": "nvidia/nemotron-3.5-lightning-30b-a3b",
+ "output": "{\"claims\": [{\"span\": \"Total cryptocurrency market capitalization is down 5.3% over 24 hours.\", \"type\": \"change\", \"subject\": null, \"issuer\": null, \"value\": -5.3, \"unit\": \"pct\", \"window\": \"24h\", \"approx\": false, \"as_of\": null, \"index_source\": null}]}"
+}

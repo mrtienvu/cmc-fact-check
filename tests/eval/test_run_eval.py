@@ -51,7 +51,10 @@ def argv(p: dict[str, Path], *extra: str) -> list[str]:
     ]
 
 
-def test_runs_scores_and_gates(paths: dict[str, Path], capsys: pytest.CaptureFixture[str]) -> None:
+def test_runs_scores_and_gates(
+    paths: dict[str, Path], capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(run_eval, "RECORDED", paths["out"] / "no-recordings")  # rules only
     assert len(SAMPLES) == 2
     assert run_eval.main(argv(paths)) == 0  # no baseline: not gating
     assert "no baseline yet" in capsys.readouterr().out
@@ -120,3 +123,10 @@ def test_live_run_without_a_key_stops(
     monkeypatch.setattr(llm, "live_chat", lambda settings: None)
     assert run_eval.main([*argv(paths), "--live"]) == 2
     assert "no LLM key" in capsys.readouterr().out
+
+
+def test_recorded_folder_option(paths: dict[str, Path], monkeypatch: pytest.MonkeyPatch) -> None:
+    folder = paths["out"] / "candidate"
+    monkeypatch.setattr(run_eval, "RECORDED", run_eval.RECORDED)  # restored after the test
+    assert run_eval.main([*argv(paths), "--recorded", str(folder)]) == 0
+    assert folder == run_eval.RECORDED

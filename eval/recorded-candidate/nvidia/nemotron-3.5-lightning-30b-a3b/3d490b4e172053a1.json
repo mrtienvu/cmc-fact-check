@@ -1,0 +1,5 @@
+{
+ "user": "Written on: 2026-11-18\n<post>\nETH is down about 26% over the last 30 days\n</post>",
+ "model": "nvidia/nemotron-3.5-lightning-30b-a3b",
+ "output": "{\"claims\": [{\"span\": \"ETH is down about 26% over the last 30 days\", \"type\": \"change\", \"subject\": \"ETH\", \"issuer\": null, \"value\": -26, \"unit\": \"pct\", \"window\": \"30d\", \"approx\": true, \"as_of\": null, \"index_source\": null}]}"
+}

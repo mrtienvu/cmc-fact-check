@@ -111,7 +111,13 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--live", action="store_true", help="LIVE LLM: ask Tien first")
     parser.add_argument("--split", choices=["dev", "holdout"], help="only this split")
     parser.add_argument("--max-calls", type=int, default=70, help="cap on live LLM calls")
+    parser.add_argument(
+        "--recorded", type=Path, help="replay recordings from this folder (e.g. a candidate)"
+    )
     args = parser.parse_args(argv)
+    if args.recorded:
+        global RECORDED
+        RECORDED = args.recorded
 
     samples = load(args.dataset)
     if args.split:

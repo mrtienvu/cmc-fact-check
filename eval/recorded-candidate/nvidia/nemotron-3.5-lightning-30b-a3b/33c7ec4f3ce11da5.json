@@ -1,0 +1,5 @@
+{
+ "user": "Written on: 2025-06-01\n<post>\nBTC just broke $105,000!\n</post>",
+ "model": "nvidia/nemotron-3.5-lightning-30b-a3b",
+ "output": "{\"claims\": [{\"span\": \"$105,000\", \"type\": \"price\", \"subject\": \"BTC\", \"issuer\": null, \"value\": 105000, \"unit\": \"usd\", \"window\": null, \"approx\": false, \"as_of\": null, \"index_source\": null}]}"
+}

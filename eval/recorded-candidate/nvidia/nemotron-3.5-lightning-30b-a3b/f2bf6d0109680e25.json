@@ -1,0 +1,5 @@
+{
+ "user": "Written on: 2026-11-03\n<post>\nOn 3 November 2026, XAUT traded at $3,894.98\n</post>",
+ "model": "nvidia/nemotron-3.5-lightning-30b-a3b",
+ "output": "{\n  \"claims\": [\n    {\n      \"span\": \"$3,894.98\",\n      \"type\": \"price\",\n      \"subject\": \"XAUT\",\n      \"issuer\": null,\n      \"value\": 3894.98,\n      \"unit\": \"usd\",\n      \"window\": null,\n      \"approx\": false,\n      \"as_of\": \"2026-11-03\",\n      \"index_source\": null\n    }\n  ]\n}"
+}

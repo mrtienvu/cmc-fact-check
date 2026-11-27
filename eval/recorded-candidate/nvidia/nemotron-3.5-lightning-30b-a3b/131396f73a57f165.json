@@ -1,0 +1,5 @@
+{
+ "user": "Written on: 2026-11-07\n<post>\nBitcoin holds steady while crypto market cap slides to $2.58T\n</post>",
+ "model": "nvidia/nemotron-3.5-lightning-30b-a3b",
+ "output": "{\n  \"claims\": [\n    {\n      \"span\": \"crypto market cap slides to $2.58T\",\n      \"type\": \"mcap\",\n      \"subject\": null,\n      \"issuer\": null,\n      \"value\": 2580000000000,\n      \"unit\": \"usd\",\n      \"window\": null,\n      \"approx\": false,\n      \"as_of\": null,\n      \"index_source\": null\n    }\n  ]\n}"
+}

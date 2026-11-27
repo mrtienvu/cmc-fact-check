@@ -1,0 +1,5 @@
+{
+ "user": "Written on: 2026-11-22\n<post>\nXRP up 5% today 🚀🚀\n</post>",
+ "model": "nvidia/nemotron-3.5-lightning-30b-a3b",
+ "output": "{\"claims\": [{\"span\": \"up 5% today\", \"type\": \"change\", \"subject\": \"XRP\", \"issuer\": null, \"value\": 5, \"unit\": \"pct\", \"window\": \"24h\", \"approx\": false, \"as_of\": null, \"index_source\": null}]}"
+}

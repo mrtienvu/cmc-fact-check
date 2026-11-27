@@ -1,0 +1,5 @@
+{
+ "user": "Written on: 2026-11-18\n<post>\nETH: $1,814 | −0.8% / −12.6%\n</post>",
+ "model": "nvidia/nemotron-3.5-lightning-30b-a3b",
+ "output": "{\n  \"claims\": [\n    {\n      \"span\": \"ETH: $1,814\",\n      \"type\": \"price\",\n      \"subject\": \"ETH\",\n      \"issuer\": null,\n      \"value\": 1814,\n      \"unit\": \"usd\",\n      \"window\": null,\n      \"approx\": false,\n      \"as_of\": null,\n      \"index_source\": null\n    },\n    {\n      \"span\": \"−0.8%\",\n      \"type\": \"change\",\n      \"subject\": \"ETH\",\n      \"issuer\": null,\n      \"value\": -0.8,\n      \"unit\": \"pct\",\n      \"window\": \"24h\",\n      \"approx\": false,\n      \"as_of\": null,\n      \"index_source\": null\n    },\n    {\n      \"span\": \"−12.6%\",\n      \"type\": \"change\",\n      \"subject\": \"ETH\",\n      \"issuer\": null,\n      \"value\": -12.6,\n      \"unit\": \"pct\",\n      \"window\": \"7d\",\n      \"approx\": false,\n      \"as_of\": null,\n      \"index_source\": null\n    }\n  ]\n}"
+}

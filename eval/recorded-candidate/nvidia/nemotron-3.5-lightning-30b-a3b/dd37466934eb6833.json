@@ -1,0 +1,5 @@
+{
+ "user": "Written on: 2026-11-22\n<post>\nTokenized gold averages $2,700 per ounce across issuers.\n</post>",
+ "model": "nvidia/nemotron-3.5-lightning-30b-a3b",
+ "output": "{\n  \"claims\": [\n    {\n      \"span\": \"Tokenized gold averages $2,700 per ounce across issuers.\",\n      \"type\": \"rwa_avg_price\",\n      \"subject\": \"GOLD\",\n      \"issuer\": null,\n      \"value\": 2700,\n      \"unit\": \"usd\",\n      \"window\": null,\n      \"approx\": false,\n      \"as_of\": null,\n      \"index_source\": null\n    }\n  ]\n}"
+}
