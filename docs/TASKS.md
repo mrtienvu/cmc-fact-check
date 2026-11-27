@@ -90,7 +90,7 @@ Legend: `[ ]` todo · `[~]` in progress · `[x]` done · `[!]` blocked (say why)
   - Done 2026-11-27: baseline v4 (80 samples). The caveat became a provenance note in EVAL_PLAN §5 (labels proposed with the checker, then independently re-derived, 61/61); the README eval section comes with T4.1.
 - [ ] **T1.22** SPEC clarifications from the independent labeller (docs, plus one code check) · owner: claude · deps: — · V: L1 L2
   - Write down what the code does: past total market cap / dominance use D and D+1 00:00, closest; "closest" change window = smallest difference (even if the other window has the right direction); bands are inclusive (≤); `approx` widens only price. Check: a past `mcap` claim within 30 days uses hourly points, but hourly quotes may lack `market_cap` (fixture has price only) → fall back to daily for mcap.
-- [ ] **T1.13** Milestone review M1 (`/review M1`) · owner: tien
+- [x] **T1.13** Milestone review M1 (`/review M1`) · owner: tien · ✔ 2026-11-27 Tien: "M1 approved" (make verify GREEN, eval = baseline v4)
   - AC: `make verify` green on Tien's machine; eval baseline numbers seen and approved.
 
 ## M2 · AI extraction + interfaces — by Tue 1 Dec
