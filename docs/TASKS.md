@@ -30,11 +30,12 @@ Legend: `[ ]` todo · `[~]` in progress · `[x]` done · `[!]` blocked (say why)
   - AC: at least 10 X posts, 5 chatbot answers (include CMC AI), 5 Telegram/news, 5 of your choice.
   - 2026-11-22: 25 in (18 article, 4 telegram, 3 ai_answer).
   - Done 2026-11-26: 40 in (18 article, 8 ai_answer, 4 telegram, 10 tweet). #19 and #38–#40 wording still to confirm from the pages.
-- [~] **T0.9** Label the real samples (Claude proposes, Tien confirms) · owner: claude · deps: T0.7 T0.8
+- [x] **T0.9** Label the real samples (Claude proposes, Tien confirms) · owner: claude · deps: T0.7 T0.8
   - 2026-11-22: 25 real samples labelled as **proposals** against real frozen CMC data (`fixtures/real-2026-11-22`); waiting for Tien's confirmation + the missing tweets/chatbot answers.
   - 2026-11-26: #26–#40 labelled as proposals (r-026..r-040 in the dataset, 79 samples). **#37 held back**: written 26 Nov, after the 22 Nov freeze, and its total-market-cap level needs data from that day (a re-freeze needs Tien's yes). Waiting for Tien's confirmation of r-001..r-040.
   - 2026-11-26: #37 added as r-037 (holdout) against a new global-only freeze `real-2026-11-26` (2 live credits, Tien: "choose the best option"). 80 samples.
   - AC: 60 samples total, each with a confirmed label; label decisions logged in DEVLOG.
+  - Done 2026-11-27 (Tien: "help me do this, follow your recommendation"): 80 samples. Wording of #19, #38–#40 verified verbatim in the raw HTML; all 61 real-sample labels independently re-derived from SPEC + raw fixture data by a separate stdlib script that doesn't use the checker code: 61/61 agree.
 
 ## M1 · Deterministic core (no AI) — by Fri 27 Nov
 
@@ -85,7 +86,10 @@ Legend: `[ ]` todo · `[~]` in progress · `[x]` done · `[!]` blocked (say why)
   - Done 2026-11-26. Not removed: `db.nearest_snapshot` (store API used by tests, likely /api/status) and `timing.window_end` (used by T1.20). The resolver's "BTC matches N coins" note is still not shown: belongs to the receipt UI (T2.5).
 - [x] **T1.20** (review S1, S3, D1) Timing decisions (Claude's choice, Tien "follow your choices" 2026-11-26; Tien may override): a 24h/"today" change written on past day D is the 24h ending at D 23:59 (CLAUDE.md §9), not D−1 00:00 → D 00:00; `written_at` up to 1 day ahead of today is treated as today with a note, further ahead → invalid input; SPEC §5: beyond lookback → `plan` (as built) · owner: claude · deps: — · V: L1 L2 L3 L4
   - Done 2026-11-26 with Tien's option (a) instead of "ends at D 23:59" (that made 3 good real verdicts wrong): a past change is judged against the windows ending at D 00:00 and D+1 00:00, the closer one counts, both shown. 3 labels relabelled roughly_right → correct (r-003#1, r-019#0, r-023#2, Tien OK). `Receipt.notes` added. SPEC §3/§5 and CLAUDE.md §9 updated.
-- [ ] **T1.21** (review E1, E2) Eval hygiene: re-baseline after r-037 once T0.9 labels are confirmed (Tien OK); README caveat that real-sample verdict labels are proposals made with the checker · owner: claude · deps: T0.9 · V: L4
+- [x] **T1.21** (review E1, E2) Eval hygiene: re-baseline after r-037 once T0.9 labels are confirmed (Tien OK); README caveat that real-sample verdict labels are proposals made with the checker · owner: claude · deps: T0.9 · V: L4
+  - Done 2026-11-27: baseline v4 (80 samples). The caveat became a provenance note in EVAL_PLAN §5 (labels proposed with the checker, then independently re-derived, 61/61); the README eval section comes with T4.1.
+- [ ] **T1.22** SPEC clarifications from the independent labeller (docs, plus one code check) · owner: claude · deps: — · V: L1 L2
+  - Write down what the code does: past total market cap / dominance use D and D+1 00:00, closest; "closest" change window = smallest difference (even if the other window has the right direction); bands are inclusive (≤); `approx` widens only price. Check: a past `mcap` claim within 30 days uses hourly points, but hourly quotes may lack `market_cap` (fixture has price only) → fall back to daily for mcap.
 - [ ] **T1.13** Milestone review M1 (`/review M1`) · owner: tien
   - AC: `make verify` green on Tien's machine; eval baseline numbers seen and approved.
 

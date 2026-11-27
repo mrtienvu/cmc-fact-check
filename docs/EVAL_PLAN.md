@@ -58,3 +58,4 @@ Goal: **prove that Receipts works** (30 pts) with measured numbers in the README
 ## 5. Rules
 - Never tune on a sample and evaluate on it silently. Keep 15 samples tagged `"split":"holdout"`; report them separately in the final README.
 - Never edit an expected label to make a test pass without Tien's OK. Log label changes in DEVLOG.
+- **Label provenance (for the README):** real-sample verdict labels were first proposed by running the checker on frozen real CMC data, so on their own they would not test the checker. On 2026-11-27 they were **independently re-derived** from SPEC §5–6 and the raw fixture JSON by a separate standard-library script that doesn't use the checker code: 61 of 61 claims agree. Excerpts read through a summarizer (#19, #38–#40) were verified verbatim against the source pages' raw HTML.
