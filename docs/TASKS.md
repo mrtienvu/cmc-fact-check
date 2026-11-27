@@ -88,8 +88,9 @@ Legend: `[ ]` todo · `[~]` in progress · `[x]` done · `[!]` blocked (say why)
   - Done 2026-11-26 with Tien's option (a) instead of "ends at D 23:59" (that made 3 good real verdicts wrong): a past change is judged against the windows ending at D 00:00 and D+1 00:00, the closer one counts, both shown. 3 labels relabelled roughly_right → correct (r-003#1, r-019#0, r-023#2, Tien OK). `Receipt.notes` added. SPEC §3/§5 and CLAUDE.md §9 updated.
 - [x] **T1.21** (review E1, E2) Eval hygiene: re-baseline after r-037 once T0.9 labels are confirmed (Tien OK); README caveat that real-sample verdict labels are proposals made with the checker · owner: claude · deps: T0.9 · V: L4
   - Done 2026-11-27: baseline v4 (80 samples). The caveat became a provenance note in EVAL_PLAN §5 (labels proposed with the checker, then independently re-derived, 61/61); the README eval section comes with T4.1.
-- [ ] **T1.22** SPEC clarifications from the independent labeller (docs, plus one code check) · owner: claude · deps: — · V: L1 L2
+- [x] **T1.22** SPEC clarifications from the independent labeller (docs, plus one code check) · owner: claude · deps: — · V: L1 L2
   - Write down what the code does: past total market cap / dominance use D and D+1 00:00, closest; "closest" change window = smallest difference (even if the other window has the right direction); bands are inclusive (≤); `approx` widens only price. Check: a past `mcap` claim within 30 days uses hourly points, but hourly quotes may lack `market_cap` (fixture has price only) → fall back to daily for mcap.
+  - ✔ 2026-11-27: bug confirmed (frozen hourly points are price-only → past mcap within 30 days was `no_data`); fetch now falls back to the daily D/D+1 points; SPEC §5–6 clarified.
 - [x] **T1.13** Milestone review M1 (`/review M1`) · owner: tien · ✔ 2026-11-27 Tien: "M1 approved" (make verify GREEN, eval = baseline v4)
   - AC: `make verify` green on Tien's machine; eval baseline numbers seen and approved.
 

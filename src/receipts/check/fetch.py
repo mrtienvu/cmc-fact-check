@@ -173,18 +173,27 @@ class Fetcher:
             if now is None:
                 raise _Unavailable("no_data")
             return Observation(points=[Point(str(usd.get("last_updated") or ""), now)])
+        points = await self._day_points(cid, field, plan, evidence)
+        if not points and plan.mode == "hourly" and field == "market_cap":
+            # hourly quotes may lack market_cap (T1.22): use the daily D and D+1 00:00 points
+            daily = timing.day_plan(day, today, hourly=False)
+            points = await self._day_points(cid, field, daily, evidence)
+        return Observation(points=points, today=now)
+
+    async def _day_points(
+        self, cid: str, field: str, plan: timing.DayPlan, evidence: list[Evidence]
+    ) -> list[Point]:
         query = self._query(plan)
         data = await self._get(evidence, QUOTES_HIST, {"id": cid} | query.params())
         entry = data.get(cid, {}) if isinstance(data, dict) else {}
         entry = entry[0] if isinstance(entry, list) and entry else entry
         quotes = entry.get("quotes", []) if isinstance(entry, dict) else []
-        points = [
+        return [
             Point(q["timestamp"], v)
             for q in quotes
             if (v := _dec(_usd(q.get("quote")).get(field))) is not None
-            and (plan.mode == "daily" or _ts_day(q["timestamp"]) == day)
+            and (plan.mode == "daily" or _ts_day(q["timestamp"]) == plan.day)
         ]
-        return Observation(points=points, today=now)
 
     async def _change(
         self,

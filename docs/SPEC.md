@@ -107,10 +107,12 @@ Order of results = order of spans in the text.
 - A `written_at` after today (decided 2026-11-26, T1.20): one day ahead (a time zone east of UTC) is checked as of today; further ahead is invalid input (422). In MOCK_MODE any later date is checked as of the frozen demo day. Either way the receipt's `notes` says so.
 - `price`, `mcap`, `fear_greed` at **D = written_at**: if D is today, use the latest value. Otherwise use the **day's range** (decided 2026-11-22, option A; the time of writing is unknown and BTC moved 5.1% within 2026-11-20):
   - **Points:** if D is within the last 30 days (Basic's intraday window), use the hourly points of D (`interval=1h`, 00:00–23:00 UTC, 1 credit). Otherwise use D 00:00 and D+1 00:00 (`interval=daily`).
+  - `mcap` within 30 days: if the hourly points carry no `market_cap`, fall back to the daily D 00:00 and D+1 00:00 points (one more credit; decided 2026-11-27, T1.22).
   - **Compare against the closest point:** the verdict uses the point in that set closest to the claimed value, so a claim is correct or roughly right if it is within tolerance of *some* price during D.
   - **The receipt shows** the closest point and its timestamp, plus the day's low–high from those points.
   - F&G has one value per day (00:00 UTC), so it uses that value.
-- `change` with window W at D: if D is today, use `percent_change_{24h,7d,30d}` from quotes/latest. Else (decided 2026-11-26, T1.20 option a) the time of writing within D is unknown, so compute both day-boundary windows from daily 00:00 prices, `(price(E) / price(E − W) − 1) × 100` for E = D 00:00 and E = D+1 00:00, and judge against the one closest to the claim (like rule A); the receipt shows both.
+- `total_mcap` and `btc_dominance` at a past D always use the daily D 00:00 and D+1 00:00 points (global history, no hourly call) and are compared against the closest, like rule A. RWA uses the same two daily points (its `time_start` is inclusive [probe]).
+- `change` with window W at D: if D is today, use `percent_change_{24h,7d,30d}` from quotes/latest. Else (decided 2026-11-26, T1.20 option a) the time of writing within D is unknown, so compute both day-boundary windows from daily 00:00 prices, `(price(E) / price(E − W) − 1) × 100` for E = D 00:00 and E = D+1 00:00, and judge against the one closest to the claim (like rule A); the receipt shows both. "Closest" means the smallest absolute difference in points, even when the other window has the claimed direction (T1.22).
 - **Outdated:** if a past-dated claim is correct or roughly right at D, but today's value differs from the claim beyond the *roughly right* tolerance, the verdict is `outdated`, and `today_display` is set. **Exception (decided 2026-11-22): `change` claims are never `outdated`.** They describe a move over a window ending at D, and comparing that with today's move over the same window says nothing about whether the claim was true; they are judged at D only.
 - Dates more than 365 days back (crypto and global history) → snapshot if one covers the date, else `cant_check` (reason `plan`). Fear & Greed history has no plan limit: up to ~500 days back [probe], older → `no_data`.
 
@@ -132,7 +134,7 @@ Order of results = order of spans in the text.
 | forecast | — | — | — | always `cant_check` (reason `forecast`) |
 | other | — | — | — | always `cant_check` (reason `unsupported_claim`); keeps the consistency rule from withholding posts whose only numbers are unsupported shapes |
 
-Anything outside "roughly right" is `wrong`. Tolerances live in settings and appear verbatim in `rule`.
+Anything outside "roughly right" is `wrong`. Tolerances live in settings and appear verbatim in `rule`. Band edges are inclusive: a difference exactly equal to a band limit is inside it (e.g. F&G off by exactly 3.000 → `correct`). `approx` widens only the price band (correct ≤ 1.5%); other types ignore it (T1.22).
 
 ## 7. Extraction (`extract/`)
 

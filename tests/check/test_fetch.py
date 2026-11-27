@@ -558,3 +558,18 @@ async def test_fear_greed_history_beyond_a_year() -> None:
     assert obs.points[0].value == 71
     too_old = await f.observe(fg, date(2025, 6, 1), TODAY)  # > 500 days of history
     assert too_old.unavailable == "no_data"
+
+
+async def test_recent_past_mcap_falls_back_to_daily_when_hourly_has_no_market_cap() -> None:
+    # T1.22: the frozen hourly points hold price only; a past mcap within 30 days must still
+    # be checked (rule A with the daily D and D+1 00:00 points), not end as no_data.
+    f = fetcher()
+    d = date(2026, 11, 20)
+    obs = await f.observe(claim(type="mcap", value=1), d, TODAY)
+    assert len(obs.points) == 2
+    assert [p.ts[:10] for p in obs.points] == ["2026-11-20", "2026-11-21"]
+    assert all(p.value > 0 for p in obs.points)
+    params = [e.params.get("interval") for e in obs.evidence if "historical" in e.endpoint]
+    assert params == ["1h", "daily"]  # tried hourly first, then the daily points
+    price = await f.observe(claim(value=1), d, TODAY)
+    assert len(price.points) == 24  # price still uses the hourly points

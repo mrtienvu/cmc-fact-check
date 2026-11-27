@@ -101,3 +101,11 @@ def test_daily_value_plan_inclusive_start_for_rwa() -> None:
     plan = t.daily_value_plan(date(2026, 11, 16), TODAY, inclusive=True)
     assert plan.query is not None
     assert (plan.query.time_start, plan.query.count) == ("2026-11-16T00:00:00Z", 2)
+
+
+def test_day_plan_daily_on_request_within_30_days() -> None:
+    plan = t.day_plan(date(2026, 11, 17), TODAY, hourly=False)
+    assert plan.mode == "daily"
+    assert plan.query is not None
+    assert (plan.query.interval, plan.query.count) == ("daily", 2)
+    assert plan.query.time_start == "2026-11-16T00:00:00Z"

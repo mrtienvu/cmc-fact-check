@@ -91,9 +91,15 @@ def _classify(day: date, today: date) -> Mode:
     return "hourly" if age <= HOURLY_MAX_DAYS else "daily"
 
 
-def day_plan(day: date, today: date) -> DayPlan:
-    """Rule A points for price/mcap on day D: hourly within 30 days, else D and D+1 00:00."""
+def day_plan(day: date, today: date, *, hourly: bool = True) -> DayPlan:
+    """Rule A points for price/mcap on day D: hourly within 30 days, else D and D+1 00:00.
+
+    `hourly=False` asks for the daily points even within 30 days (the mcap fallback when the
+    hourly points carry no `market_cap`, T1.22).
+    """
     mode = _classify(day, today)
+    if mode == "hourly" and not hourly:
+        mode = "daily"
     if mode == "hourly":
         start = _midnight(day) - timedelta(hours=1)  # exclusive → first point D 00:00
         return DayPlan(mode, day, HistoryQuery("1h", iso_z(start), 24))
