@@ -111,9 +111,9 @@ fixtures-freeze-real-daily: ## LIVE: refetch only the daily series of today's re
 	$(live_guard)
 	$(RUN) python -m receipts.cmc.freeze_real --daily-only
 
-eval-live: ## LIVE: eval with the real LLM
+eval-live: ## LIVE: eval with the real LLM (SPLIT=dev, MAX_CALLS=70; CMC stays frozen)
 	$(live_guard)
-	@echo "eval-live: not built yet (T2.3)"
+	$(RUN) python eval/run_eval.py --live --split $(or $(SPLIT),dev) --max-calls $(or $(MAX_CALLS),70)
 
 # ------------------------------------------------------------------ safety
 secrets-check: ## Scan tracked + untracked (non-ignored) files for secrets (values never printed)

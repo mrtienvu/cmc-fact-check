@@ -203,3 +203,30 @@ def test_build_extractor_from_settings(tmp_path: Path) -> None:
     assert isinstance(live, llm.LlmExtractor)
     assert isinstance(live.chat, llm.OpenAIChat)
     assert live.model == "m"
+
+
+async def test_recording_chat_saves_valid_replies_and_caps_calls(tmp_path: Path) -> None:
+    inner = FakeChat("not json", json.dumps(GOOD), json.dumps(GOOD))
+    rec = llm.RecordingChat(inner, tmp_path, model="m", max_calls=2)
+    ex = llm.LlmExtractor(rec, model="m")
+    out = await ex.extract(TEXT, DAY)  # invalid, then valid on the retry
+    assert out.extractor == "llm"
+    assert rec.calls == 2
+    (saved,) = tmp_path.glob("*.json")
+    assert json.loads(saved.read_text("utf-8"))["output"] == json.dumps(GOOD)
+    replay = await llm.LlmExtractor(llm.RecordedChat(tmp_path), model="m").extract(TEXT, DAY)
+    assert replay.claims == out.claims  # offline replay needs no retry
+    capped = await ex.extract("ETH at $3,450.", DAY)  # the cap is reached: no call made
+    assert capped.extractor == "rules"
+    assert capped.fallback_reason == "the LLM call failed (CallBudgetExhausted)"
+    assert len(inner.calls) == 2
+
+
+def test_live_chat_needs_a_key() -> None:
+    from pydantic import SecretStr
+
+    from receipts.config import Settings
+
+    assert llm.live_chat(Settings(llm_api_key=SecretStr(""))) is None
+    chat = llm.live_chat(Settings(llm_api_key=SecretStr("k"), llm_model="m"))
+    assert isinstance(chat, llm.OpenAIChat)

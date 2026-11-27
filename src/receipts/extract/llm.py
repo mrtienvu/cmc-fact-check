@@ -227,17 +227,46 @@ def record(directory: Path, messages: Messages, output: str, *, model: str) -> P
     return path
 
 
+class CallBudgetExhausted(Exception):
+    """`make eval-live` reached its maximum number of live LLM calls."""
+
+
+class RecordingChat:
+    """`make eval-live`: a live chat that saves every valid reply for offline replay, and
+    stops calling once `max_calls` is reached (the extractor then falls back to rules)."""
+
+    def __init__(self, chat: ChatClient, directory: Path, *, model: str, max_calls: int) -> None:
+        self.chat, self.directory, self.model, self.max_calls = chat, directory, model, max_calls
+        self.calls = 0
+
+    async def complete(self, messages: Messages, schema: dict[str, Any]) -> str:
+        """One live call (if the budget allows); a valid reply is recorded."""
+        if self.calls >= self.max_calls:
+            raise CallBudgetExhausted
+        self.calls += 1
+        reply = await self.chat.complete(messages, schema)
+        if parse_output(reply) is not None:
+            record(self.directory, messages, reply, model=self.model)
+        return reply
+
+
+def live_chat(settings: Settings) -> OpenAIChat | None:
+    """The configured OpenAI-compatible LLM, or None without a key."""
+    key = settings.llm_api_key.get_secret_value() if settings.llm_api_key else ""
+    if not key:
+        return None
+    from openai import AsyncOpenAI
+
+    return OpenAIChat(
+        AsyncOpenAI(base_url=settings.llm_base_url, api_key=key), model=settings.llm_model
+    )
+
+
 def build_extractor(settings: Settings) -> LlmExtractor | None:
     """MOCK_MODE: replay recordings (else rules). Live: the configured LLM, None without a key."""
-    key = settings.llm_api_key.get_secret_value() if settings.llm_api_key else ""
+    chat: ChatClient | None
     if settings.mock_mode:
-        chat: ChatClient = RecordedChat(settings.llm_recorded_dir / settings.llm_model)
-    elif not key:
-        return None
+        chat = RecordedChat(settings.llm_recorded_dir / settings.llm_model)
     else:
-        from openai import AsyncOpenAI
-
-        chat = OpenAIChat(
-            AsyncOpenAI(base_url=settings.llm_base_url, api_key=key), model=settings.llm_model
-        )
-    return LlmExtractor(chat, model=settings.llm_model)
+        chat = live_chat(settings)
+    return None if chat is None else LlmExtractor(chat, model=settings.llm_model)

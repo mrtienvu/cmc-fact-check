@@ -4,6 +4,11 @@ Runs every sample in eval/dataset.jsonl through the real pipeline in MOCK_MODE (
 fixtures; recorded LLM outputs from eval/recorded/<model>/, else the rule extractor), scores it with
 scoring.py, writes eval/results/latest.{json,md} and fails if a metric drops below
 eval/baseline.json. `--write-baseline` writes the baseline: only with Tien's OK.
+
+`--live` (`CONFIRM_LIVE=yes make eval-live`, ask Tien first): the configured LLM extracts, every
+valid reply is recorded to eval/recorded/<model>/ for offline replay, at most `--max-calls` live
+calls are made, and the results go to eval/results/live.{json,md} without gating. CMC data stays
+frozen (fixtures, 0 credits).
 """
 
 from __future__ import annotations
@@ -19,10 +24,12 @@ from typing import Any
 from receipts.check.pipeline import Pipeline
 from receipts.cmc.client import build_client
 from receipts.config import Settings
+from receipts.extract import llm
 from scoring import METRICS, Extracted, Outcome, compare, markdown, score
 
 EVAL = Path(__file__).resolve().parent
 RECORDED = EVAL / "recorded"
+TARGET = 0.90  # T2.3 AC: recall and precision on the dev split
 
 
 def extractor_label(used: list[str]) -> str:
@@ -39,10 +46,15 @@ def load(path: Path) -> list[dict[str, Any]]:
     return [json.loads(line) for line in path.read_text("utf-8").splitlines() if line.strip()]
 
 
-async def run(samples: list[dict[str, Any]], used: list[str] | None = None) -> list[Outcome]:
+async def run(
+    samples: list[dict[str, Any]],
+    used: list[str] | None = None,
+    extractor: llm.LlmExtractor | None = None,
+) -> list[Outcome]:
     """One pipeline per fixture set; every sample checked at its written_at.
 
-    `used` collects the extractor that produced each receipt ("llm" or "rules").
+    `used` collects the extractor that produced each receipt ("llm" or "rules"); `extractor`
+    replaces the default (recorded replay, else rules), e.g. the live LLM.
     """
     pipelines: dict[str, Pipeline] = {}
     outcomes = []
@@ -56,7 +68,7 @@ async def run(samples: list[dict[str, Any]], used: list[str] | None = None) -> l
                 tolerance_overrides={},
                 llm_recorded_dir=RECORDED,
             )
-            pipelines[fixture] = Pipeline(settings, build_client(settings))
+            pipelines[fixture] = Pipeline(settings, build_client(settings), extractor=extractor)
         receipt = await pipelines[fixture].check(
             sample["text"], date.fromisoformat(sample["written_at"])
         )
@@ -96,9 +108,16 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--out", type=Path, default=EVAL / "results")
     parser.add_argument("--baseline", type=Path, default=EVAL / "baseline.json")
     parser.add_argument("--write-baseline", action="store_true", help="only with Tien's OK")
+    parser.add_argument("--live", action="store_true", help="LIVE LLM: ask Tien first")
+    parser.add_argument("--split", choices=["dev", "holdout"], help="only this split")
+    parser.add_argument("--max-calls", type=int, default=70, help="cap on live LLM calls")
     args = parser.parse_args(argv)
 
     samples = load(args.dataset)
+    if args.split:
+        samples = [s for s in samples if s["split"] == args.split]
+    if args.live:
+        return live(samples, args)
     used: list[str] = []
     report = score(samples, asyncio.run(run(samples, used)))
     label = extractor_label(used)
@@ -129,6 +148,46 @@ def main(argv: list[str] | None = None) -> int:
         print("eval: BELOW BASELINE\n  " + "\n  ".join(drops))
         return 1
     print("eval: OK (no metric below baseline)")
+    return 0
+
+
+def live(samples: list[dict[str, Any]], args: argparse.Namespace) -> int:
+    """Run with the real LLM, recording replies; report against the targets, never gate."""
+    settings = Settings(mock_mode=False)  # LLM settings come from .env; CMC stays on fixtures
+    chat = llm.live_chat(settings)
+    if chat is None:
+        print("eval-live: no LLM key configured (LLM_API_KEY in .env); nothing was called")
+        return 2
+    recorder = llm.RecordingChat(
+        chat, RECORDED / settings.llm_model, model=settings.llm_model, max_calls=args.max_calls
+    )
+    extractor = llm.LlmExtractor(recorder, model=settings.llm_model)
+    used: list[str] = []
+    report = score(samples, asyncio.run(run(samples, used, extractor)))
+    label = extractor_label(used)
+    summary = markdown(report, extractor=f"{label} · model {settings.llm_model}")
+    args.out.mkdir(parents=True, exist_ok=True)
+    meta = {
+        "extractor": label,
+        "model": settings.llm_model,
+        "split": args.split or "all",
+        "samples": len(samples),
+        "live_calls": recorder.calls,
+        "generated_at": datetime.now(UTC).isoformat(timespec="seconds"),
+    }
+    (args.out / "live.json").write_text(
+        json.dumps({"meta": meta} | report, indent=2) + "\n", "utf-8"
+    )
+    (args.out / "live.md").write_text(summary, "utf-8")
+    print(summary)
+    print(f"eval-live: live LLM calls: {recorder.calls} of max {args.max_calls}")
+    m = report["splits"]["all"]
+    recall, precision = m["recall"] or 0, m["precision"] or 0
+    ok = recall >= TARGET and precision >= TARGET
+    print(
+        f"eval-live: targets ({meta['split']}): recall {recall:.3f}, precision {precision:.3f} "
+        f"(≥ {TARGET}) → {'MET' if ok else 'NOT MET'}"
+    )
     return 0
 
 

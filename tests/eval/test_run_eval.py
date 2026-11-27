@@ -5,6 +5,7 @@ import json
 import sys
 from pathlib import Path
 from types import ModuleType
+from typing import Any
 
 import pytest
 
@@ -87,3 +88,35 @@ def test_runs_scores_and_gates(paths: dict[str, Path], capsys: pytest.CaptureFix
 )
 def test_extractor_label(used: list[str], label: str) -> None:
     assert run_eval.extractor_label(used) == label
+
+
+def test_live_run_records_scores_dev_and_does_not_gate(
+    paths: dict[str, Path], capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from receipts.extract import llm
+
+    class Fake:
+        async def complete(self, messages: Any, schema: Any) -> str:
+            return '{"claims": []}'  # an extractor that finds nothing
+
+    monkeypatch.setattr(llm, "live_chat", lambda settings: Fake())
+    monkeypatch.setattr(run_eval, "RECORDED", paths["out"] / "recorded")
+    code = run_eval.main([*argv(paths), "--live", "--split", "dev", "--max-calls", "1"])
+    out = capsys.readouterr().out
+    assert code == 0  # live runs report; they never gate against the offline baseline
+    assert "live LLM calls: 1 of max 1" in out
+    assert "targets (dev): recall" in out
+    live = json.loads((paths["out"] / "live.json").read_text("utf-8"))
+    assert live["meta"]["split"] == "dev"
+    assert not (paths["out"] / "latest.json").exists()
+    assert len(list((paths["out"] / "recorded").rglob("*.json"))) == 1
+
+
+def test_live_run_without_a_key_stops(
+    paths: dict[str, Path], capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from receipts.extract import llm
+
+    monkeypatch.setattr(llm, "live_chat", lambda settings: None)
+    assert run_eval.main([*argv(paths), "--live"]) == 2
+    assert "no LLM key" in capsys.readouterr().out
