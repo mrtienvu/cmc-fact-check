@@ -138,6 +138,15 @@ def log_api_call(
     return int(cur.lastrowid or 0)
 
 
+def live_credits_on(conn: sqlite3.Connection, day: date) -> int:
+    """CMC credits actually spent (served_from 'live') on one UTC day; cache/fixture are free."""
+    row = conn.execute(
+        "SELECT COALESCE(SUM(credits), 0) FROM api_log WHERE served_from = 'live' AND ts LIKE ?",
+        (f"{day.isoformat()}%",),
+    ).fetchone()
+    return int(row[0])
+
+
 def recent_api_log(conn: sqlite3.Connection, limit: int = 50) -> list[dict[str, Any]]:
     """Newest api_log rows first, with params decoded."""
     rows = conn.execute("SELECT * FROM api_log ORDER BY id DESC LIMIT ?", (limit,)).fetchall()

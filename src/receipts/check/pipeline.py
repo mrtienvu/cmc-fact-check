@@ -39,6 +39,16 @@ NO_LLM_KEY = "no LLM key configured"
 GUARD_OFF_NOTE = "Demo: the guard layer was switched off for this check."
 
 
+class DailyBudgetReached(Exception):
+    """Today's live CMC credits reached DAILY_CREDIT_BUDGET: no new checks until 00:00 UTC."""
+
+    def __init__(self, budget: int) -> None:
+        super().__init__(
+            f"Receipts has used today's CoinMarketCap credit budget ({budget} credits), so it "
+            "can't run new checks right now. Checks resume at 00:00 UTC."
+        )
+
+
 FAILED_RULE = (
     "This claim couldn't be checked because of an unexpected problem with the data; "
     "the other claims are not affected."
@@ -121,6 +131,14 @@ class Pipeline:
             return fixture_today
         return self.clock().astimezone(UTC).date()
 
+    def _check_budget(self, today: date) -> None:
+        """Refuse a new check once today's live credits reach the budget (live mode only)."""
+        budget = self.settings.daily_credit_budget
+        if self.settings.mock_mode or self.conn is None or budget == 0:
+            return
+        if db.live_credits_on(self.conn, today) >= budget:
+            raise DailyBudgetReached(budget)
+
     def _written(self, written: date, today: date) -> tuple[date, list[str]]:
         """A written date after today: the demo day in MOCK_MODE; +1 day (time zones) → today."""
         if written <= today:
@@ -155,6 +173,7 @@ class Pipeline:
         if len(text) > self.settings.max_text_chars:
             raise ValueError(f"text is longer than {self.settings.max_text_chars} characters")
         today = self.today()
+        self._check_budget(today)
         written, notes = self._written(written_at or today, today)
         guarded = sanitize(text) if guard else GuardResult(cleaned_text=text, report=GuardReport())
         if not guard:

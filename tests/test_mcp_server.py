@@ -111,3 +111,21 @@ def test_main_runs_stdio(monkeypatch: pytest.MonkeyPatch) -> None:
     )
     assert m.main([]) == 0
     assert seen == ["stdio"]
+
+
+async def test_daily_budget_reached_is_a_tool_error(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from receipts.check import pipeline as p
+
+    checker = m.Checker(settings(tmp_path))
+
+    async def over(*args: Any, **kwargs: Any) -> Any:
+        raise p.DailyBudgetReached(450)
+
+    monkeypatch.setattr(checker.pipeline(), "check", over)
+    async with Client(m.build_server(checker)) as client:
+        result = await client.call_tool("check_claims", {"text": "BTC at 97K"})
+    assert result.is_error
+    assert "credit budget" in result.content[0].text
+    await checker.aclose()

@@ -182,3 +182,17 @@ def test_file_db_uses_wal_and_waits_for_locks(tmp_path: Path) -> None:
     assert other.execute("SELECT count(*) FROM api_log").fetchone()[0] == 1
     memory = db.connect(":memory:")
     assert memory.execute("PRAGMA journal_mode").fetchone()[0] == "memory"
+
+
+def test_live_credits_on_counts_only_live_calls_of_that_utc_day() -> None:
+    conn = db.connect(":memory:")
+    for ts, served, credits in [
+        ("2026-11-27T00:00:05+00:00", "live", 2),
+        ("2026-11-27T23:59:59+00:00", "live", 3),
+        ("2026-11-27T12:00:00+00:00", "cache", 0),
+        ("2026-11-27T12:00:00+00:00", "fixture", 1),
+        ("2026-11-26T23:59:59+00:00", "live", 7),
+    ]:
+        db.log_api_call(conn, ts=ts, endpoint="/e", params={}, served_from=served, credits=credits)
+    assert db.live_credits_on(conn, date(2026, 11, 27)) == 5
+    assert db.live_credits_on(conn, date(2026, 11, 28)) == 0

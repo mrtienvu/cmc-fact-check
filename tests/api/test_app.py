@@ -151,3 +151,15 @@ def test_guard_off_with_demo_toggles(tmp_path: Path) -> None:
     assert body["guard"]["quarantined"] == []
     assert body["notes"] == ["Demo: the guard layer was switched off for this check."]
     assert [r["verdict"] for r in body["results"]] == ["correct", "correct"]
+
+
+def test_daily_budget_reached_is_429(client: TestClient, monkeypatch: pytest.MonkeyPatch) -> None:
+    from receipts.check import pipeline as p
+
+    async def over(*args: Any, **kwargs: Any) -> Any:
+        raise p.DailyBudgetReached(450)
+
+    monkeypatch.setattr(client.app.state.pipeline, "check", over)  # type: ignore[attr-defined]
+    resp = client.post("/api/check", json={"text": "BTC at 97K"})
+    assert resp.status_code == 429
+    assert "00:00 UTC" in resp.json()["detail"]

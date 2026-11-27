@@ -221,3 +221,38 @@ async def test_guard_off_with_an_obeying_extractor_is_withheld() -> None:
     r = await pipe.check(INJECTION, guard=False)
     assert r.withheld
     assert r.results == []
+
+
+def spend(conn: Any, credits: int, day: str = "2026-11-25") -> None:
+    db.log_api_call(
+        conn,
+        ts=f"{day}T08:00:00+00:00",
+        endpoint="/e",
+        params={},
+        served_from="live",
+        credits=credits,
+    )
+
+
+async def test_daily_credit_budget_stops_new_checks_in_live_mode() -> None:
+    conn = db.connect(":memory:")
+    pipe = make(mock=False, conn=conn, daily_credit_budget=10)
+    spend(conn, 9)
+    spend(conn, 50, day="2026-11-24")  # yesterday doesn't count
+    pipe.extractor = lambda text, written: []
+    await pipe.check("Stay humble.")  # 9 < 10: allowed
+    spend(conn, 1)
+    with pytest.raises(p.DailyBudgetReached, match="today's CoinMarketCap credit budget"):
+        await pipe.check("Stay humble.")
+
+
+async def test_budget_is_off_in_mock_mode_without_db_or_when_zero() -> None:
+    conn = db.connect(":memory:")
+    spend(conn, 999)
+    for pipe in (
+        make(mock=True, conn=conn, daily_credit_budget=10),
+        make(mock=False, daily_credit_budget=10),  # no DB: nothing to count
+        make(mock=False, conn=conn, daily_credit_budget=0),
+    ):
+        pipe.extractor = lambda text, written: []
+        assert (await pipe.check("Stay humble.")).results == []

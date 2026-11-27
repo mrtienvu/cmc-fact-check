@@ -152,7 +152,7 @@ Anything outside "roughly right" is `wrong`. Tolerances live in settings and app
 ## 8. Interfaces (contracts — ask before changing)
 
 ### REST
-`POST /api/check` body `{text: str (≤ 4000 chars), written_at?: date, source?: str, guard?: bool = true}` (`guard: false` skips the guard layer, for the demo video only: accepted only when `DEMO_TOGGLES=true`, else 422; the receipt's `notes` says so; added 2026-11-27, T3.3, Tien OK) → `200 Receipt`. `422` on bad input. Rate limit: 20/min per IP.
+`POST /api/check` body `{text: str (≤ 4000 chars), written_at?: date, source?: str, guard?: bool = true}` (`guard: false` skips the guard layer, for the demo video only: accepted only when `DEMO_TOGGLES=true`, else 422; the receipt's `notes` says so; added 2026-11-27, T3.3, Tien OK) → `200 Receipt`. `422` on bad input. Rate limit: 20/min per IP (`429`); also `429` when the daily credit cap is reached (§11).
 `GET /api/receipts/{id}` → Receipt JSON · `GET /r/{id}` → public HTML receipt page (shareable) · `GET /api/log?limit=` → api_log rows (key stripped) · `GET /api/status` → `{plan, mock_mode, last_plan_error, snapshot_coverage:{from,to}, demo_toggles}` · `GET /api/samples` → the 5 demo samples. · `GET /api/rules` → the "How claims are judged" table built from the live tolerance settings: `[{type, label, example, endpoint, correct, roughly_right, rule, checked}]` (added 2026-11-27, T3.2, Tien OK).
 
 ### MCP
@@ -179,6 +179,7 @@ The prototype's plan switch becomes a read-only status badge from `/api/status`.
 - Works with no LLM key (rules extractor) and with no CMC key (MOCK_MODE).
 - Accessibility: keyboard reachable, visible focus, 4.5:1 contrast, verdicts never shown by colour alone (icon + label).
 - Credits budget (Basic: 15,000/month, 50 req/min): ≤ 6 CMC credits per typical check; the snapshot job ≤ 100 credits/day (hourly, ~4 credits per run: coin quotes, global, Fear & Greed, RWA).
+- **Daily credit cap** (decided 2026-11-27, Tien: "add the daily cap"): `DAILY_CREDIT_BUDGET` (default 450) live CMC credits per UTC day, counted from `api_log` (checks and the snapshot job; cache and fixture calls are free). When it's reached, new checks are refused on every channel (REST 429, an MCP tool error, the bot's reply) until 00:00 UTC; the snapshot job keeps running. Off in MOCK_MODE and when 0.
 - Privacy: store the text of checks for receipts; no user accounts; Telegram user ids hashed in logs.
 
 ## 12. Submission artifacts

@@ -46,6 +46,9 @@ class Settings(BaseSettings):
     # Limits
     max_text_chars: int = Field(default=4000, ge=1)
     api_rate_limit_per_min: int = Field(default=20, ge=1)
+    # live CMC credits per UTC day (checks + snapshot job); new checks stop when reached.
+    # Basic = 15,000/month ≈ 500/day, so 450 leaves a margin. 0 = no cap.
+    daily_credit_budget: int = Field(default=450, ge=0)
     bot_rate_limit_per_min: int = Field(default=10, ge=1)
 
     def tracked_symbol_list(self) -> list[str]:

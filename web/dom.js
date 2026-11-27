@@ -30,8 +30,9 @@ export async function api(path, options) {
   const resp = await fetch(path, options);
   const body = await resp.json().catch(() => ({}));
   if (!resp.ok) {
-    const detail = typeof body.detail === "string" ? body.detail : "The request was rejected.";
-    throw new Error(resp.status === 429 ? "Too many checks; try again in a minute." : detail);
+    // the server's own words when it gives them (rate limit, daily credit budget, bad input)
+    if (typeof body.detail === "string") throw new Error(body.detail);
+    throw new Error(resp.status === 429 ? "Too many checks; try again in a minute." : "The request was rejected.");
   }
   return body;
 }
