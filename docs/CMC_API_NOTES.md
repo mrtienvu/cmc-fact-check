@@ -179,7 +179,7 @@ Lookback source: REF `cryptocurrency/quotes-historical` ("Basic (intraday: 1 mon
 | 429 | 1008 | minute rate limit ("Wait 60 seconds") | retry once if `Retry-After` ≤ 5 s (a longer wait would stall a check); else snapshot, else `cant_check` (reason `rate_limited`) (T1.17) |
 | 429 | 1009 / 1010 | daily / monthly limit | plan error (credits exhausted) |
 | 429 | 1011 | IP_RATE_LIMIT_REACHED | as 1008 |
-| 5xx / network | — | server error or no answer | `cant_check` (reason `cmc_unavailable`); other 4xx → `no_data` (T1.17) |
+| 5xx / network | — | server error or no answer | snapshot, else `cant_check` (reason `cmc_unavailable`) (snapshot added 2026-11-27); other 4xx → `no_data` (T1.17) |
 | 403 | 1014 | beyond the plan's lookback window (RWA historical page only) | plan error |
 | **400** | **400** | **[probe] crypto quotes/historical beyond 12 months on Basic: "Your plan allows 12 months of historical access…"** | **plan error** (match on the "plan allows" message) |
 
