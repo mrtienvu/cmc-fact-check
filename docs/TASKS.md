@@ -143,7 +143,7 @@ Legend: `[ ]` todo · `[~]` in progress · `[x]` done · `[!]` blocked (say why)
 - [ ] **T4.1** `make eval-report` → `docs/EVAL_RESULTS.md` (incl. holdout) · owner: claude · V: L4
 - [ ] **T4.2** README for judges (SPEC §12) with an architecture diagram (mermaid), a demo GIF, quick start in MOCK_MODE · owner: claude
 - [ ] **T4.3** "What the API enabled / where it got in the way" from DEVLOG · owner: claude drafts, tien edits
-- [ ] **T4.4** Basic-plan rehearsal: force plan errors and confirm graceful verdicts and snapshot use · owner: claude · V: L5
+- [x] **T4.4** Basic-plan rehearsal: force plan errors and confirm graceful verdicts and snapshot use · owner: claude · V: L5 — `tests/api/test_plan_rehearsal.py`: 8 CMC failure kinds through REST, /r/{id}, status, log and MCP; snapshot fallback; key scrub (2026-11-27)
 - [ ] **T4.5** `/submission-check` all green · owner: claude
 - [ ] **T4.6** Make the repo public (rotate keys if they ever touched history) · owner: tien
 - [ ] **T4.7** Record the demo video (script in TIEN_PLAN §5) · owner: tien
