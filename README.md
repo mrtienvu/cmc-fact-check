@@ -27,13 +27,24 @@ Every check is stored; open `http://127.0.0.1:8000/r/<receipt_id>` for the share
 
 ```bash
 docker compose up -d                    # web app on :8000 (MOCK_MODE unless .env says otherwise)
-docker compose --profile live up -d     # live: also the hourly snapshot job (~4 CMC credits/run)
+docker compose --profile live up -d     # live: also the snapshot job (~4 CMC credits/run) and the bot
 make docker-smoke                       # build + run in MOCK_MODE + check health, API, UI, MCP
 ```
 
 Keys come from `.env` (or your platform's secrets) at runtime; the image never contains them.
 Behind a proxy, the per-IP rate limit uses `X-Forwarded-For` (`FORWARDED_ALLOW_IPS`, default `*`;
 set it to your proxy's address if the container is reachable directly).
+
+## Telegram bot
+
+```bash
+make bot                 # long polling; needs TELEGRAM_BOT_TOKEN in .env (respects MOCK_MODE)
+```
+
+Forward a post to the bot, or paste any text, and it replies with a verdict per claim and a link
+to the full receipt; a forwarded message is checked for the date it was first posted. In groups
+(privacy mode on), send `/check <text>`, or reply `/check` to a message. 10 checks per minute
+per user. Only one process can poll a token: stop the local bot while the deployed one runs.
 
 ## Use it from an AI agent (MCP)
 

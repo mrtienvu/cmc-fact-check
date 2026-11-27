@@ -115,8 +115,8 @@ Legend: `[ ]` todo · `[~]` in progress · `[x]` done · `[!]` blocked (say why)
   - AC: works in the MCP Inspector; README snippets for LibreChat and Claude Desktop.
   - Split: [x] **T2.6a** (2026-11-27) `mcp_server.py` tool `check_claims` + stdio (`make mcp`, `receipts-mcp`). [x] **T2.6b** (2026-11-27) streamable HTTP at `/mcp` on the web app (host check for the deploy URL), smoke covers stdio + HTTP, README snippets.
   - Left for Tien (AC): open it in the MCP Inspector (`npx @modelcontextprotocol/inspector uv run receipts-mcp`). Open: `/mcp` has no rate limit (REST has 20/min per IP); proposed as a global daily check cap in M3 to protect CMC credits during judging.
-- [ ] **T2.7** Create the Telegram bot with BotFather; token into `.env` · owner: tien
-- [ ] **T2.8** Telegram bot (long polling) per SPEC §8 · owner: claude · deps: T2.5 T2.7 · V: L1 L2 L5
+- [x] **T2.7** Create the Telegram bot with BotFather; token into `.env` · owner: tien — Tien, 2026-11-27
+- [x] **T2.8** Telegram bot (long polling) per SPEC §8 · owner: claude · deps: T2.5 T2.7 · V: L1 L2 L5 — `receipts/bot/telegram.py`, `make bot`; 18 handler tests + smoke; **Tien's manual test pending** (2026-11-27)
   - AC: handler tests with fake updates (text, forwarded with a date, `/check` in a group, too long, rate limited); manual test by Tien.
 - [ ] **T2.9** Milestone review M2 · owner: tien
   - AC: real check from the web API, MCP (LibreChat) and Telegram; eval numbers approved.
@@ -130,7 +130,7 @@ Legend: `[ ]` todo · `[~]` in progress · `[x]` done · `[!]` blocked (say why)
   - ✔ 2026-11-27: `/api/rules` (Tien OK) + the three tabs (`web/views.js`, helpers in `web/dom.js`); receipt page links back to the app. Checked in headless Chromium (1280 + 390 px).
 - [x] **T3.3** Status badge + plan-fallback banners; `DEMO_TOGGLES` (guard off) for the video only · owner: claude · deps: T3.1 · V: L5
   - ✔ 2026-11-27: status badge, data-source banners, real guard switch (`guard:false` + `demo_toggles`, Tien OK); checked in headless Chromium with DEMO_TOGGLES=true.
-- [ ] **T3.4** Dockerfile + compose (web, bot, snapshot job) + health checks · owner: claude · deps: T2.8 · V: L5
+- [x] **T3.4** Dockerfile + compose (web, bot, snapshot job) + health checks · owner: claude · deps: T2.8 · V: L5 — `bot` service added (profiles live/bot), 2026-11-27
   - 2026-11-27 (started before T2.8, Tien: "yes, start T3.4"): image + `web` + `snapshot` (profile `live`) + health check + `make docker-smoke` done; **left: the `bot` service** once T2.8 exists, then tick.
 - [ ] **T3.5** Choose a deploy target and create the account; set secrets on the platform · owner: tien
 - [ ] **T3.6** Deploy + post-deploy smoke against the public URL · owner: claude · deps: T3.4 T3.5 · live · V: L5 L6

@@ -2,8 +2,8 @@
 
 No keys and no live calls: MOCK_MODE serves frozen CMC fixtures, and the LLM is replayed from
 recordings (else rules). A temp DB is used so data/ is never touched. The MCP tool is called
-with the real SDK client over HTTP (/mcp) and over stdio (`receipts.mcp_server`). The bot
-handler is added when it exists (T2.8).
+with the real SDK client over HTTP (/mcp) and over stdio (`receipts.mcp_server`). The bot's
+handler gets a fake private-chat update (a real python-telegram-bot object; nothing is sent).
 """
 
 from __future__ import annotations
@@ -102,8 +102,40 @@ def main() -> int:
         finally:
             proc.terminate()
             proc.wait(timeout=10)
-    print("smoke: bot handler (T2.8) not built yet")
+        check(asyncio.run(bot_reply(Path(tmp) / "bot.db")).startswith("🧾 Checked"), "bot reply")
     return 0
+
+
+async def bot_reply(db_path: Path) -> str:
+    """The Telegram handler on a fake private message, in MOCK_MODE; the reply is captured."""
+    from datetime import UTC, datetime
+    from types import SimpleNamespace
+
+    from telegram import Chat, Message, Update, User
+
+    from receipts.bot import telegram as bot
+    from receipts.check.pipeline import Pipeline
+    from receipts.cmc.client import build_client
+    from receipts.config import Settings
+    from receipts.store import db
+
+    cfg = Settings(mock_mode=True, cmc_fixture_set="demo", db_path=db_path)
+    conn = db.connect(db_path)
+    core = bot.BotCore(cfg, Pipeline(cfg, build_client(cfg, conn), conn=conn))
+    replies: list[str] = []
+
+    async def reply(msg: Message, text: str, **kw: object) -> None:
+        replies.append(text)
+
+    async def typing(chat_id: int, action: object) -> None:
+        return None
+
+    Message.reply_text = reply  # type: ignore[method-assign,assignment]
+    user = User(id=1, first_name="Smoke", is_bot=False)
+    msg = Message(1, datetime.now(UTC), Chat(1, Chat.PRIVATE), from_user=user, text=MCP_TEXT)
+    ctx = SimpleNamespace(bot_data={"core": core}, bot=SimpleNamespace(send_chat_action=typing))
+    await bot.on_message(Update(1, message=msg), ctx)  # type: ignore[arg-type]
+    return replies[0] if replies else ""
 
 
 if __name__ == "__main__":

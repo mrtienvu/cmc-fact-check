@@ -1,7 +1,9 @@
 # Receipts: `docker compose up` runs the web app (API, UI, MCP at /mcp) in MOCK_MODE by default.
 # Live: set MOCK_MODE=false and the keys in .env (never committed), then
 #   docker compose --profile live up -d      # adds the hourly snapshot job (~4 CMC credits/run)
-# The bot service is added with the Telegram bot (T2.8).
+#   docker compose --profile live up -d      # ...and the Telegram bot (needs TELEGRAM_BOT_TOKEN)
+#   docker compose --profile bot up -d       # only the bot (e.g. in MOCK_MODE for a demo)
+# Only one process may poll a bot token: stop `make bot` locally while the deployed bot runs.
 x-app: &app
   build: .
   image: receipts:latest
@@ -26,6 +28,16 @@ services:
     command: ["python", "-m", "receipts.snapshot", "--live"]
     healthcheck:
       disable: true  # no HTTP port; the job reports each run in its log
+    depends_on:
+      web:
+        condition: service_healthy
+
+  bot:
+    <<: *app
+    profiles: ["live", "bot"]  # needs TELEGRAM_BOT_TOKEN; never starts by accident
+    command: ["python", "-m", "receipts.bot.telegram"]
+    healthcheck:
+      disable: true  # long polling, no HTTP port; errors go to its log
     depends_on:
       web:
         condition: service_healthy

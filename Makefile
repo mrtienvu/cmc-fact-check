@@ -75,8 +75,8 @@ verify: verify-fast smoke ## L1–L5
 run: ## Web + API (respects MOCK_MODE)
 	$(RUN) uvicorn receipts.api.app:create_app --factory --host $(or $(HOST),127.0.0.1) --port $(or $(PORT),8000)
 
-bot: ## Telegram bot (long polling)
-	@echo "bot: not built yet (T2.8)"
+bot: ## Telegram bot, long polling (needs TELEGRAM_BOT_TOKEN; respects MOCK_MODE)
+	$(RUN) receipts-bot
 
 mcp: ## MCP server, stdio
 	$(RUN) receipts-mcp

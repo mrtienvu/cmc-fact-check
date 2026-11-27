@@ -1,1 +1,1 @@
-"""receipts.bot package."""
+"""Telegram bot (T2.8)."""

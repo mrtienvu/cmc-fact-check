@@ -28,3 +28,10 @@ def test_compose_snapshot_job_is_opt_in() -> None:
     assert 'profiles: ["live"]' in snapshot
     assert "--live" in snapshot  # refuses to snapshot fixtures in MOCK_MODE
     assert "required: false" in text  # runs without a .env (MOCK_MODE)
+
+
+def test_compose_bot_is_opt_in() -> None:
+    text = (ROOT / "docker-compose.yml").read_text("utf-8")
+    bot = text[text.index("  bot:") : text.index("volumes:\n  receipts-data:")]
+    assert 'profiles: ["live", "bot"]' in bot
+    assert '"receipts.bot.telegram"' in bot

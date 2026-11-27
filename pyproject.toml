@@ -17,6 +17,7 @@ dependencies = [
 
 [project.scripts]
 receipts-mcp = "receipts.mcp_server:main"
+receipts-bot = "receipts.bot.telegram:main"
 
 [dependency-groups]
 dev = [

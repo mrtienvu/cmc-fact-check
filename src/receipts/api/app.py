@@ -8,8 +8,6 @@ Run with `make run` (respects MOCK_MODE).
 from __future__ import annotations
 
 import json
-import time
-from collections import defaultdict, deque
 from collections.abc import AsyncIterator, Awaitable, Callable
 from contextlib import asynccontextmanager
 from datetime import date
@@ -29,9 +27,9 @@ from receipts.check.pipeline import DailyBudgetReached, Pipeline
 from receipts.cmc.client import build_client
 from receipts.config import Settings
 from receipts.models import Receipt
+from receipts.ratelimit import RateLimiter
 from receipts.store import db
 
-WINDOW_SECONDS = 60.0
 WEB_DIR = Path(__file__).resolve().parents[3] / "web"  # the static UI (repo root/web)
 UI_CSP = (
     "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; "
@@ -49,25 +47,6 @@ class CheckRequest(BaseModel):
     written_at: date | None = None
     source: str | None = Field(default=None, max_length=100)
     guard: bool = True  # False only with DEMO_TOGGLES=true (the demo video's switch)
-
-
-class RateLimiter:
-    """Sliding one-minute window per key (client IP)."""
-
-    def __init__(self, per_min: int) -> None:
-        self.per_min = per_min
-        self.hits: defaultdict[str, deque[float]] = defaultdict(deque)
-
-    def allow(self, key: str, now: float | None = None) -> bool:
-        """Record a hit and say whether it is within the limit."""
-        now = time.monotonic() if now is None else now
-        hits = self.hits[key]
-        while hits and now - hits[0] >= WINDOW_SECONDS:
-            hits.popleft()
-        if len(hits) >= self.per_min:
-            return False
-        hits.append(now)
-        return True
 
 
 def load_samples() -> list[dict[str, Any]]:
