@@ -245,3 +245,26 @@ def test_reshape_tokenized_asset_price_is_the_rwa_average() -> None:
     text = "Tokenized gold now trades near $2,650 an ounce."
     gold = v.reshape(c("near $2,650 an ounce", "price", "GOLD", 2650), text)
     assert gold.type == "rwa_avg_price"
+
+
+@pytest.mark.parametrize(
+    ("text", "span", "value", "fixed"),
+    [
+        ("BTC is down about 4.7% in the last 24 hours.", "4.7%", "4.7", "-4.7"),  # r-003 shape
+        ("ETH fell 3% today.", "ETH fell 3%", "3", "-3"),
+        ("SOL rose 5% this week.", "SOL rose 5%", "-5", "5"),
+        ("SOL is up -2% today", "-2%", "-2", "-2"),  # an explicit sign wins over the word
+        ("BTC dropped by 2.5% today", "2.5%", "2.5", "-2.5"),
+        ("BTC -3.51% in 24h", "BTC -3.51%", "-3.51", "-3.51"),  # no word: unchanged
+        ("BTC 4% in 24h", "BTC 4%", "4", "4"),
+        ("BTC is down 0% today", "BTC is down 0%", "0", "0"),  # 0 has no sign to fix
+        ("BTC is down 2% but ETH gained 4% today.", "ETH gained 4%", "-4", "4"),  # own clause
+    ],
+)
+def test_reshape_takes_a_change_sign_from_the_words(
+    text: str, span: str, value: str, fixed: str
+) -> None:
+    from receipts.models import Claim
+
+    claim = Claim(span=span, type="change", subject="BTC", value=D(value), unit="pct", window="24h")
+    assert v.reshape(claim, text).value == D(fixed)

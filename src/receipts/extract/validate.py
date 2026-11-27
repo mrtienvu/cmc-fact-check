@@ -15,6 +15,7 @@ from typing import Any
 
 from pydantic import ValidationError
 
+from receipts.extract.rules import CHANGE_VERB, NEGATIVE_VERBS
 from receipts.models import Claim, ClaimType, DroppedClaim, GuardReport, Unit
 from receipts.resolve.entities import COIN_ALIASES, RWA_ALIASES
 
@@ -144,12 +145,28 @@ def _clause(span: str, text: str) -> tuple[str, str]:
     return text[left:end], text[end:right]
 
 
+_FIRST_NUMBER = re.compile(r"[+\-−]?\d")
+
+
+def _falling(span: str, text: str) -> bool | None:
+    """Direction stated right before the claim's number, in its own clause: an explicit sign
+    wins, else the change verb ("down about 4.7%"); None if the text states neither."""
+    before, _ = _clause(span, text)
+    number = _FIRST_NUMBER.search(span)
+    prefix = before[: len(before) - len(span)] + span[: number.start() if number else 0]
+    if number and span[number.start()] in "+-−":
+        return span[number.start()] != "+"
+    verb = CHANGE_VERB.search(prefix)
+    return None if verb is None else verb["verb"].lower() in NEGATIVE_VERBS
+
+
 def reshape(claim: Claim, cleaned_text: str) -> Claim:
     """Deterministic fixes to an extractor's claim shape (T2.3, from the live eval):
     market-wide types have no subject; a market cap without a coin is the total market cap;
     a % change without a coin is `other` (total-market-cap moves aren't checked); a price in a
     threshold / low / weekly-close clause is `other`; after "all-time high" it is `ath`; for a
-    tokenized asset (GOLD, NVDA…) it is `rwa_avg_price`. Returns the same object if unchanged."""
+    tokenized asset (GOLD, NVDA…) it is `rwa_avg_price`; a change's sign follows the words
+    ("down about 4.7%" is −4.7). Returns the same object if unchanged."""
     update: dict[str, Any] = {}
     if claim.type in MARKET_WIDE and claim.subject is not None:
         update["subject"] = None
@@ -157,6 +174,10 @@ def reshape(claim: Claim, cleaned_text: str) -> Claim:
         update["type"] = "total_mcap"
     elif claim.type == "change" and claim.subject is None:
         update |= {"type": "other", "window": None}
+    elif claim.type == "change":
+        falling = _falling(claim.span, cleaned_text)
+        if falling is not None and claim.value != 0 and falling != (claim.value < 0):
+            update["value"] = -claim.value  # the sign the words state (T2.3 holdout r-003)
     elif claim.type == "price" and (claim.subject or "").upper() in _RWA_SYMBOLS:
         update["type"] = "rwa_avg_price"  # a tokenized asset's price is CMC's RWA average
     elif claim.type == "price":
