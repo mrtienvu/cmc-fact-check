@@ -96,10 +96,10 @@ Legend: `[ ]` todo · `[~]` in progress · `[x]` done · `[!]` blocked (say why)
 
 ## M2 · AI extraction + interfaces — by Tue 1 Dec
 
-- [ ] **T2.1** LLM extractor with JSON schema, the prompt from SPEC §7, retry once, fallback to rules · owner: claude · deps: T1.8 · V: L1 L2 L3 L4
+- [x] **T2.1** LLM extractor with JSON schema, the prompt from SPEC §7, retry once, fallback to rules · owner: claude · deps: T1.8 · V: L1 L2 L3 L4
   - From the M1 review (S11): async extractor in the pipeline; LLM→rules fallback recorded in `ExtractionReport` (model, fallback_reason); validation checks that `value` matches the number in its span.
   - AC: fake-LLM tests: valid output; invalid JSON → retry → rules fallback; an injection inside `<post>` doesn't change output; spans that aren't in the text get dropped.
-  - Split (300-line rule): [x] **T2.1a** `extract/llm.py`: prompt, strict schema, retry once, rules fallback, `OpenAIChat`, `RecordedChat` + `record()` (2026-11-27). [ ] **T2.1b** async extractor in the pipeline, `ExtractionReport.model/fallback_reason`, build the extractor from settings (MOCK_MODE → recorded), value-matches-span check, eval uses it.
+  - Split (300-line rule): [x] **T2.1a** `extract/llm.py`: prompt, strict schema, retry once, rules fallback, `OpenAIChat`, `RecordedChat` + `record()` (2026-11-27). [x] **T2.1b** (2026-11-27) async extractor in the pipeline, `ExtractionReport.model/fallback_reason`, build the extractor from settings (MOCK_MODE → recorded), value-matches-span check, eval uses it.
 - [ ] **T2.2** Choose the LLM provider/model for dev and the public demo; put the key in `.env` and set a spend limit · owner: tien
 - [ ] **T2.3** `make eval-live` round 1 (≈60 calls) + prompt fixes until targets are met; record outputs · owner: claude · live · deps: T2.1 T2.2 · V: L4 L6
   - AC: recall ≥ 0.90, precision ≥ 0.90 on the non-holdout split; new baseline approved by Tien.

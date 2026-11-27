@@ -37,6 +37,10 @@ _NUMBER = re.compile(
     re.I,
 )
 _HAS_DIGIT = re.compile(r"\d")
+_SPAN_NUMBER = re.compile(
+    r"(\d[\d,]*(?:\.\d+)?|\.\d+)(?:\s*(k|thousand|mn|m|million|bn|b|billion|tn|t|trillion)(?![a-z]))?",
+    re.I,
+)
 
 UNITS: dict[ClaimType, tuple[Unit, ...]] = {
     "price": ("usd",),
@@ -111,6 +115,23 @@ def parse_number(value: Any) -> Decimal | None:
     return -number if match["sign"] in ("-", "−") else number
 
 
+def value_in_span(value: Decimal, span: str) -> bool:
+    """True if |value| is a number written in the span, as is or scaled ("$97K" → 97, 97000).
+
+    The sign comes from words ("down 3%"), so only the magnitude is compared. This stops an
+    extractor from attaching a number the text never states to a real span (review S11).
+    """
+    size = abs(value)
+    for match in _SPAN_NUMBER.finditer(span):
+        number = Decimal(match[1].replace(",", ""))
+        found = [number]
+        if match[2]:
+            found.append(number * _SCALE[match[2].lower()])
+        if size in found:
+            return True
+    return False
+
+
 def sanity_error(claim: Claim) -> str | None:
     """Why a claim's value or unit is implausible, or None."""
     allowed = UNITS.get(claim.type)
@@ -174,6 +195,9 @@ def validate(
         problem = sanity_error(claim)
         if problem is not None:
             dropped.append(_drop(raw, f"sanity: {problem}"))
+            continue
+        if not value_in_span(claim.value, claim.span):
+            dropped.append(_drop(raw, f"value {claim.value} is not a number in the span"))
             continue
         key = (claim.type, (claim.subject or "").upper(), claim.window or "", claim.span)
         if key in seen:

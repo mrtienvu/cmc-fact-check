@@ -17,6 +17,7 @@ from datetime import date
 from pathlib import Path
 from typing import Any, Literal, Protocol, get_args
 
+from receipts.config import Settings
 from receipts.extract import rules
 from receipts.models import ClaimType, Unit, Window
 
@@ -224,3 +225,19 @@ def record(directory: Path, messages: Messages, output: str, *, model: str) -> P
     payload = {"user": user, "model": model, "output": output}
     path.write_text(json.dumps(payload, ensure_ascii=False, indent=1) + "\n", "utf-8")
     return path
+
+
+def build_extractor(settings: Settings) -> LlmExtractor | None:
+    """MOCK_MODE: replay recordings (else rules). Live: the configured LLM, None without a key."""
+    key = settings.llm_api_key.get_secret_value() if settings.llm_api_key else ""
+    if settings.mock_mode:
+        chat: ChatClient = RecordedChat(settings.llm_recorded_dir / settings.llm_model)
+    elif not key:
+        return None
+    else:
+        from openai import AsyncOpenAI
+
+        chat = OpenAIChat(
+            AsyncOpenAI(base_url=settings.llm_base_url, api_key=key), model=settings.llm_model
+        )
+    return LlmExtractor(chat, model=settings.llm_model)

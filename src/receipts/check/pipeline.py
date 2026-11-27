@@ -10,7 +10,7 @@ import secrets
 import sqlite3
 from collections.abc import Callable, Mapping, Sequence
 from datetime import UTC, date, datetime
-from typing import Any, Literal
+from typing import Any
 
 from receipts.check.checkers import DASH, check_claim, claimed_display
 from receipts.check.fetch import Fetcher
@@ -18,6 +18,7 @@ from receipts.check.tolerances import load_tolerances
 from receipts.cmc.client import CmcClient
 from receipts.config import Settings
 from receipts.extract import rules
+from receipts.extract.llm import Extraction, LlmExtractor, build_extractor
 from receipts.extract.validate import validate
 from receipts.formatting import format_date
 from receipts.guard.sanitize import sanitize
@@ -26,6 +27,7 @@ from receipts.resolve.timing import effective_date
 from receipts.store import db
 
 Extractor = Callable[[str, date], Sequence[Mapping[str, Any]]]
+NO_LLM_KEY = "no LLM key configured"
 
 
 FAILED_RULE = (
@@ -85,16 +87,23 @@ class Pipeline:
         client: CmcClient,
         *,
         conn: sqlite3.Connection | None = None,
-        extractor: Extractor = rules.extract,
-        extractor_name: Literal["llm", "rules"] = "rules",
+        extractor: LlmExtractor | Extractor | None = None,
         clock: Callable[[], datetime] = lambda: datetime.now(UTC),
         id_factory: Callable[[], str] = new_receipt_id,
     ) -> None:
         self.settings, self.client, self.conn = settings, client, conn
-        self.extractor, self.extractor_name = extractor, extractor_name
+        self.extractor = extractor or build_extractor(settings) or rules.extract
         self.clock, self.id_factory = clock, id_factory
         self.fetcher = Fetcher(client, conn=conn)
         self.tolerances = load_tolerances(settings.tolerance_overrides)
+
+    async def extract(self, cleaned_text: str, written: date) -> Extraction:
+        """Raw claims from the LLM extractor (it falls back itself) or a plain rule function."""
+        if isinstance(self.extractor, LlmExtractor):
+            return await self.extractor.extract(cleaned_text, written)
+        raw = [dict(c) for c in self.extractor(cleaned_text, written)]
+        reason = None if self.settings.mock_mode else NO_LLM_KEY
+        return Extraction(raw, "rules", fallback_reason=reason)
 
     def today(self) -> date:
         """The fixture set's date in MOCK_MODE, else today's UTC date."""
@@ -130,8 +139,8 @@ class Pipeline:
         today = self.today()
         written, notes = self._written(written_at or today, today)
         guarded = sanitize(text)
-        raw = self.extractor(guarded.cleaned_text, written)
-        validated = validate(raw, guarded.cleaned_text, guarded.report)
+        extraction = await self.extract(guarded.cleaned_text, written)
+        validated = validate(extraction.claims, guarded.cleaned_text, guarded.report)
         results: list[CheckResult] = []
         if not validated.withheld:
             for claim in validated.claims:
@@ -157,7 +166,12 @@ class Pipeline:
             checked_at=self.clock().astimezone(UTC).isoformat(timespec="seconds"),
             plan=self.settings.cmc_plan,
             guard=guarded.report,
-            extraction=ExtractionReport(extractor=self.extractor_name, dropped=validated.dropped),
+            extraction=ExtractionReport(
+                extractor=extraction.extractor,
+                model=extraction.model,
+                fallback_reason=extraction.fallback_reason,
+                dropped=validated.dropped,
+            ),
             withheld=validated.withheld,
             withheld_reason=validated.withheld_reason,
             results=results,

@@ -143,9 +143,9 @@ Anything outside "roughly right" is `wrong`. Tolerances live in settings and app
 - Number normalization in the prompt *and* again in code: `97K` → 97000, `$1.93 trillion` → 1.93e12, `-3%`/`down 3%` → −3, "this week" → `7d`, "this month" → `30d`, "today"/"24h" → `24h`.
 - Future tense, targets, "by <date>", "next stop" → `forecast`.
 
-**Rule extractor** (`rules.py`): deterministic regexes (port and harden the prototype's `extract()`). Used when the LLM is unavailable, returns invalid JSON twice, or `MOCK_MODE` has no recording. It also serves as a test oracle.
+**Rule extractor** (`rules.py`): deterministic regexes (port and harden the prototype's `extract()`). Used when the LLM is unavailable, returns invalid JSON twice, or `MOCK_MODE` has no recording. It also serves as a test oracle. The receipt's `extraction` says which extractor ran (`llm` with `model`, or `rules` with `fallback_reason`: no LLM key, the LLM call failed (exception type only), invalid JSON twice, or no recording).
 
-**Validation** (`validate.py`): schema check · **span rule** · value sanity (price > 0, F&G 0–100, dominance 0–100) · dedupe by (type, subject, window, span) · **consistency rule** → `withheld` (CLAUDE.md §4.9: 0 claims and either numbers in crypto context, or guard-flagged text that still has numbers; decided 2026-11-25).
+**Validation** (`validate.py`): schema check · **span rule** · value sanity (price > 0, F&G 0–100, dominance 0–100) · **value in span**: \|value\| must be a number written in the span, as is or scaled (`$97K` → 97 or 97000; the sign may come from words), T2.1b · dedupe by (type, subject, window, span) · **consistency rule** → `withheld` (CLAUDE.md §4.9: 0 claims and either numbers in crypto context, or guard-flagged text that still has numbers; decided 2026-11-25).
 
 ## 8. Interfaces (contracts — ask before changing)
 

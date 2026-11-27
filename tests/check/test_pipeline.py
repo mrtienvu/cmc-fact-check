@@ -165,3 +165,34 @@ async def test_mock_mode_clamps_later_dates_to_the_demo_day() -> None:
 
 async def test_no_notes_normally() -> None:
     assert (await make().check("BTC at 97K.")).notes == []
+
+
+async def test_default_extractor_in_mock_mode_replays_or_falls_back() -> None:
+    r = await make().check("BTC at 97K.")
+    assert r.extraction.extractor == "rules"
+    assert r.extraction.fallback_reason == "no recorded LLM output for this text (MOCK_MODE)"
+    assert [x.verdict for x in r.results] == ["correct"]
+
+
+async def test_llm_extractor_is_awaited_and_reported() -> None:
+    import json
+
+    from receipts.extract.llm import LlmExtractor
+
+    class Chat:
+        async def complete(self, messages: Any, schema: Any) -> str:
+            claim = {"span": "BTC at 97K", "type": "price", "subject": "BTC", "value": 97000}
+            return json.dumps({"claims": [claim | {"unit": "usd", "approx": False}]})
+
+    pipe = make()
+    pipe.extractor = LlmExtractor(Chat(), model="m-1")
+    r = await pipe.check("BTC at 97K.")
+    assert (r.extraction.extractor, r.extraction.model) == ("llm", "m-1")
+    assert r.extraction.fallback_reason is None
+    assert [x.verdict for x in r.results] == ["correct"]
+
+
+async def test_live_without_a_key_uses_rules_and_says_why() -> None:
+    r = await make(mock=False).check("Stay humble.")
+    assert r.extraction.extractor == "rules"
+    assert r.extraction.fallback_reason == "no LLM key configured"

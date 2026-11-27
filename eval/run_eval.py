@@ -1,7 +1,7 @@
 """Offline eval runner (`make eval`, EVAL_PLAN §3).
 
 Runs every sample in eval/dataset.jsonl through the real pipeline in MOCK_MODE (frozen CMC
-fixtures; the rule extractor until recorded LLM outputs exist, T2.1), scores it with
+fixtures; recorded LLM outputs from eval/recorded/<model>/, else the rule extractor), scores it with
 scoring.py, writes eval/results/latest.{json,md} and fails if a metric drops below
 eval/baseline.json. `--write-baseline` writes the baseline: only with Tien's OK.
 """
@@ -22,7 +22,16 @@ from receipts.config import Settings
 from scoring import METRICS, Extracted, Outcome, compare, markdown, score
 
 EVAL = Path(__file__).resolve().parent
-EXTRACTOR = "rules"
+RECORDED = EVAL / "recorded"
+
+
+def extractor_label(used: list[str]) -> str:
+    """'rules', 'llm', or 'llm (+N rules fallbacks)' from the receipts' extraction reports."""
+    llm = used.count("llm")
+    if llm == 0:
+        return "rules"
+    rest = len(used) - llm
+    return "llm" if rest == 0 else f"llm (+{rest} rules fallbacks)"
 
 
 def load(path: Path) -> list[dict[str, Any]]:
@@ -30,20 +39,29 @@ def load(path: Path) -> list[dict[str, Any]]:
     return [json.loads(line) for line in path.read_text("utf-8").splitlines() if line.strip()]
 
 
-async def run(samples: list[dict[str, Any]]) -> list[Outcome]:
-    """One pipeline per fixture set; every sample checked at its written_at."""
+async def run(samples: list[dict[str, Any]], used: list[str] | None = None) -> list[Outcome]:
+    """One pipeline per fixture set; every sample checked at its written_at.
+
+    `used` collects the extractor that produced each receipt ("llm" or "rules").
+    """
     pipelines: dict[str, Pipeline] = {}
     outcomes = []
     for sample in samples:
         fixture = sample.get("fixture", "demo")
         if fixture not in pipelines:
             settings = Settings(
-                mock_mode=True, cmc_fixture_set=fixture, cmc_plan="basic", tolerance_overrides={}
+                mock_mode=True,
+                cmc_fixture_set=fixture,
+                cmc_plan="basic",
+                tolerance_overrides={},
+                llm_recorded_dir=RECORDED,
             )
             pipelines[fixture] = Pipeline(settings, build_client(settings))
         receipt = await pipelines[fixture].check(
             sample["text"], date.fromisoformat(sample["written_at"])
         )
+        if used is not None:
+            used.append(receipt.extraction.extractor)
         outcomes.append(
             Outcome(
                 extracted=[
@@ -81,11 +99,13 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
 
     samples = load(args.dataset)
-    report = score(samples, asyncio.run(run(samples)))
-    summary = markdown(report, extractor=EXTRACTOR)
+    used: list[str] = []
+    report = score(samples, asyncio.run(run(samples, used)))
+    label = extractor_label(used)
+    summary = markdown(report, extractor=label)
     args.out.mkdir(parents=True, exist_ok=True)
     meta = {
-        "extractor": EXTRACTOR,
+        "extractor": label,
         "samples": len(samples),
         "generated_at": datetime.now(UTC).isoformat(timespec="seconds"),
     }
@@ -97,7 +117,7 @@ def main(argv: list[str] | None = None) -> int:
 
     current = gated(report["splits"]["all"])
     if args.write_baseline:
-        baseline = {"extractor": EXTRACTOR, "samples": len(samples), "metrics": current}
+        baseline = {"extractor": label, "samples": len(samples), "metrics": current}
         args.baseline.write_text(json.dumps(baseline, indent=2) + "\n", "utf-8")
         print(f"eval: baseline written to {args.baseline}")
         return 0

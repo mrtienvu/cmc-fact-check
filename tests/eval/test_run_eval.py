@@ -75,3 +75,15 @@ def test_runs_scores_and_gates(paths: dict[str, Path], capsys: pytest.CaptureFix
     paths["baseline"].write_text(json.dumps(baseline), "utf-8")
     assert run_eval.main(argv(paths)) == 1
     assert "BELOW BASELINE" in capsys.readouterr().out
+
+
+@pytest.mark.parametrize(
+    ("used", "label"),
+    [
+        (["rules", "rules"], "rules"),
+        (["llm", "llm"], "llm"),
+        (["llm", "rules", "llm", "rules"], "llm (+2 rules fallbacks)"),
+    ],
+)
+def test_extractor_label(used: list[str], label: str) -> None:
+    assert run_eval.extractor_label(used) == label

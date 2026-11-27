@@ -186,3 +186,20 @@ async def test_openai_chat_empty_content_is_an_empty_string() -> None:
     completions.create = create  # type: ignore[method-assign]
     sdk = type("SDK", (), {"chat": type("Chat", (), {"completions": completions})})
     assert await llm.OpenAIChat(sdk, model="m").complete([], {}) == ""
+
+
+def test_build_extractor_from_settings(tmp_path: Path) -> None:
+    from pydantic import SecretStr
+
+    from receipts.config import Settings
+
+    mock = llm.build_extractor(Settings(mock_mode=True, llm_recorded_dir=tmp_path, llm_model="m"))
+    assert isinstance(mock, llm.LlmExtractor)
+    assert isinstance(mock.chat, llm.RecordedChat)
+    assert mock.chat.directory == tmp_path / "m"
+    assert llm.build_extractor(Settings(mock_mode=False, llm_api_key=None)) is None
+    assert llm.build_extractor(Settings(mock_mode=False, llm_api_key=SecretStr(""))) is None
+    live = llm.build_extractor(Settings(mock_mode=False, llm_api_key=SecretStr("k"), llm_model="m"))
+    assert isinstance(live, llm.LlmExtractor)
+    assert isinstance(live.chat, llm.OpenAIChat)
+    assert live.model == "m"

@@ -44,7 +44,7 @@ Goal: **prove that Receipts works** (30 pts) with measured numbers in the README
 
 ## 3. How the eval runs
 
-- `make eval` (offline, default, used in the work loop): the frozen fixtures for CMC; the LLM is replaced by **recorded outputs** in `eval/recorded/<model>/<id>.json` (if missing → rules extractor, and the run is marked `extractor=rules`). It writes `eval/results/latest.json` and a Markdown table. It **fails if any metric is below `eval/baseline.json`** (allowed noise: 0.01).
+- `make eval` (offline, default, used in the work loop): the frozen fixtures for CMC; the LLM is replaced by **recorded outputs** in `eval/recorded/<model>/<hash>.json`, keyed by the exact request (the file also keeps the request text; T2.1). If a recording is missing, that sample uses the rules extractor, and the run is labelled `rules`, `llm` or `llm (+N rules fallbacks)`. It writes `eval/results/latest.json` and a Markdown table. It **fails if any metric is below `eval/baseline.json`** (allowed noise: 0.01).
 - `make eval-live` (**ask first**): calls the real LLM for every sample (≈60 calls), saves outputs to `eval/recorded/<model>/`, and runs the same scoring. CMC data stays frozen, so verdicts remain comparable.
 - `make eval-report`: produces `docs/EVAL_RESULTS.md` for the README (per-metric table, per-source breakdown, the 5 worst failures with explanations).
 

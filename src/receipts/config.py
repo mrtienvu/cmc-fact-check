@@ -26,6 +26,7 @@ class Settings(BaseSettings):
     llm_base_url: str = "https://api.openai.com/v1"
     llm_api_key: SecretStr | None = None
     llm_model: str = "gpt-4o-mini"
+    llm_recorded_dir: Path = Path("eval/recorded")  # MOCK_MODE replays <dir>/<model>/
 
     # Telegram
     telegram_bot_token: SecretStr | None = None

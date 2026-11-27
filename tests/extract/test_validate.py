@@ -86,6 +86,7 @@ def test_valid_claims_kept_in_text_order() -> None:
             raw(type="change", unit="pct", window="7d", value=-120),
             "sanity: a fall cannot exceed 100%",
         ),
+        (raw(value=98000), "value 98000 is not a number in the span"),  # T2.1b
     ],
 )
 def test_dropped_with_reason(claim: dict[str, Any], reason: str) -> None:
@@ -154,3 +155,24 @@ def test_eval_withheld_labels_follow_the_rule() -> None:
         result = v.validate(sample["expected_claims"], guarded.cleaned_text, guarded.report)
         assert result.withheld is sample["expected_withheld"], sample["id"]
         assert len(result.claims) == len(sample["expected_claims"]), (sample["id"], result.dropped)
+
+
+@pytest.mark.parametrize(
+    ("value", "span", "ok"),
+    [
+        (D("97000"), "BTC is at $97K", True),
+        (D("97"), "BTC is at $97K", True),  # the bare number is fine too
+        (D("-3"), "down 3% over 24 hours", True),  # the sign comes from the words
+        (D("1.93e12"), "total market cap is $1.93 trillion", True),
+        (D("64542"), "BTC at USD 64,542", True),
+        (D("2.58e12"), "cap of 2.58T", True),
+        (D("0.5"), "a .5 premium", True),
+        (D("2"), "Ethereum is ranked #2", True),
+        (D("98000"), "BTC is at $97K", False),
+        (D("3"), "up 3.4% this week", False),
+        (D("2"), "2Tokens", True),
+        (D("5"), "no digits", False),
+    ],
+)
+def test_value_in_span(value: D, span: str, ok: bool) -> None:
+    assert v.value_in_span(value, span) is ok
