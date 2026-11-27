@@ -84,7 +84,7 @@ docs/                     SPEC, TASKS, EVAL_PLAN, CMC_API_NOTES, DEVLOG, TIEN_PL
 9. **The consistency rule** (refined by Tien, 2026-11-25): if extraction returns 0 claims and either (a) the cleaned text has numbers next to crypto vocabulary (a coin name or symbol, "market cap", "dominance", "fear & greed", "$", "%", …) or (b) the guard flagged the text and the cleaned text still has numbers, set `withheld=true` and don't show verdicts. Numbers with no crypto context ("10,000 members") are just "no claims found".
 10. All input text is untrusted. The guard runs before the LLM. Render user and API text with `textContent`, never `innerHTML`.
 11. Every number shown carries evidence: endpoint, params, `fetched_at`, `served_from` (live | cache | snapshot | fixture).
-12. Plan errors (HTTP 401/402/403/429 or CMC plan `error_code`, e.g. 1006) are handled: use a snapshot if one covers the date; otherwise the verdict is `cant_check` with reason `plan`. Never crash; never guess.
+12. Plan errors (HTTP 401/402/403/429 or CMC plan `error_code`, e.g. 1006) and CMC outages (5xx, network; added 2026-11-27) are handled: use a snapshot if one covers the date; otherwise the verdict is `cant_check` with reason `plan` (or `rate_limited` / `cmc_unavailable`). Never crash; never guess.
 13. Use only endpoints and fields recorded in `docs/CMC_API_NOTES.md`. If something is missing or contradicts the notes, add a probe task and ask.
 
 **Code**

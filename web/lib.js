@@ -180,7 +180,7 @@ export function dataNotices(receipt, plan) {
   }
   const snap = receipt.results.filter((r) => r.evidence.some((e) => e.served_from === "snapshot")).length;
   if (snap) {
-    out.push({ tone: "blue", text: `${claims(snap)} used Receipts' own saved CoinMarketCap snapshots, because the live endpoint wasn't available for that date on this plan. The receipt shows when each snapshot was taken.` });
+    out.push({ tone: "blue", text: `${claims(snap)} used Receipts' own saved CoinMarketCap snapshots, because CoinMarketCap's live data wasn't available for that date (plan limit, rate limit or outage). The receipt shows when each snapshot was taken.` });
   }
   return out;
 }

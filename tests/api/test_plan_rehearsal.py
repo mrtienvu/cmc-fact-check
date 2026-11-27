@@ -3,7 +3,8 @@
 The app runs in MOCK_MODE on the demo fixtures; a fault-injecting fixture source makes CMC answer
 the way it does when a plan, credit or rate limit blocks a call, or when CMC is down. Each check
 must still answer (HTTP 200, a stored receipt, a page that renders) with "Can't check" and the
-right reason, or with a verdict rebuilt from Receipts' own snapshots (CLAUDE.md §4.12). No live
+right reason, or with a verdict rebuilt from Receipts' own snapshots (CLAUDE.md §4.12; outages
+too since 2026-11-27, Tien OK). No live
 calls: the faults replace fixture replies.
 """
 
@@ -52,7 +53,6 @@ FAULTS: dict[str, tuple[Reply | Exception, str, bool]] = {
     "500 server error": (cmc_error(500, 500, "Internal error"), "cmc_unavailable", False),
     "network down": (httpx.ConnectError("unreachable"), "cmc_unavailable", False),
 }
-FALLS_BACK = [name for name, (_, reason, _) in FAULTS.items() if reason != "cmc_unavailable"]
 
 
 class Faulty:
@@ -139,8 +139,8 @@ def test_without_snapshots_every_failure_is_a_clean_cant_check(make_app: Any, na
         assert sum(r["credits"] for r in rows) == 0
 
 
-@pytest.mark.parametrize("name", FALLS_BACK)
-async def test_with_a_snapshot_plan_and_rate_limits_fall_back(
+@pytest.mark.parametrize("name", FAULTS)
+async def test_with_a_snapshot_every_failure_falls_back(
     tmp_path: Path, make_app: Any, name: str
 ) -> None:
     await take_snapshot(settings(tmp_path))
@@ -150,14 +150,6 @@ async def test_with_a_snapshot_plan_and_rate_limits_fall_back(
     for result in body["results"]:
         assert result["evidence"][-1]["served_from"] == "snapshot"
     assert body["headline"] == "Holds up: 2 of 2 claims check out."
-
-
-@pytest.mark.parametrize("name", ["500 server error", "network down"])
-async def test_an_outage_does_not_use_snapshots(tmp_path: Path, make_app: Any, name: str) -> None:
-    """SPEC §5 / CLAUDE.md §4.12 fall back on plan errors only; an outage says so instead."""
-    await take_snapshot(settings(tmp_path))
-    body = check(make_app(FAULTS[name][0]))
-    assert {r["reason"] for r in body["results"]} == {"cmc_unavailable"}
 
 
 def test_only_history_blocked_degrades_one_claim(make_app: Any) -> None:

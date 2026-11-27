@@ -167,7 +167,7 @@ Tool `check_claims(text: str, written_at?: str) -> {receipt_id, headline, summar
 
 ## 9. Data, caching, snapshots
 - Cache TTLs: map 24 h; quotes/latest 60 s; global 60 s; fear-greed latest 10 min; historical 24 h (immutable per date); RWA quotes 60 s.
-- **Snapshots:** the job (**hourly** while the app runs; decided 2026-11-22 to fit Basic's 15,000 credits/month) saves quotes for `TRACKED_SYMBOLS` (default top 50 by market cap + the RWA demo assets), global metrics and Fear & Greed. They're used as a fallback when a plan error blocks historical data for a covered date.
+- **Snapshots:** the job (**hourly** while the app runs; decided 2026-11-22 to fit Basic's 15,000 credits/month) saves quotes for `TRACKED_SYMBOLS` (default top 50 by market cap + the RWA demo assets), global metrics and Fear & Greed. They're used as a fallback for a covered date when a plan error or rate limit blocks the call, or when CMC is down (5xx or network; outages added 2026-11-27, Tien OK).
 - **Frozen demo-day fixtures:** `cmc/fixtures/demo/` holds one consistent dataset ("today" = the fixture date) that the golden tests, the eval and MOCK_MODE use.
 
 ## 10. Web UI (`web/`)

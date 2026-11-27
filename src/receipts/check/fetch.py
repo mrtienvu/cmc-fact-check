@@ -1,8 +1,9 @@
 """Fetch step: claim → Observation, using the CMC client, resolver and timing plans (I/O).
 
 The counterpart of the pure checkers. It never decides a verdict: it only gathers CMC values
-and evidence. Plan errors become `unavailable="plan"` (snapshot fallback arrives in T1.11);
-network/server errors become `no_data`. Claims that need no data make no calls.
+and evidence. Plan errors, rate limits and outages (5xx, network) are answered from a snapshot
+of the date when one exists, else `unavailable` = plan / rate_limited / cmc_unavailable. Claims
+that need no data make no calls.
 """
 
 from __future__ import annotations
@@ -101,7 +102,7 @@ class Fetcher:
     ) -> None:
         self.client = client
         self.resolver = resolver or EntityResolver(client)
-        self.conn = conn  # snapshots: the fallback when a plan error blocks a call
+        self.conn = conn  # snapshots: the fallback when CMC is blocked or down
 
     async def observe(self, claim: Claim, day: date, today: date) -> Observation:
         """CMC data for one claim at day D (never raises)."""
@@ -123,8 +124,8 @@ class Fetcher:
                 return await self._fallback(claim, day, today, evidence, "rate_limited")
             except PlanError:
                 return await self._fallback(claim, day, today, evidence)
-            except CmcDown:
-                return Observation(evidence=evidence, unavailable="cmc_unavailable")
+            except CmcDown:  # outages use snapshots too (Tien, 2026-11-27)
+                return await self._fallback(claim, day, today, evidence, "cmc_unavailable")
             except CmcError:
                 return Observation(evidence=evidence, unavailable="no_data")
         except MALFORMED:

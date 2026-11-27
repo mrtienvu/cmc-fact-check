@@ -498,17 +498,24 @@ async def test_honest_reasons(reply: Any, reason: str) -> None:
     assert r.rule == c.UNAVAILABLE_RULES[reason]
 
 
-async def test_rate_limit_falls_back_to_a_snapshot() -> None:
+@pytest.mark.parametrize(
+    "failure",
+    [
+        (429, {"status": {"error_code": 1008, "error_message": "Wait 60 seconds"}}),
+        (503, {"status": {"error_code": 503, "error_message": "down"}}),  # outage (2026-11-27)
+    ],
+    ids=["rate_limit", "outage"],
+)
+async def test_rate_limit_and_outage_fall_back_to_a_snapshot(failure: Any) -> None:
     from receipts.store import db
 
     conn = db.connect(":memory:")
     payload = {"data": {"usd": {"price": 60500}}, "evidence": ev(1)}
     db.save_snapshot(conn, "coin", "1", "2026-11-22T14:00:00Z", payload)
-    limited = (429, {"status": {"error_code": 1008, "error_message": "Wait 60 seconds"}})
     client = cc.CmcClient(
         Settings(mock_mode=True),
         fixtures=Script(
-            {"/v1/cryptocurrency/map": MAP, "/v3/cryptocurrency/quotes/latest": limited}
+            {"/v1/cryptocurrency/map": MAP, "/v3/cryptocurrency/quotes/latest": failure}
         ),
     )
     obs = await Fetcher(client, conn=conn).observe(claim(), TODAY, TODAY)
