@@ -101,6 +101,13 @@ def format_rank(value: Number) -> str:
     return f"#{_q(to_decimal(value), 0)}"
 
 
+def format_places(value: Number) -> str:
+    """A signed rank difference: 0 places · +1 place · −3 places."""
+    n = _q(to_decimal(value), 0)
+    unit = "place" if abs(n) == 1 else "places"
+    return f"0 {unit}" if n == 0 else f"{_sign(n)}{abs(n)} {unit}"
+
+
 def format_date(value: date) -> str:
     """22 Nov 2026 (UTC calendar date, en-GB order, no leading zero)."""
     return f"{value.day} {value.strftime('%b %Y')}"

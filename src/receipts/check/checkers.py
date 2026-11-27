@@ -36,6 +36,10 @@ UNAVAILABLE_RULES: dict[str, str] = {
     "rate_limited": "CoinMarketCap's rate limit was reached. Try again in a minute.",
     "cmc_unavailable": "CoinMarketCap didn't respond (network or server error). Try again later.",
 }
+RANK_PAST_RULE = (
+    "CoinMarketCap's historical quotes don't include rank, and no saved snapshot covers this "
+    "date, so a past rank can't be checked."
+)
 GRAMS_PER_OZ = Decimal("31.1034768")  # troy ounce
 PER_GRAM_BAND = Decimal("0.1")  # a per-gram price * 31.1 lands within 10% of the per-oz average
 
@@ -90,8 +94,10 @@ def claimed_display(claim: Claim) -> str:
     v = claim.value
     if claim.type == "change":
         return f"{fmt.format_pct(v)} ({claim.window})"
-    if claim.type == "fear_greed":
+    if claim.type in ("fear_greed", "altseason"):
         return fmt.format_index(v)
+    if claim.type == "rank":
+        return fmt.format_rank(v)
     if claim.type == "btc_dominance":
         return f"{fmt.to_decimal(v).quantize(Decimal('0.01'))}%"
     if claim.type == "forecast":
@@ -121,13 +127,18 @@ def _cant(claim: Claim, reason: CantCheckReason, rule: str, obs: Observation) ->
 def _value_display(claim: Claim, value: Decimal) -> str:
     if claim.type == "btc_dominance":
         return f"{value.quantize(Decimal('0.01'))}%"
-    if claim.type == "fear_greed":
+    if claim.type in ("fear_greed", "altseason"):
         return fmt.format_index(value)
+    if claim.type == "rank":
+        return fmt.format_rank(value)
     return _money(value, claim.type)
 
 
 def _diff(claim: Claim, actual: Decimal) -> tuple[Decimal, str]:
-    if claim.type in ("btc_dominance", "fear_greed"):
+    if claim.type == "rank":
+        d = claim.value - actual
+        return d, fmt.format_places(d)
+    if claim.type in ("btc_dominance", "fear_greed", "altseason"):
         d = pts_diff(claim.value, actual)
         return d, fmt.format_pts(d)
     d = pct_diff(claim.value, actual)
@@ -137,7 +148,8 @@ def _diff(claim: Claim, actual: Decimal) -> tuple[Decimal, str]:
 def check_level(
     claim: Claim, obs: Observation, tol: Tolerance, *, day: date, is_today: bool
 ) -> CheckResult:
-    """price, mcap, total_mcap, btc_dominance, fear_greed: compare a level with CMC's."""
+    """price, mcap, total_mcap, btc_dominance, fear_greed, rank, altseason, RWA average:
+    compare a level with CMC's (the closest point of day D; outdated if today differs)."""
     best = min(obs.points, key=lambda p: abs(p.value - claim.value))
     diff, diff_text = _diff(claim, best.value)
     at_d: Verdict = grade(diff, tol, claim.approx)
@@ -380,9 +392,9 @@ def check_claim(
         )
     if obs.unavailable is not None:
         rule = UNAVAILABLE_RULES.get(obs.unavailable, UNAVAILABLE_RULES["no_data"])
+        if claim.type == "rank" and obs.unavailable == "no_data" and day != today:
+            rule = RANK_PAST_RULE
         return _cant(claim, obs.unavailable, rule, obs)
-    if claim.type in ("rank", "altseason"):
-        return _cant(claim, "unsupported_claim", FIXED_RULES["not_yet"], obs)
     obs = usable(claim, obs)
     tol = tolerances[claim.type]
     is_today = day == today

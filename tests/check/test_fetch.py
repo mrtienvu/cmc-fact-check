@@ -17,7 +17,7 @@ from receipts.models import Claim
 from receipts.resolve import timing
 
 ROOT = Path(__file__).resolve().parents[2]
-P1 = {"rank", "altseason"}  # the RWA types are checked since T1.9
+P1: set[str] = set()  # every claim type is fetched since T2.4
 TODAY = date(2026, 11, 22)
 
 
@@ -67,7 +67,6 @@ async def test_no_fetch_types_make_no_calls() -> None:
         claim(type="forecast"),
         claim(type="other"),
         claim(type="ath"),
-        claim(type="rank", unit="rank"),
         claim(type="fear_greed", subject=None, unit="index", index_source="CNN"),
     ):
         assert await f.observe(cl, TODAY, TODAY) == c.Observation()
@@ -573,3 +572,98 @@ async def test_recent_past_mcap_falls_back_to_daily_when_hourly_has_no_market_ca
     assert params == ["1h", "daily"]  # tried hourly first, then the daily points
     price = await f.observe(claim(value=1), d, TODAY)
     assert len(price.points) == 24  # price still uses the hourly points
+
+
+async def test_rank_today_from_quotes_latest() -> None:
+    obs = await fetcher().observe(claim(type="rank", unit="rank", subject="SOL"), TODAY, TODAY)
+    assert [p.value for p in obs.points] == [5]
+    assert obs.evidence[-1].endpoint == "/v3/cryptocurrency/quotes/latest"
+
+
+async def test_rank_past_without_snapshots_is_no_data_and_costs_nothing() -> None:
+    f = fetcher()
+    rank = claim(type="rank", unit="rank", subject="SOL")
+    obs = await f.observe(rank, date(2026, 11, 20), TODAY)
+    assert obs.unavailable == "no_data"
+    assert all(e.credits == 0 for e in obs.evidence)  # only the free map lookup
+    future = await f.observe(rank, date(2026, 11, 30), TODAY)
+    assert future.unavailable == "no_data"
+    unknown = await f.observe(claim(type="rank", unit="rank", subject="NOPE"), TODAY, TODAY)
+    assert unknown.unavailable == "unknown_subject"
+    missing = await f.observe(claim(type="rank", unit="rank", subject=None), TODAY, TODAY)
+    assert missing.unavailable == "unknown_subject"
+
+
+async def test_rank_past_from_snapshots() -> None:
+    from receipts.store import db
+
+    conn = db.connect(":memory:")
+    for n, (ts, rank) in enumerate(
+        [("2026-11-20T09:00:00Z", 6), ("2026-11-20T15:00:00Z", 5), ("2026-11-22T10:00:00Z", 4)],
+        start=1,
+    ):
+        data = {"id": 5426, "symbol": "SOL", "cmc_rank": rank, "usd": {"price": 1}}
+        db.save_snapshot(conn, "coin", "5426", ts, {"data": data, "evidence": ev(n)})
+    f = Fetcher(fetcher().client, conn=conn)
+    obs = await f.observe(claim(type="rank", unit="rank", subject="SOL"), date(2026, 11, 20), TODAY)
+    assert [p.value for p in obs.points] == [6, 5]
+    assert obs.today == 4
+    assert [e.served_from for e in obs.evidence][-3:] == ["snapshot"] * 3
+    r = c.check_claim(
+        claim(type="rank", unit="rank", subject="SOL", value=5),
+        obs,
+        DEFAULTS,
+        day=date(2026, 11, 20),
+        today=TODAY,
+    )
+    assert r.verdict == "correct"  # #5 on the 20th; today #4 is within ±1, so not outdated
+
+
+def alt(value: int = 50) -> Claim:
+    return claim(type="altseason", unit="index", subject=None, value=value)
+
+
+async def test_altseason_today_and_past() -> None:
+    f = fetcher()
+    now = await f.observe(alt(), TODAY, TODAY)
+    assert [p.value for p in now.points] == [43]
+    past = await f.observe(alt(), date(2026, 11, 16), TODAY)
+    assert [p.ts[:10] for p in past.points] == ["2026-11-16", "2026-11-17"]
+    assert past.today == 43
+    hist = [e for e in past.evidence if e.endpoint.endswith("/historical")]
+    assert hist[0].params == {"timeframe": "7d"}
+
+
+@pytest.mark.parametrize(
+    ("day", "timeframe"),
+    [
+        (date(2026, 11, 16), "7d"),  # 6 days back
+        (date(2026, 11, 15), "30d"),
+        (date(2026, 10, 24), "30d"),  # 29 days back
+        (date(2026, 10, 23), "90d"),
+    ],
+)
+async def test_altseason_picks_the_shortest_timeframe(day: date, timeframe: str) -> None:
+    obs = await fetcher().observe(alt(), day, TODAY)
+    hist = [e for e in obs.evidence if e.endpoint.endswith("/historical")]
+    assert hist[0].params == {"timeframe": timeframe}
+
+
+@pytest.mark.parametrize("day", [date(2026, 8, 1), date(2026, 11, 23)])
+async def test_altseason_beyond_90_days_or_future_is_no_data(day: date) -> None:
+    obs = await fetcher().observe(alt(), day, TODAY)
+    assert obs.unavailable == "no_data"
+    assert obs.evidence == []  # decided before any credit is spent
+
+
+async def test_altseason_missing_value_is_no_data() -> None:
+    f = fetcher()
+    f.client.fixtures.ds["altseason"]["latest"] = {}
+    assert (await f.observe(alt(), TODAY, TODAY)).unavailable == "no_data"
+
+
+async def test_rank_today_missing_cmc_rank_is_no_data() -> None:
+    f = fetcher()
+    del f.client.fixtures.ds["latest"]["5426"]["cmc_rank"]
+    rank = claim(type="rank", unit="rank", subject="SOL")
+    assert (await f.observe(rank, TODAY, TODAY)).unavailable == "no_data"

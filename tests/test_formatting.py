@@ -135,3 +135,11 @@ def test_parse_signed_rejects(bad: str) -> None:
 def test_sub_cent_prices_keep_four_significant_digits(value: str, text: str) -> None:
     assert f.format_usd(value) == text
     assert f.parse_usd(text) == Decimal(text.replace("−", "-").replace("$", ""))
+
+
+@pytest.mark.parametrize(
+    ("value", "text"),
+    [(0, "0 places"), (1, "+1 place"), (-1, "−1 place"), (3, "+3 places"), (-2, "−2 places")],
+)
+def test_format_places(value: int, text: str) -> None:
+    assert f.format_places(value) == text

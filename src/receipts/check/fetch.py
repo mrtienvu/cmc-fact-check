@@ -23,7 +23,7 @@ from receipts.store import db
 # A malformed CMC response (missing field, wrong shape, non-numeric value) is "no data",
 # never an exception (review B2).
 MALFORMED = (KeyError, TypeError, ValueError, AttributeError, IndexError, ArithmeticError)
-NO_FETCH = {"forecast", "other", "ath", "rank", "altseason"}
+NO_FETCH = {"forecast", "other", "ath"}
 QUOTES_LATEST = "/v3/cryptocurrency/quotes/latest"
 QUOTES_HIST = "/v3/cryptocurrency/quotes/historical"
 GLOBAL_LATEST = "/v1/global-metrics/quotes/latest"
@@ -31,6 +31,9 @@ GLOBAL_HIST = "/v1/global-metrics/quotes/historical"
 FNG_LATEST = "/v3/fear-and-greed/latest"
 FNG_HIST = "/v3/fear-and-greed/historical"
 FNG_MAX_LIMIT = 500  # [probe] limit=500 works; F&G history has no 12-month plan limit
+ALT_LATEST = "/v1/altcoin-season-index/latest"
+ALT_HIST = "/v1/altcoin-season-index/historical"
+ALT_TIMEFRAMES = ((7, "7d"), (30, "30d"), (90, "90d"))  # the only history the API offers
 RWA_LATEST = "/v5/real-world-assets/quotes/latest"
 RWA_HIST = "/v5/real-world-assets/quotes/historical"
 
@@ -72,6 +75,8 @@ def _snapshot_value(claim: Claim, data: dict[str, Any]) -> Decimal | None:
         return _dec(data.get("btc_dominance"))
     if claim.type == "fear_greed":
         return _dec(data.get("value"))
+    if claim.type == "rank":
+        return _dec(data.get("cmc_rank"))
     return _dec(data.get("average_tokenized_price"))
 
 
@@ -142,7 +147,60 @@ class Fetcher:
             return await self._fear_greed(day, today, evidence)
         if claim.type in ("rwa_avg_price", "rwa_premium"):
             return await self._rwa(claim, day, today, evidence)
+        if claim.type == "rank":
+            return await self._rank(claim, day, today, evidence)
+        if claim.type == "altseason":
+            return await self._altseason(day, today, evidence)
         return await self._global(claim, day, today, evidence)
+
+    async def _rank(
+        self, claim: Claim, day: date, today: date, evidence: list[Evidence]
+    ) -> Observation:
+        """Today: `cmc_rank` from quotes/latest. Past: historical quotes carry no rank
+        [probe], so only snapshots can answer (no credit spent); else no_data."""
+        if claim.subject is None or day > today:
+            raise _Unavailable("unknown_subject" if claim.subject is None else "no_data")
+        if day != today:
+            found = await self._from_snapshots(claim, day, today) if self.conn else None
+            if found is None:
+                raise _Unavailable("no_data")
+            evidence.extend(found.evidence)
+            return found
+        coin = await self.resolver.coin(claim.subject)
+        evidence.extend(e for e in [self.resolver.last_evidence] if e is not None)
+        if coin is None:
+            raise _Unavailable("unknown_subject")
+        latest = await self._get(evidence, QUOTES_LATEST, {"id": str(coin.id)})
+        item: dict[str, Any] = next(
+            (x for x in latest or [] if str(x.get("id")) == str(coin.id)), {}
+        )
+        rank = _dec(item.get("cmc_rank"))
+        if rank is None:
+            raise _Unavailable("no_data")
+        return Observation(points=[Point(str(item.get("last_updated") or ""), rank)])
+
+    async def _altseason(self, day: date, today: date, evidence: list[Evidence]) -> Observation:
+        """Today: latest. Past: the daily D and D+1 00:00 points from the shortest timeframe
+        (7d/30d/90d) that covers D; older than that, or a future D → no_data."""
+        age = (today - day).days
+        timeframe = next((tf for days, tf in ALT_TIMEFRAMES if 0 < age < days), None)
+        if age < 0 or (age > 0 and timeframe is None):
+            raise _Unavailable("no_data")  # decided before any credit is spent
+        latest = await self._get(evidence, ALT_LATEST) or {}
+        now = _dec(latest.get("altcoin_index"))
+        if timeframe is None:  # today
+            if now is None:
+                raise _Unavailable("no_data")
+            return Observation(points=[Point(str(latest.get("snapshot_time") or ""), now)])
+        data = await self._get(evidence, ALT_HIST, {"timeframe": timeframe}) or {}
+        wanted = {day, date.fromordinal(day.toordinal() + 1)}
+        points = [
+            Point(q["timestamp"], v)
+            for q in data.get("points", [])
+            if _ts_day(q.get("timestamp")) in wanted
+            and (v := _dec(q.get("altcoin_index"))) is not None
+        ]
+        return Observation(points=points, today=now)
 
     async def _coin(
         self, claim: Claim, day: date, today: date, evidence: list[Evidence]
@@ -345,7 +403,7 @@ class Fetcher:
 
     async def _snapshot_key(self, claim: Claim) -> tuple[str, str] | None:
         """(kind, subject) of the snapshots for this claim; by symbol if the map is blocked."""
-        if claim.subject is not None and claim.type in ("price", "mcap", "change"):
+        if claim.subject is not None and claim.type in ("price", "mcap", "change", "rank"):
             try:
                 coin = await self.resolver.coin(claim.subject)
             except CmcError:

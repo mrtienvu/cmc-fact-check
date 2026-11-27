@@ -30,7 +30,8 @@ Lookback source: REF `cryptocurrency/quotes-historical` ("Basic (intraday: 1 mon
 
 | Claim type | Today (D = today) | Past date D | Basic? |
 |---|---|---|---|
-| price, mcap, rank | v3 quotes/latest | v3 quotes/historical | ✅ live; past ✅ up to 1 year back |
+| price, mcap | v3 quotes/latest | v3 quotes/historical | ✅ live; past ✅ up to 1 year back |
+| rank (P1) | v3 quotes/latest `cmc_rank` | ⚠ historical quotes carry **no rank** [probe: `quotes_hist_daily.json`, and `aux` has no rank option] → snapshots only (they store `cmc_rank`) | ✅ today; past only from snapshots (T2.4, 2026-11-27) |
 | change 24h/7d/30d | quotes/latest `percent_change_*` | 2 historical points, computed in code | ✅ (up to 1 year) |
 | total_mcap, btc_dominance | global-metrics/quotes/latest | global-metrics/quotes/historical | ✅ (up to 1 year) |
 | fear_greed | fear-and-greed/latest | fear-and-greed/historical (paged, no dates) | ✅ |

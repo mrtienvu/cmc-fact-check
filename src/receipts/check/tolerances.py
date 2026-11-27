@@ -167,7 +167,6 @@ def rule_text(claim_type: ClaimType, tol: Tolerance, approx: bool = False) -> st
 
 
 FIXED_RULES: dict[str, str] = {
-    "not_yet": "CMC rank and Altcoin Season claims aren't checked yet.",
     "forecast": "Forecasts are opinions about the future. No data can confirm them yet.",
     "other": "This kind of claim (a threshold, an intraday low or high, a weekly close or an "
     "unusual time window) isn't checked yet.",

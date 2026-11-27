@@ -194,7 +194,6 @@ def test_change_past_reported_change_and_missing() -> None:
             "−5.30%",
         ),
         ({"type": "ath", "value": D("126000")}, "plan", "$126,000.00"),
-        ({"type": "rank", "unit": "rank", "value": D("2")}, "unsupported_claim", "2"),
     ],
 )
 def test_fixed_cant_check(kw: dict[str, Any], reason: str, claimed: str) -> None:
@@ -222,20 +221,67 @@ def test_no_points_is_no_data() -> None:
 
 
 def test_claimed_display_index_unit_fallback() -> None:
-    alt = claim(type="altseason", unit="index", subject=None, value=D("75"))
-    assert c.claimed_display(alt) == "75"
+    other = claim(type="other", unit="index", subject=None, value=D("75"))
+    assert c.claimed_display(other) == "75"
 
 
-def test_rank_and_altseason_say_not_checked_yet() -> None:
-    from receipts.check.tolerances import DEFAULTS as TOLS
+def rank(value: str, **kw: Any) -> Claim:
+    return claim(type="rank", unit="rank", subject="SOL", value=D(value), **kw)
 
-    for kw in (
-        {"type": "rank", "unit": "rank", "value": 2},
-        {"type": "altseason", "unit": "index", "subject": None, "value": 75},
-    ):
-        claim = Claim(**({"span": "x", "subject": "ETH"} | kw))
-        r = c.check_claim(
-            claim, c.Observation(), TOLS, day=date(2026, 11, 22), today=date(2026, 11, 22)
-        )
-        assert (r.verdict, r.reason) == ("cant_check", "unsupported_claim")
-        assert r.rule == c.FIXED_RULES["not_yet"]
+
+@pytest.mark.parametrize(
+    ("claimed", "verdict", "diff"),
+    [("5", "correct", "0 places"), ("4", "roughly_right", "−1 place"), ("8", "wrong", "+3 places")],
+)
+def test_rank_today(claimed: str, verdict: str, diff: str) -> None:
+    r = run(rank(claimed), c.Observation(points=pts("5"), evidence=[EV]))
+    assert (r.verdict, r.claimed_display, r.actual_display, r.diff_display) == (
+        verdict,
+        f"#{claimed}",
+        "#5",
+        diff,
+    )
+    assert "Rank must match exactly" in r.rule
+
+
+def test_rank_past_from_snapshots_can_be_outdated() -> None:
+    obs = c.Observation(points=pts("4", "4", day="2026-11-20"), today=D("6"), evidence=[EV])
+    r = run(rank("4"), obs, day=date(2026, 11, 20))
+    assert (r.verdict, r.today_display) == ("outdated", "#6")
+
+
+def test_rank_past_without_snapshot_explains_why() -> None:
+    r = run(rank("4"), c.Observation(unavailable="no_data"), day=date(2026, 11, 20))
+    assert (r.verdict, r.reason) == ("cant_check", "no_data")
+    assert r.rule == c.RANK_PAST_RULE
+    today = run(rank("4"), c.Observation(unavailable="no_data"))
+    assert today.rule == c.UNAVAILABLE_RULES["no_data"]
+
+
+@pytest.mark.parametrize(
+    ("claimed", "verdict", "diff"),
+    [
+        ("43", "correct", "0.00 pts"),
+        ("50", "roughly_right", "+7.00 pts"),
+        ("75", "wrong", "+32.00 pts"),
+    ],
+)
+def test_altseason_today(claimed: str, verdict: str, diff: str) -> None:
+    alt = claim(type="altseason", unit="index", subject=None, value=D(claimed))
+    r = run(alt, c.Observation(points=pts("43"), evidence=[EV]))
+    assert (r.verdict, r.claimed_display, r.actual_display, r.diff_display) == (
+        verdict,
+        f"{claimed}/100",
+        "43/100",
+        diff,
+    )
+    assert "Altcoin Season Index" in r.rule
+
+
+def test_altseason_past_uses_the_closest_daily_point() -> None:
+    alt = claim(type="altseason", unit="index", subject=None, value=D("50"))
+    obs = c.Observation(points=pts("44", "53", day="2026-11-16"), today=D("43"), evidence=[EV])
+    r = run(alt, obs, day=date(2026, 11, 16))
+    assert r.verdict == "correct"  # 53 is closest: 3 pts off, inside the inclusive ±3 band
+    assert r.actual_display.startswith("53/100")
+    assert r.today_display is None  # today 43 is 7 pts off: within roughly right, not outdated
