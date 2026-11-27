@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Receipts — fact-check crypto claims against CoinMarketCap</title>
+<meta name="description" content="Paste a crypto post or an AI answer. Receipts checks every number against CoinMarketCap data for the date it was written.">
+<link rel="stylesheet" href="/styles.css">
+<script type="module" src="/app.js"></script>
+</head>
+<body>
+<div class="mockbar" id="mockbar" hidden>Demo mode · CoinMarketCap data is a frozen snapshot · "today" is the snapshot's date</div>
+<header class="top"><div class="wrap">
+  <div class="brand"><svg aria-hidden="true" width="26" height="26" viewBox="0 0 26 26" fill="none" stroke="#0F6B5C" stroke-width="2"><path d="M6 3 H20 V23 L17 21 L14 23 L11 21 L8 23 L6 21 Z" stroke-linejoin="round"/><path d="M10 10 L12 12 L16 8" stroke-linecap="round" stroke-linejoin="round"/><path d="M10 16 H16" stroke-linecap="round"/></svg>
+    <span>Receipts <small>· fact-check any crypto claim against CoinMarketCap</small></span></div>
+  <nav class="tabs" aria-label="Main">
+    <a href="#check" data-route="check">Check a post</a>
+    <a href="#rules" data-route="rules">How claims are judged</a>
+    <a href="#connect" data-route="connect">API &amp; MCP</a>
+    <a href="#api-log" data-route="api-log">API log</a>
+  </nav>
+</div></header>
+<main class="wrap">
+  <section id="view-check" hidden></section>
+  <section id="view-rules" hidden></section>
+  <section id="view-connect" hidden></section>
+  <section id="view-api-log" hidden></section>
+  <noscript><div class="card empty">Receipts needs JavaScript for this page. The REST API and MCP tool work without it.</div></noscript>
+</main>
+</body>
+</html>

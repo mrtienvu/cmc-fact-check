@@ -1,0 +1,66 @@
+"""T3.1: the web UI is served at / with a strict CSP; the API routes still win."""
+
+from collections.abc import Iterator
+from pathlib import Path
+
+import pytest
+from fastapi.testclient import TestClient
+
+from receipts.api import app as api
+from receipts.config import Settings
+
+
+@pytest.fixture
+def client(tmp_path: Path) -> Iterator[TestClient]:
+    settings = Settings(
+        mock_mode=True,
+        cmc_fixture_set="demo",
+        db_path=tmp_path / "r.db",
+        llm_recorded_dir=tmp_path / "rec",
+    )
+    with TestClient(api.create_app(settings)) as c:
+        yield c
+
+
+def test_index_and_assets_are_served_with_a_csp(client: TestClient) -> None:
+    index = client.get("/")
+    assert index.status_code == 200
+    assert '<script type="module" src="/app.js"></script>' in index.text
+    csp = index.headers["content-security-policy"]
+    assert "script-src 'self'" in csp
+    assert "frame-ancestors 'none'" in csp
+    assert "unsafe-eval" not in csp
+    assert index.headers["x-content-type-options"] == "nosniff"
+    for path, kind in [
+        ("/app.js", "javascript"),
+        ("/lib.js", "javascript"),
+        ("/styles.css", "css"),
+    ]:
+        resp = client.get(path)
+        assert resp.status_code == 200, path
+        assert kind in resp.headers["content-type"]
+
+
+def test_api_routes_are_not_shadowed(client: TestClient) -> None:
+    assert client.get("/api/status").json()["mock_mode"] is True
+    assert client.get("/r/r_nope").status_code == 404
+    assert "default-src 'none'" in client.get("/r/r_nope").headers["content-security-policy"]
+    assert client.get("/nope.js").status_code == 404
+
+
+def test_the_ui_never_parses_api_text_as_html() -> None:
+    root = Path(__file__).resolve().parents[2] / "web"
+    for name in ("app.js", "lib.js"):
+        code = (root / name).read_text("utf-8")
+        for sink in ("innerHTML", "outerHTML", "insertAdjacentHTML", "document.write", "eval("):
+            assert sink not in code, (name, sink)
+
+
+def test_missing_web_dir_still_serves_the_api(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(api, "WEB_DIR", tmp_path / "no-web")
+    settings = Settings(mock_mode=True, db_path=tmp_path / "r.db", llm_recorded_dir=tmp_path)
+    with TestClient(api.create_app(settings)) as c:
+        assert c.get("/api/status").status_code == 200
+        assert c.get("/").status_code == 404

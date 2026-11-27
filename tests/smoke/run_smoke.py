@@ -75,6 +75,9 @@ def main() -> int:
         )
         try:
             wait_up(base, proc)
+            home = httpx.get(f"{base}/")
+            check(home.status_code == 200 and "/app.js" in home.text, "web UI at /")
+            check(httpx.get(f"{base}/app.js").status_code == 200, "web UI script")
             status = httpx.get(f"{base}/api/status").json()
             check(status["mock_mode"] is True, "/api/status says MOCK_MODE")
             samples = httpx.get(f"{base}/api/samples").json()

@@ -10,14 +10,16 @@ from __future__ import annotations
 import json
 import time
 from collections import defaultdict, deque
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Awaitable, Callable
 from contextlib import asynccontextmanager
 from datetime import date
 from importlib import resources
+from pathlib import Path
 from typing import Any
 
-from fastapi import FastAPI, HTTPException, Query, Request
+from fastapi import FastAPI, HTTPException, Query, Request, Response
 from fastapi.responses import HTMLResponse
+from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, ConfigDict, Field
 
 from receipts import mcp_server
@@ -29,6 +31,12 @@ from receipts.models import Receipt
 from receipts.store import db
 
 WINDOW_SECONDS = 60.0
+WEB_DIR = Path(__file__).resolve().parents[3] / "web"  # the static UI (repo root/web)
+UI_CSP = (
+    "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; "
+    "img-src 'self' data:; connect-src 'self'; base-uri 'none'; form-action 'self'; "
+    "frame-ancestors 'none'"
+)
 
 
 class CheckRequest(BaseModel):
@@ -141,4 +149,15 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     async def get_samples() -> list[dict[str, Any]]:
         return samples
 
+    @app.middleware("http")
+    async def security_headers(
+        request: Request, call_next: Callable[[Request], Awaitable[Response]]
+    ) -> Response:
+        response = await call_next(request)
+        response.headers.setdefault("Content-Security-Policy", UI_CSP)  # /r/{id} sets its own
+        response.headers.setdefault("X-Content-Type-Options", "nosniff")
+        return response
+
+    if WEB_DIR.is_dir():  # mounted last, so every API route above wins
+        app.mount("/", StaticFiles(directory=WEB_DIR, html=True), name="web")
     return app

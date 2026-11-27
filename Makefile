@@ -61,7 +61,11 @@ smoke: ## L5: app in MOCK_MODE — API, /r/{id}, status, MCP, bot
 	@if [ -f tests/smoke/run_smoke.py ]; then MOCK_MODE=true $(RUN) python tests/smoke/run_smoke.py; \
 	else echo "smoke: nothing to smoke-test yet (T2.5+)"; fi
 
-verify-fast: lint test golden eval ## L1–L4
+test-web: ## L2: web UI helpers (node's built-in test runner; skipped without node)
+	@if command -v node >/dev/null; then node --test tests/web/*.test.mjs; \
+	else echo "test-web: node not installed, skipped"; fi
+
+verify-fast: lint test test-web golden eval ## L1–L4
 	@echo "verify-fast: GREEN"
 
 verify: verify-fast smoke ## L1–L5
