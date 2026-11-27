@@ -48,6 +48,7 @@ def test_page_shows_verdicts_numbers_rules_and_calls(client: TestClient) -> None
     assert "fixture" in html  # served_from on every number
     assert f'content="https://receipts.test/r/{rid}"' in html  # og:url for sharing
     assert "Only one step uses an AI model" in html
+    assert '<a href="/">Check another post →</a>' in html
 
 
 def test_page_escapes_user_text(client: TestClient) -> None:

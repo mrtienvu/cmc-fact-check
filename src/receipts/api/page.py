@@ -131,7 +131,7 @@ def render_receipt(receipt: Receipt, base_url: str) -> str:
 <meta property="og:url" content="{_e(url)}">
 <style>{STYLE}</style></head>
 <body><main>
-<p class="muted">🧾 Receipts · checked against CoinMarketCap data</p>
+<p class="muted">🧾 <a href="/">Receipts</a> · checked against CoinMarketCap data</p>
 <h1>{_e(receipt.headline)}</h1><p class="muted">{meta}</p>
 {_section("Notes", [_e(n) for n in receipt.notes])}
 <section class="card"><blockquote>{_e(receipt.text)}</blockquote></section>
@@ -141,6 +141,7 @@ def render_receipt(receipt: Receipt, base_url: str) -> str:
 <p style="margin:6px 0 0">Only one step uses an AI model (extracting claims). Every verdict is
 computed by plain code from CoinMarketCap data.</p></section>
 {_section("Dropped during extraction", dropped)}
+<p><a href="/">Check another post →</a></p>
 </main></body></html>
 """
 

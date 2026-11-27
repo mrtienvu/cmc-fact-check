@@ -125,7 +125,8 @@ Legend: `[ ]` todo · `[~]` in progress · `[x]` done · `[!]` blocked (say why)
 - [x] **T3.1** Port the prototype "Check a post" view onto the real API · owner: claude · deps: T2.5 · V: L1 L2 L5
   - AC: the same layout and wording; samples from `/api/samples`; highlights by span; claim cards with evidence; reply + copy; textContent only; usable at 390 px.
   - ✔ 2026-11-27: `web/` (index.html, app.js, lib.js, styles.css) at `/`; checked in headless Chromium at 1280 px and 390 px (no console/CSP errors, no horizontal scroll). Other tabs say "Coming soon" until T3.2.
-- [ ] **T3.2** "How claims are judged" (generated from the tolerance settings), "API & MCP", "API log", public receipt page styling · owner: claude · deps: T3.1 · V: L5
+- [x] **T3.2** "How claims are judged" (generated from the tolerance settings), "API & MCP", "API log", public receipt page styling · owner: claude · deps: T3.1 · V: L5
+  - ✔ 2026-11-27: `/api/rules` (Tien OK) + the three tabs (`web/views.js`, helpers in `web/dom.js`); receipt page links back to the app. Checked in headless Chromium (1280 + 390 px).
 - [ ] **T3.3** Status badge + plan-fallback banners; `DEMO_TOGGLES` (guard off) for the video only · owner: claude · deps: T3.1 · V: L5
 - [ ] **T3.4** Dockerfile + compose (web, bot, snapshot job) + health checks · owner: claude · deps: T2.8 · V: L5
 - [ ] **T3.5** Choose a deploy target and create the account; set secrets on the platform · owner: tien

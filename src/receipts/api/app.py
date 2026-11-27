@@ -24,6 +24,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from receipts import mcp_server
 from receipts.api.page import CSP, not_found_page, render_receipt
+from receipts.api.rules import rules_table
 from receipts.check.pipeline import Pipeline
 from receipts.cmc.client import build_client
 from receipts.config import Settings
@@ -148,6 +149,10 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     @app.get("/api/samples")
     async def get_samples() -> list[dict[str, Any]]:
         return samples
+
+    @app.get("/api/rules")
+    async def get_rules(request: Request) -> list[dict[str, Any]]:
+        return rules_table(request.app.state.pipeline.tolerances)
 
     @app.middleware("http")
     async def security_headers(

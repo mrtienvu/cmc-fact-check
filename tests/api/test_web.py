@@ -50,8 +50,10 @@ def test_api_routes_are_not_shadowed(client: TestClient) -> None:
 
 def test_the_ui_never_parses_api_text_as_html() -> None:
     root = Path(__file__).resolve().parents[2] / "web"
-    for name in ("app.js", "lib.js"):
-        code = (root / name).read_text("utf-8")
+    scripts = sorted(root.glob("*.js"))
+    assert {p.name for p in scripts} >= {"app.js", "dom.js", "lib.js", "views.js"}
+    for path in scripts:
+        name, code = path.name, path.read_text("utf-8")
         for sink in ("innerHTML", "outerHTML", "insertAdjacentHTML", "document.write", "eval("):
             assert sink not in code, (name, sink)
 

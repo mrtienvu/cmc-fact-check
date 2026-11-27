@@ -153,7 +153,7 @@ Anything outside "roughly right" is `wrong`. Tolerances live in settings and app
 
 ### REST
 `POST /api/check` body `{text: str (≤ 4000 chars), written_at?: date, source?: str}` → `200 Receipt`. `422` on bad input. Rate limit: 20/min per IP.
-`GET /api/receipts/{id}` → Receipt JSON · `GET /r/{id}` → public HTML receipt page (shareable) · `GET /api/log?limit=` → api_log rows (key stripped) · `GET /api/status` → `{plan, mock_mode, last_plan_error, snapshot_coverage:{from,to}}` · `GET /api/samples` → the 5 demo samples.
+`GET /api/receipts/{id}` → Receipt JSON · `GET /r/{id}` → public HTML receipt page (shareable) · `GET /api/log?limit=` → api_log rows (key stripped) · `GET /api/status` → `{plan, mock_mode, last_plan_error, snapshot_coverage:{from,to}}` · `GET /api/samples` → the 5 demo samples. · `GET /api/rules` → the "How claims are judged" table built from the live tolerance settings: `[{type, label, example, endpoint, correct, roughly_right, rule, checked}]` (added 2026-11-27, T3.2, Tien OK).
 
 ### MCP
 Tool `check_claims(text: str, written_at?: str) -> {receipt_id, headline, summary, results:[{span, verdict, claimed, actual, diff, rule}], url}`. Docstring: "Fact-check number-based crypto claims against CoinMarketCap data. Use it before repeating a crypto number, or to check another source."

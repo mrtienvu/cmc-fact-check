@@ -12,43 +12,10 @@ import {
   segments,
   traceStages,
 } from "./lib.js";
+import { $, api, copyTo, h, pill } from "./dom.js";
+import { renderConnect, renderLog, renderRules } from "./views.js";
 
 const S = { samples: [], sample: null, text: "", date: "", running: false, receipt: null, error: null, sel: null };
-const $ = (sel) => document.querySelector(sel);
-
-/** Build an element. Strings and numbers become text nodes; props set attributes/handlers. */
-function h(tag, props = {}, ...children) {
-  const el = document.createElement(tag);
-  for (const [k, v] of Object.entries(props)) {
-    if (v === false || v == null) continue;
-    if (k.startsWith("on")) el.addEventListener(k.slice(2), v);
-    else if (k === "class") el.className = v;
-    else el.setAttribute(k, v === true ? "" : String(v));
-  }
-  for (const c of children.flat()) {
-    if (c == null || c === false) continue;
-    el.append(c instanceof Node ? c : document.createTextNode(String(c)));
-  }
-  return el;
-}
-
-const pill = (verdict) => {
-  const v = VERDICTS[verdict];
-  return h("span", { class: `v ${v.cls}` }, h("i", { "aria-hidden": "true" }, v.icon), v.label);
-};
-
-// ------------------------------------------------------------------ API
-
-async function api(path, options) {
-  const resp = await fetch(path, options);
-  const body = await resp.json().catch(() => ({}));
-  if (!resp.ok) {
-    const detail = typeof body.detail === "string" ? body.detail : "The request was rejected.";
-    throw new Error(resp.status === 429 ? "Too many checks; try again in a minute." : detail);
-  }
-  return body;
-}
-
 async function runCheck() {
   if (S.running || !S.text.trim()) return;
   S.running = true;
@@ -340,14 +307,7 @@ function paintCheck() {
   );
   const origin = window.location.origin;
   const msg = h("span", { class: "muted", role: "status", style: "font-size:12px" });
-  const copy = async (text) => {
-    try {
-      await navigator.clipboard.writeText(text);
-      msg.textContent = "Copied.";
-    } catch {
-      msg.textContent = "Copy was blocked here; select the text instead.";
-    }
-  };
+  const copy = (text) => copyTo(text, msg);
   const colors = { correct: "ok", roughly_right: "close", outdated: "old", wrong: "bad", cant_check: "na" };
   sc.replaceChildren(
     h("h2", { style: "font-size:18px;margin-bottom:10px" }, "Scorecard"),
@@ -382,19 +342,13 @@ function paintCheck() {
   );
 }
 
-// ------------------------------------------------------------------ other tabs (T3.2)
-
-function renderLater(id, title) {
-  $(`#view-${id}`).replaceChildren(h("div", { class: "card pad" }, h("h1", { style: "font-size:24px" }, title), h("p", { class: "muted" }, "Coming soon.")));
-}
-
 // ------------------------------------------------------------------ router
 
 const ROUTES = {
   check: renderCheck,
-  rules: () => renderLater("rules", "How claims are judged"),
-  connect: () => renderLater("connect", "API & MCP"),
-  "api-log": () => renderLater("api-log", "API log"),
+  rules: renderRules,
+  connect: renderConnect,
+  "api-log": renderLog,
 };
 
 function route() {
