@@ -68,4 +68,5 @@ Host header is localhost or the host in `BASE_URL` (DNS-rebinding protection).
 The server reads `.env` in that directory. Keep keys there, never in the client config.
 Try it in the MCP Inspector: `npx @modelcontextprotocol/inspector uv run receipts-mcp`.
 
+How accurate is it? See `docs/EVAL_RESULTS.md` (`make eval-report`).
 See `docs/SPEC.md` for the design and `docs/TASKS.md` for progress.

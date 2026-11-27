@@ -140,7 +140,7 @@ Legend: `[ ]` todo · `[~]` in progress · `[x]` done · `[!]` blocked (say why)
 
 ## M4 · Submission — Sun 6 → Tue 8 Dec (hard deadline 10 Dec 06:59 Bangkok)
 
-- [ ] **T4.1** `make eval-report` → `docs/EVAL_RESULTS.md` (incl. holdout) · owner: claude · V: L4
+- [x] **T4.1** `make eval-report` → `docs/EVAL_RESULTS.md` (incl. holdout) · owner: claude · V: L4 — `eval/report.py` + hand-written `eval/failure_notes.json`; targets, dev/holdout, the clean holdout run, by source, 5 worst failures (2026-11-27)
 - [ ] **T4.2** README for judges (SPEC §12) with an architecture diagram (mermaid), a demo GIF, quick start in MOCK_MODE · owner: claude
 - [ ] **T4.3** "What the API enabled / where it got in the way" from DEVLOG · owner: claude drafts, tien edits
 - [x] **T4.4** Basic-plan rehearsal: force plan errors and confirm graceful verdicts and snapshot use · owner: claude · V: L5 — `tests/api/test_plan_rehearsal.py`: 8 CMC failure kinds through REST, /r/{id}, status, log and MCP; snapshot fallback; key scrub (2026-11-27)

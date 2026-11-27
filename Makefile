@@ -54,8 +54,8 @@ eval: ## L4: offline eval vs eval/baseline.json
 	@if [ -f eval/run_eval.py ]; then $(RUN) python eval/run_eval.py --offline; \
 	else echo "eval: runner not built yet (T1.10)"; fi
 
-eval-report: ## Write docs/EVAL_RESULTS.md
-	@echo "eval-report: not built yet (T4.1)"
+eval-report: eval ## Write docs/EVAL_RESULTS.md (runs the offline eval first)
+	@$(RUN) python eval/report.py
 
 smoke: ## L5: app in MOCK_MODE — API, /r/{id}, status, MCP, bot
 	@if [ -f tests/smoke/run_smoke.py ]; then MOCK_MODE=true $(RUN) python tests/smoke/run_smoke.py; \
