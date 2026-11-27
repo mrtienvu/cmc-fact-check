@@ -66,3 +66,10 @@ def test_missing_web_dir_still_serves_the_api(
     with TestClient(api.create_app(settings)) as c:
         assert c.get("/api/status").status_code == 200
         assert c.get("/").status_code == 404
+
+
+def test_js_guard_off_note_matches_the_pipeline() -> None:
+    from receipts.check.pipeline import GUARD_OFF_NOTE
+
+    lib = (Path(__file__).resolve().parents[2] / "web" / "lib.js").read_text("utf-8")
+    assert f'GUARD_OFF_NOTE = "{GUARD_OFF_NOTE}";' in lib

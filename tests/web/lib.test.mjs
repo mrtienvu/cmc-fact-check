@@ -140,3 +140,42 @@ test("trace stages come from the receipt", () => {
   const one = traceStages({ ...RECEIPT, results: [RECEIPT.results[1]] });
   assert.equal(one[1].note, "1 claim");
 });
+
+import { dataNotices, statusBadge } from "../../web/lib.js";
+
+const res = (reason, served = "live") => ({ reason, evidence: [{ served_from: served }] });
+
+test("data notices: outage, rate limit, plan, snapshots; none for a clean receipt", () => {
+  assert.deepEqual(dataNotices({ results: [res(null)] }, "basic"), []);
+  const notes = dataNotices(
+    { results: [res("plan"), res("plan"), res(null, "snapshot"), res("rate_limited"), res("cmc_unavailable")] },
+    "basic",
+  );
+  assert.deepEqual(notes.map((n) => n.tone), ["red", "", "", "blue"]);
+  assert.match(notes[0].text, /^CoinMarketCap didn't respond for 1 claim;/);
+  assert.match(notes[2].text, /^2 claims need .* plan \(basic\)/);
+  assert.match(notes[3].text, /^1 claim used Receipts' own saved/);
+});
+
+test("status badge", () => {
+  assert.deepEqual(statusBadge({ plan: "basic", mock_mode: true, last_plan_error: null, snapshot_coverage: {} }), {
+    text: "CMC plan: Basic · demo data",
+    warn: null,
+  });
+  const live = statusBadge({
+    plan: "basic",
+    mock_mode: false,
+    last_plan_error: "403/1006: plan",
+    snapshot_coverage: { from: "2026-11-26T10:00:00Z", to: "2026-11-27T05:00:00Z" },
+  });
+  assert.equal(live.text, "CMC plan: Basic · snapshots 26 Nov 2026 – 27 Nov 2026");
+  assert.equal(live.warn, "Last plan error: 403/1006: plan");
+  assert.equal(statusBadge({}).text, "CMC plan: ?");
+});
+
+import { GUARD_OFF_NOTE } from "../../web/lib.js";
+
+test("trace says when the guard was switched off", () => {
+  const st = traceStages({ ...RECEIPT, notes: [GUARD_OFF_NOTE], guard: { quarantined: [] } });
+  assert.deepEqual([st[0].state, st[0].note], ["fail", "off (demo)"]);
+});

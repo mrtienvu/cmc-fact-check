@@ -21,13 +21,22 @@ from receipts.extract import rules
 from receipts.extract.llm import Extraction, LlmExtractor, build_extractor
 from receipts.extract.validate import validate
 from receipts.formatting import format_date
-from receipts.guard.sanitize import sanitize
-from receipts.models import CheckResult, Claim, ExtractionReport, Receipt, Verdict, summarize
+from receipts.guard.sanitize import GuardResult, sanitize
+from receipts.models import (
+    CheckResult,
+    Claim,
+    ExtractionReport,
+    GuardReport,
+    Receipt,
+    Verdict,
+    summarize,
+)
 from receipts.resolve.timing import effective_date
 from receipts.store import db
 
 Extractor = Callable[[str, date], Sequence[Mapping[str, Any]]]
 NO_LLM_KEY = "no LLM key configured"
+GUARD_OFF_NOTE = "Demo: the guard layer was switched off for this check."
 
 
 FAILED_RULE = (
@@ -129,16 +138,27 @@ class Pipeline:
         raise ValueError(f"written_at {written.isoformat()} is in the future")
 
     async def check(
-        self, text: str, written_at: date | None = None, source: str | None = None
+        self,
+        text: str,
+        written_at: date | None = None,
+        source: str | None = None,
+        *,
+        guard: bool = True,
     ) -> Receipt:
-        """Check one text and return (and store, if a DB is attached) its Receipt."""
+        """Check one text and return (and store, if a DB is attached) its Receipt.
+
+        `guard=False` (the demo switch; the API allows it only with DEMO_TOGGLES) skips the
+        guard. Verdicts are still computed by code, and the consistency rule still applies.
+        """
         if not text.strip():
             raise ValueError("text is empty")
         if len(text) > self.settings.max_text_chars:
             raise ValueError(f"text is longer than {self.settings.max_text_chars} characters")
         today = self.today()
         written, notes = self._written(written_at or today, today)
-        guarded = sanitize(text)
+        guarded = sanitize(text) if guard else GuardResult(cleaned_text=text, report=GuardReport())
+        if not guard:
+            notes = [*notes, GUARD_OFF_NOTE]
         extraction = await self.extract(guarded.cleaned_text, written)
         validated = validate(extraction.claims, guarded.cleaned_text, guarded.report)
         results: list[CheckResult] = []

@@ -3,6 +3,8 @@
 
 import {
   VERDICTS,
+  dataNotices,
+  statusBadge,
   VERDICT_ORDER,
   TYPE_LABEL,
   fmtDate,
@@ -15,7 +17,7 @@ import {
 import { $, api, copyTo, h, pill } from "./dom.js";
 import { renderConnect, renderLog, renderRules } from "./views.js";
 
-const S = { samples: [], sample: null, text: "", date: "", running: false, receipt: null, error: null, sel: null };
+const S = { samples: [], sample: null, text: "", date: "", running: false, receipt: null, error: null, sel: null, status: null, guardOn: true };
 async function runCheck() {
   if (S.running || !S.text.trim()) return;
   S.running = true;
@@ -26,6 +28,7 @@ async function runCheck() {
   const sample = S.samples.find((s) => s.id === S.sample && s.text === S.text);
   const payload = { text: S.text, source: sample ? sample.author : "web" };
   if (S.date) payload.written_at = S.date;
+  if (!S.guardOn) payload.guard = false; // only offered when the server has DEMO_TOGGLES on
   try {
     S.receipt = await api("/api/check", {
       method: "POST",
@@ -75,6 +78,15 @@ function renderCheck() {
       samples.querySelectorAll("button").forEach((b) => b.setAttribute("aria-pressed", "false"));
     }
   });
+  const guard = S.status?.demo_toggles
+    ? h(
+        "label",
+        { class: "toggle" },
+        h("input", { type: "checkbox", id: "tgGuard", checked: S.guardOn, onchange: (e) => (S.guardOn = e.target.checked) }),
+        " Guard layer on ",
+        h("span", { class: "muted" }, "(demo switch)"),
+      )
+    : null;
   const dt = h("input", { type: "date", id: "dt", class: "input" });
   dt.value = S.date;
   dt.addEventListener("change", () => (S.date = dt.value));
@@ -111,6 +123,7 @@ function renderCheck() {
               dt,
               h("span", { class: "muted" }, "(empty = today)"),
             ),
+            guard,
             h("button", { type: "button", class: "btn", id: "go", style: "margin-left:auto", onclick: runCheck }, "Check claims"),
           ),
         ),
@@ -248,7 +261,8 @@ function claimCard(r, i, R) {
 }
 
 function notes(R) {
-  const out = R.notes.map((n) => banner("blue", n));
+  const out = dataNotices(R, R.plan).map((n) => banner(n.tone, n.text));
+  out.push(...R.notes.map((n) => banner("blue", n)));
   const q = R.guard.quarantined;
   if (q.length) {
     out.push(
@@ -364,7 +378,15 @@ function route() {
 async function start() {
   try {
     const status = await api("/api/status");
+    S.status = status;
     $("#mockbar").hidden = !status.mock_mode;
+    const badge = statusBadge(status);
+    const el = $("#statusBadge");
+    el.textContent = badge.text;
+    if (badge.warn) {
+      el.title = badge.warn;
+      el.textContent += " · ⚠ plan limits hit";
+    }
   } catch {
     /* the check still works without the status line */
   }

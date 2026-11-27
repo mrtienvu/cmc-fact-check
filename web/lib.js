@@ -9,6 +9,9 @@ export const VERDICTS = {
   wrong: { cls: "false", icon: "✕", label: "Wrong", reply: "❌" },
   cant_check: { cls: "na", icon: "?", label: "Can't check", reply: "❓" },
 };
+// Must match receipts.check.pipeline.GUARD_OFF_NOTE (a pytest checks this).
+export const GUARD_OFF_NOTE = "Demo: the guard layer was switched off for this check.";
+
 export const VERDICT_ORDER = ["correct", "roughly_right", "outdated", "wrong", "cant_check"];
 
 export const TYPE_LABEL = {
@@ -131,8 +134,14 @@ export function traceStages(receipt) {
   const q = receipt.guard.quarantined.length;
   const ex = receipt.extraction;
   const n = receipt.results.length;
+  const guardOff = (receipt.notes || []).includes(GUARD_OFF_NOTE);
   return [
-    { label: "Clean the input", who: "guard", state: "done", note: q ? `${q} quarantined` : "clean" },
+    {
+      label: "Clean the input",
+      who: "guard",
+      state: guardOff ? "fail" : "done",
+      note: guardOff ? "off (demo)" : q ? `${q} quarantined` : "clean",
+    },
     {
       label: "Extract claims",
       who: ex.extractor === "llm" ? "AI" : "rules",
@@ -149,4 +158,39 @@ export function traceStages(receipt) {
     { label: "Compare with tolerances", who: "code", state: "done", note: "" },
     { label: "Verdicts + receipt", who: "code", state: "done", note: "" },
   ];
+}
+
+/**
+ * Banners about where the data came from (T3.3): snapshot fallbacks, plan limits, rate limits,
+ * CMC outages. Returns [{tone, text}] ("" orange, "blue", "red"), most serious first.
+ */
+export function dataNotices(receipt, plan) {
+  const reasons = receipt.results.map((r) => r.reason);
+  const count = (reason) => reasons.filter((r) => r === reason).length;
+  const claims = (n) => `${n} claim${n === 1 ? "" : "s"}`;
+  const out = [];
+  if (count("cmc_unavailable")) {
+    out.push({ tone: "red", text: `CoinMarketCap didn't respond for ${claims(count("cmc_unavailable"))}; they show “Can't check”. Try again later.` });
+  }
+  if (count("rate_limited")) {
+    out.push({ tone: "", text: `CoinMarketCap's rate limit was reached for ${claims(count("rate_limited"))}; they show “Can't check”. Try again in a minute.` });
+  }
+  if (count("plan")) {
+    out.push({ tone: "", text: `${claims(count("plan"))} need CoinMarketCap data that the current API plan (${plan}) doesn't include, and no saved snapshot covers that date. They show “Can't check” instead of a guess.` });
+  }
+  const snap = receipt.results.filter((r) => r.evidence.some((e) => e.served_from === "snapshot")).length;
+  if (snap) {
+    out.push({ tone: "blue", text: `${claims(snap)} used Receipts' own saved CoinMarketCap snapshots, because the live endpoint wasn't available for that date on this plan. The receipt shows when each snapshot was taken.` });
+  }
+  return out;
+}
+
+/** The header badge text from /api/status. */
+export function statusBadge(status) {
+  const plan = status.plan ? status.plan[0].toUpperCase() + status.plan.slice(1) : "?";
+  const parts = [`CMC plan: ${plan}`];
+  if (status.mock_mode) parts.push("demo data");
+  const cov = status.snapshot_coverage || {};
+  if (cov.from && cov.to) parts.push(`snapshots ${fmtDate(cov.from.slice(0, 10))} – ${fmtDate(cov.to.slice(0, 10))}`);
+  return { text: parts.join(" · "), warn: status.last_plan_error ? `Last plan error: ${status.last_plan_error}` : null };
 }

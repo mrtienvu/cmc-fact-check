@@ -48,6 +48,7 @@ class CheckRequest(BaseModel):
     text: str = Field(min_length=1)
     written_at: date | None = None
     source: str | None = Field(default=None, max_length=100)
+    guard: bool = True  # False only with DEMO_TOGGLES=true (the demo video's switch)
 
 
 class RateLimiter:
@@ -110,9 +111,11 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         ip = request.client.host if request.client else "unknown"
         if not limiter.allow(ip):
             raise HTTPException(429, "Too many checks; try again in a minute.")
+        if not body.guard and not cfg.demo_toggles:
+            raise HTTPException(422, "guard can only be switched off when DEMO_TOGGLES=true.")
         pipeline: Pipeline = request.app.state.pipeline
         try:
-            return await pipeline.check(body.text, body.written_at, body.source)
+            return await pipeline.check(body.text, body.written_at, body.source, guard=body.guard)
         except ValueError as exc:  # empty, too long, written_at in the future
             raise HTTPException(422, str(exc)) from exc
 
@@ -144,6 +147,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             "mock_mode": cfg.mock_mode,
             "last_plan_error": request.app.state.client.last_plan_error,
             "snapshot_coverage": db.snapshot_coverage(request.app.state.conn),
+            "demo_toggles": cfg.demo_toggles,
         }
 
     @app.get("/api/samples")

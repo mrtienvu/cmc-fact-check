@@ -152,8 +152,8 @@ Anything outside "roughly right" is `wrong`. Tolerances live in settings and app
 ## 8. Interfaces (contracts — ask before changing)
 
 ### REST
-`POST /api/check` body `{text: str (≤ 4000 chars), written_at?: date, source?: str}` → `200 Receipt`. `422` on bad input. Rate limit: 20/min per IP.
-`GET /api/receipts/{id}` → Receipt JSON · `GET /r/{id}` → public HTML receipt page (shareable) · `GET /api/log?limit=` → api_log rows (key stripped) · `GET /api/status` → `{plan, mock_mode, last_plan_error, snapshot_coverage:{from,to}}` · `GET /api/samples` → the 5 demo samples. · `GET /api/rules` → the "How claims are judged" table built from the live tolerance settings: `[{type, label, example, endpoint, correct, roughly_right, rule, checked}]` (added 2026-11-27, T3.2, Tien OK).
+`POST /api/check` body `{text: str (≤ 4000 chars), written_at?: date, source?: str, guard?: bool = true}` (`guard: false` skips the guard layer, for the demo video only: accepted only when `DEMO_TOGGLES=true`, else 422; the receipt's `notes` says so; added 2026-11-27, T3.3, Tien OK) → `200 Receipt`. `422` on bad input. Rate limit: 20/min per IP.
+`GET /api/receipts/{id}` → Receipt JSON · `GET /r/{id}` → public HTML receipt page (shareable) · `GET /api/log?limit=` → api_log rows (key stripped) · `GET /api/status` → `{plan, mock_mode, last_plan_error, snapshot_coverage:{from,to}, demo_toggles}` · `GET /api/samples` → the 5 demo samples. · `GET /api/rules` → the "How claims are judged" table built from the live tolerance settings: `[{type, label, example, endpoint, correct, roughly_right, rule, checked}]` (added 2026-11-27, T3.2, Tien OK).
 
 ### MCP
 Tool `check_claims(text: str, written_at?: str) -> {receipt_id, headline, summary, results:[{span, verdict, claimed, actual, diff, rule}], url}`. Docstring: "Fact-check number-based crypto claims against CoinMarketCap data. Use it before repeating a crypto number, or to check another source."
