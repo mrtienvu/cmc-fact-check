@@ -1,0 +1,129 @@
+"""T2.5a: the REST API (SPEC §8) in MOCK_MODE with demo fixtures; no live calls."""
+
+from collections.abc import Iterator
+from pathlib import Path
+from typing import Any
+
+import pytest
+from fastapi.testclient import TestClient
+
+from receipts.api import app as api
+from receipts.config import Settings
+
+
+def settings(tmp_path: Path, **kw: Any) -> Settings:
+    base: dict[str, Any] = {
+        "mock_mode": True,
+        "cmc_fixture_set": "demo",
+        "db_path": tmp_path / "r.db",
+        "llm_recorded_dir": tmp_path / "recorded",
+    }
+    return Settings(**(base | kw))
+
+
+@pytest.fixture
+def client(tmp_path: Path) -> Iterator[TestClient]:
+    with TestClient(api.create_app(settings(tmp_path))) as c:
+        yield c
+
+
+def test_check_returns_a_stored_receipt(client: TestClient) -> None:
+    resp = client.post("/api/check", json={"text": "BTC at 97K and ETH at 3.4K.", "source": "x"})
+    assert resp.status_code == 200
+    body = resp.json()
+    assert body["headline"] == "Holds up: 2 of 2 claims check out."
+    assert [r["verdict"] for r in body["results"]] == ["correct", "correct"]
+    assert body["source"] == "x"
+    assert body["results"][0]["evidence"][0]["served_from"] == "fixture"
+    again = client.get(f"/api/receipts/{body['id']}")
+    assert again.status_code == 200
+    assert again.json() == body
+
+
+def test_check_with_written_at(client: TestClient) -> None:
+    text = "ETH just hit $3,250 and Fear & Greed is at 61 (Greed)."
+    body = client.post("/api/check", json={"text": text, "written_at": "2026-11-01"}).json()
+    assert body["written_at"] == "2026-11-01"
+    assert {r["verdict"] for r in body["results"]} == {"outdated"}
+
+
+@pytest.mark.parametrize(
+    "payload",
+    [
+        {},
+        {"text": ""},
+        {"text": "   "},
+        {"text": "x" * 4001},
+        {"text": "BTC at 97K", "written_at": "not a date"},
+        {"text": "BTC at 97K", "source": "s" * 101},
+        {"text": "BTC at 97K", "extra": 1},
+    ],
+)
+def test_bad_input_is_422(client: TestClient, payload: dict[str, Any]) -> None:
+    resp = client.post("/api/check", json=payload)
+    assert resp.status_code == 422
+    assert "detail" in resp.json()
+
+
+def test_future_written_at_is_422_in_live_mode(tmp_path: Path) -> None:
+    with TestClient(api.create_app(settings(tmp_path, mock_mode=False))) as c:
+        resp = c.post("/api/check", json={"text": "BTC at 97K", "written_at": "2099-01-01"})
+    assert resp.status_code == 422
+    assert "in the future" in resp.json()["detail"]
+
+
+def test_unknown_receipt_is_404(client: TestClient) -> None:
+    assert client.get("/api/receipts/r_nope").status_code == 404
+
+
+def test_rate_limit_per_ip(tmp_path: Path) -> None:
+    with TestClient(api.create_app(settings(tmp_path, api_rate_limit_per_min=2))) as c:
+        codes = [c.post("/api/check", json={"text": "BTC at 97K"}).status_code for _ in range(3)]
+        assert codes == [200, 200, 429]
+        assert c.get("/api/status").status_code == 200  # only checks are limited
+
+
+def test_rate_limiter_window() -> None:
+    limiter = api.RateLimiter(per_min=1)
+    assert limiter.allow("a", now=0.0)
+    assert not limiter.allow("a", now=30.0)
+    assert limiter.allow("b", now=30.0)  # per key
+    assert limiter.allow("a", now=60.5)  # the window slid
+
+
+def test_log_status_samples(client: TestClient) -> None:
+    client.post("/api/check", json={"text": "BTC at 97K"})
+    log = client.get("/api/log", params={"limit": 2}).json()
+    assert 1 <= len(log) <= 2
+    assert {"endpoint", "params", "served_from"} <= set(log[0])
+    assert client.get("/api/log", params={"limit": 0}).status_code == 422
+    status = client.get("/api/status").json()
+    assert status == {
+        "plan": "basic",
+        "mock_mode": True,
+        "last_plan_error": None,
+        "snapshot_coverage": {"from": None, "to": None},
+    }
+    samples = client.get("/api/samples").json()
+    assert [s["id"] for s in samples] == ["hype", "ai", "old", "rwa", "inj"]
+    assert samples[2]["written_at"] == "2026-11-01"
+    assert all(s["text"] for s in samples)
+
+
+def test_samples_match_the_golden_dataset() -> None:
+    import json
+
+    root = Path(__file__).resolve().parents[2]
+    dataset = {
+        json.loads(line)["id"]: json.loads(line)
+        for line in (root / "eval" / "dataset.jsonl").read_text("utf-8").splitlines()
+    }
+    for sample in api.load_samples():
+        assert sample["text"] == dataset["p-" + sample["id"]]["text"]
+
+
+def test_api_log_never_shows_a_key(client: TestClient) -> None:
+    client.post("/api/check", json={"text": "BTC at 97K"})
+    raw = client.get("/api/log").text
+    assert "X-CMC_PRO_API_KEY" not in raw
+    assert "api_key" not in raw.lower()

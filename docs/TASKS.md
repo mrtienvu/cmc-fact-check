@@ -100,13 +100,15 @@ Legend: `[ ]` todo · `[~]` in progress · `[x]` done · `[!]` blocked (say why)
   - From the M1 review (S11): async extractor in the pipeline; LLM→rules fallback recorded in `ExtractionReport` (model, fallback_reason); validation checks that `value` matches the number in its span.
   - AC: fake-LLM tests: valid output; invalid JSON → retry → rules fallback; an injection inside `<post>` doesn't change output; spans that aren't in the text get dropped.
   - Split (300-line rule): [x] **T2.1a** `extract/llm.py`: prompt, strict schema, retry once, rules fallback, `OpenAIChat`, `RecordedChat` + `record()` (2026-11-27). [x] **T2.1b** (2026-11-27) async extractor in the pipeline, `ExtractionReport.model/fallback_reason`, build the extractor from settings (MOCK_MODE → recorded), value-matches-span check, eval uses it.
-- [ ] **T2.2** Choose the LLM provider/model for dev and the public demo; put the key in `.env` and set a spend limit · owner: tien
+- [x] **T2.2** Choose the LLM provider/model for dev and the public demo; put the key in `.env` and set a spend limit · owner: tien
+  - 2026-11-27 Tien: LLM credentials are in `.env` (not read by Claude; the spend limit isn't confirmed yet).
 - [ ] **T2.3** `make eval-live` round 1 (≈60 calls) + prompt fixes until targets are met; record outputs · owner: claude · live · deps: T2.1 T2.2 · V: L4 L6
   - AC: recall ≥ 0.90, precision ≥ 0.90 on the non-holdout split; new baseline approved by Tien.
 - [ ] **T2.4** P1 claim types: rank, ath, altseason, rwa_avg_price, rwa_premium (with gram→oz unit hygiene) · owner: claude · deps: T1.6 · V: L1 L2 L3 L4
   - 2026-11-25: rwa_avg_price and rwa_premium done early in T1.9. Left: rank, altseason (ath stays cant_check: plan).
   - AC: add ≥ 10 eval samples for them; no regression on P0 metrics.
 - [ ] **T2.5** REST API + persistence of receipts + `/r/{id}` minimal HTML · owner: claude · deps: T1.9 · V: L1 L2 L5
+  - Split (300-line rule): [x] **T2.5a** (2026-11-27) JSON API: `/api/check` (422 / 429 per IP), `/api/receipts/{id}` (404), `/api/log`, `/api/status`, `/api/samples`. [ ] **T2.5b** `/r/{id}` HTML receipt page, real `make smoke` (L5), `make run`.
 - [ ] **T2.6** MCP server `check_claims` (stdio + HTTP) · owner: claude · deps: T2.5 · V: L1 L2 L5
   - AC: works in the MCP Inspector; README snippets for LibreChat and Claude Desktop.
 - [ ] **T2.7** Create the Telegram bot with BotFather; token into `.env` · owner: tien

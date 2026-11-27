@@ -1,0 +1,124 @@
+"""FastAPI app (SPEC §8 REST): check a text, fetch receipts, the CMC call log, status, samples.
+
+One Pipeline per app (it shares the CMC cache); receipts are stored in SQLite by the pipeline.
+Bad input → 422, unknown receipt → 404, more than API_RATE_LIMIT_PER_MIN checks per IP → 429.
+Run with `make run` (respects MOCK_MODE).
+"""
+
+from __future__ import annotations
+
+import json
+import time
+from collections import defaultdict, deque
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
+from datetime import date
+from importlib import resources
+from typing import Any
+
+from fastapi import FastAPI, HTTPException, Query, Request
+from pydantic import BaseModel, ConfigDict, Field
+
+from receipts.check.pipeline import Pipeline
+from receipts.cmc.client import build_client
+from receipts.config import Settings
+from receipts.models import Receipt
+from receipts.store import db
+
+WINDOW_SECONDS = 60.0
+
+
+class CheckRequest(BaseModel):
+    """POST /api/check body. Length limits beyond these are enforced by the pipeline."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    text: str = Field(min_length=1)
+    written_at: date | None = None
+    source: str | None = Field(default=None, max_length=100)
+
+
+class RateLimiter:
+    """Sliding one-minute window per key (client IP)."""
+
+    def __init__(self, per_min: int) -> None:
+        self.per_min = per_min
+        self.hits: defaultdict[str, deque[float]] = defaultdict(deque)
+
+    def allow(self, key: str, now: float | None = None) -> bool:
+        """Record a hit and say whether it is within the limit."""
+        now = time.monotonic() if now is None else now
+        hits = self.hits[key]
+        while hits and now - hits[0] >= WINDOW_SECONDS:
+            hits.popleft()
+        if len(hits) >= self.per_min:
+            return False
+        hits.append(now)
+        return True
+
+
+def load_samples() -> list[dict[str, Any]]:
+    """The 5 demo samples of the prototype (package data)."""
+    text = resources.files("receipts.api").joinpath("samples.json").read_text("utf-8")
+    samples: list[dict[str, Any]] = json.loads(text)
+    return samples
+
+
+def create_app(settings: Settings | None = None) -> FastAPI:
+    """Build the app; the DB, CMC client and pipeline live for the app's lifetime."""
+    cfg = settings or Settings()
+    limiter = RateLimiter(cfg.api_rate_limit_per_min)
+    samples = load_samples()
+
+    @asynccontextmanager
+    async def lifespan(app: FastAPI) -> AsyncIterator[None]:
+        conn = db.connect(cfg.db_path)
+        client = build_client(cfg, conn)
+        app.state.conn, app.state.client = conn, client
+        app.state.pipeline = Pipeline(cfg, client, conn=conn)
+        try:
+            yield
+        finally:
+            await client.aclose()
+            conn.close()
+
+    app = FastAPI(title="Receipts", version="0.1.0", lifespan=lifespan)
+
+    @app.post("/api/check")
+    async def check(body: CheckRequest, request: Request) -> Receipt:
+        ip = request.client.host if request.client else "unknown"
+        if not limiter.allow(ip):
+            raise HTTPException(429, "Too many checks; try again in a minute.")
+        pipeline: Pipeline = request.app.state.pipeline
+        try:
+            return await pipeline.check(body.text, body.written_at, body.source)
+        except ValueError as exc:  # empty, too long, written_at in the future
+            raise HTTPException(422, str(exc)) from exc
+
+    @app.get("/api/receipts/{receipt_id}")
+    async def get_receipt(receipt_id: str, request: Request) -> Receipt:
+        receipt = db.get_receipt(request.app.state.conn, receipt_id)
+        if receipt is None:
+            raise HTTPException(404, "No receipt with this id.")
+        return receipt
+
+    @app.get("/api/log")
+    async def api_log(
+        request: Request, limit: int = Query(default=50, ge=1, le=500)
+    ) -> list[dict[str, Any]]:
+        return db.recent_api_log(request.app.state.conn, limit)
+
+    @app.get("/api/status")
+    async def status(request: Request) -> dict[str, Any]:
+        return {
+            "plan": cfg.cmc_plan,
+            "mock_mode": cfg.mock_mode,
+            "last_plan_error": request.app.state.client.last_plan_error,
+            "snapshot_coverage": db.snapshot_coverage(request.app.state.conn),
+        }
+
+    @app.get("/api/samples")
+    async def get_samples() -> list[dict[str, Any]]:
+        return samples
+
+    return app
