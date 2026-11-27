@@ -1,0 +1,5 @@
+{
+ "user": "Written on: 2026-11-22\n<post>\nBitcoin dominance is 52%. Total market cap is $3.12T.\n</post>",
+ "model": "nvidia/nemotron-3.5-lightning-30b-a3b",
+ "output": "{\n  \"claims\": [\n    {\n      \"span\": \"Bitcoin dominance is 52%.\",\n      \"type\": \"btc_dominance\",\n      \"subject\": null,\n      \"issuer\": null,\n      \"value\": 52,\n      \"unit\": \"pct\",\n      \"window\": null,\n      \"approx\": false,\n      \"as_of\": null,\n      \"index_source\": null\n    },\n    {\n      \"span\": \"Total market cap is $3.12T.\",\n      \"type\": \"mcap\",\n      \"subject\": null,\n      \"issuer\": null,\n      \"value\": 3120000000000,\n      \"unit\": \"usd\",\n      \"window\": null,\n      \"approx\": false,\n      \"as_of\": null,\n      \"index_source\": null\n    }\n  ]\n}"
+}

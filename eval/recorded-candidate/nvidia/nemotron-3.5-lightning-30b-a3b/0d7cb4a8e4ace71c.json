@@ -1,0 +1,5 @@
+{
+ "user": "Written on: 2026-11-09\n<post>\nAs of November 8, XRP trades at $1.15, while Solana (SOL) sits at $89.\n</post>",
+ "model": "nvidia/nemotron-3.5-lightning-30b-a3b",
+ "output": "{\"claims\": [{\"span\": \"XRP trades at $1.15\", \"type\": \"price\", \"subject\": \"XRP\", \"issuer\": null, \"value\": 1.15, \"unit\": \"usd\", \"window\": null, \"approx\": false, \"as_of\": \"2026-11-08\", \"index_source\": null}, {\"span\": \"Solana (SOL) sits at $89\", \"type\": \"price\", \"subject\": \"SOL\", \"issuer\": null, \"value\": 89, \"unit\": \"usd\", \"window\": null, \"approx\": false, \"as_of\": \"2026-11-08\", \"index_source\": null}]}"
+}

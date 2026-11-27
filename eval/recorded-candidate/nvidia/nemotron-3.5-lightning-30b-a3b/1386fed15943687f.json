@@ -1,0 +1,5 @@
+{
+ "user": "Written on: 2026-11-22\n<post>\nFear and greed 8 — extreme fear, buy the blood.\n</post>",
+ "model": "nvidia/nemotron-3.5-lightning-30b-a3b",
+ "output": "{\"claims\": [{\"span\": \"Fear and greed 8\", \"type\": \"fear_greed\", \"subject\": null, \"issuer\": null, \"value\": 8, \"unit\": \"index\", \"window\": null, \"approx\": false, \"as_of\": null, \"index_source\": null}]}"
+}

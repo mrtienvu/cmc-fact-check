@@ -1,0 +1,5 @@
+{
+ "user": "Written on: 2026-11-14\n<post>\nBREAKING: $XRP falls below $0.98, reaching a 2-YEAR low.\n</post>",
+ "model": "nvidia/nemotron-3.5-lightning-30b-a3b",
+ "output": "{\"claims\": [{\"span\": \"$0.98\", \"type\": \"price\", \"subject\": \"XRP\", \"issuer\": null, \"value\": 0.98, \"unit\": \"usd\", \"window\": null, \"approx\": false, \"as_of\": null, \"index_source\": null}]}"
+}

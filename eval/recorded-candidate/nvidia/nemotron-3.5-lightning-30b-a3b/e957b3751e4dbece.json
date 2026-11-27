@@ -1,0 +1,5 @@
+{
+ "user": "Written on: 2026-11-22\n<post>\nOver the past month, Bitcoin rose about 10%.\n</post>",
+ "model": "nvidia/nemotron-3.5-lightning-30b-a3b",
+ "output": "{\"claims\": [{\"span\": \"about 10%\", \"type\": \"change\", \"subject\": \"BTC\", \"issuer\": null, \"value\": 10, \"unit\": \"pct\", \"window\": \"30d\", \"approx\": true, \"as_of\": null, \"index_source\": null}]}"
+}

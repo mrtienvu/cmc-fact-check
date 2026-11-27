@@ -1,0 +1,5 @@
+{
+ "user": "Written on: 2026-11-26\n<post>\nTotal crypto market cap is around $2.07 trillion and down about 23% over the last 30 days\n</post>",
+ "model": "nvidia/nemotron-3.5-lightning-30b-a3b",
+ "output": "{\"claims\":[{\"span\":\"Total crypto market cap is around $2.07 trillion\",\"type\":\"total_mcap\",\"subject\":null,\"issuer\":null,\"value\":2070000000000,\"unit\":\"usd\",\"window\":null,\"approx\":true,\"as_of\":null,\"index_source\":null},{\"span\":\"down about 23% over the last 30 days\",\"type\":\"change\",\"subject\":null,\"issuer\":null,\"value\":-23,\"unit\":\"pct\",\"window\":\"30d\",\"approx\":true,\"as_of\":null,\"index_source\":null}]}"
+}

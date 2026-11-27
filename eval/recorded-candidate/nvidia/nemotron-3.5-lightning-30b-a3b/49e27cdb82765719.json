@@ -1,0 +1,5 @@
+{
+ "user": "Written on: 2026-10-20\n<post>\nSOL closed the day around $185.\n</post>",
+ "model": "nvidia/nemotron-3.5-lightning-30b-a3b",
+ "output": "{\"claims\":[{\"span\":\"around $185.\",\"type\":\"price\",\"subject\":\"SOL\",\"issuer\":null,\"value\":185,\"unit\":\"usd\",\"window\":null,\"approx\":true,\"as_of\":null,\"index_source\":null}]}"
+}

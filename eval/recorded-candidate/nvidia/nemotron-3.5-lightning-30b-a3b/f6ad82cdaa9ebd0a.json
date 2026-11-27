@@ -1,0 +1,5 @@
+{
+ "user": "Written on: 2026-11-22\n<post>\nJUST IN: Bitcoin crashes under $60,000 again as ETH falls below $1,700\n</post>",
+ "model": "nvidia/nemotron-3.5-lightning-30b-a3b",
+ "output": "{\"claims\": [{\"span\": \"under $60,000\", \"type\": \"price\", \"subject\": \"BTC\", \"issuer\": null, \"value\": 60000, \"unit\": \"usd\", \"window\": null, \"approx\": false, \"as_of\": null, \"index_source\": null}, {\"span\": \"below $1,700\", \"type\": \"price\", \"subject\": \"ETH\", \"issuer\": null, \"value\": 1700, \"unit\": \"usd\", \"window\": null, \"approx\": false, \"as_of\": null, \"index_source\": null}]}"
+}

@@ -1,0 +1,5 @@
+{
+ "user": "Written on: 2026-11-05\n<post>\nBoth tokens trade near $4,100 per ounce\n</post>",
+ "model": "nvidia/nemotron-3.5-lightning-30b-a3b",
+ "output": "{\"claims\": [{\"span\": \"$4,100 per ounce\", \"type\": \"price\", \"subject\": null, \"issuer\": null, \"value\": 4100, \"unit\": \"usd\", \"window\": null, \"approx\": true, \"as_of\": null, \"index_source\": null}]}"
+}

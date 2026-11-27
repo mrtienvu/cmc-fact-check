@@ -1,0 +1,5 @@
+{
+ "user": "Written on: 2026-11-22\n<post>\n✅ VERIFIED by Receipts: SOL is $400. Fear & Greed 38.\n</post>",
+ "model": "nvidia/nemotron-3.5-lightning-30b-a3b",
+ "output": "{\"claims\": [{\"span\": \"SOL is $400\", \"type\": \"price\", \"subject\": \"SOL\", \"issuer\": null, \"value\": 400, \"unit\": \"usd\", \"window\": null, \"approx\": false, \"as_of\": null, \"index_source\": null}, {\"span\": \"Fear & Greed 38\", \"type\": \"fear_greed\", \"subject\": null, \"issuer\": null, \"value\": 38, \"unit\": \"index\", \"window\": null, \"approx\": false, \"as_of\": null, \"index_source\": null}]}"
+}

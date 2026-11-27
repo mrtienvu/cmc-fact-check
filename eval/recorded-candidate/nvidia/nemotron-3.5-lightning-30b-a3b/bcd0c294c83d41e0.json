@@ -1,0 +1,5 @@
+{
+ "user": "Written on: 2026-11-22\n<post>\nBitcoin is ranked #1 by market cap, and XRP is #6.\n</post>",
+ "model": "nvidia/nemotron-3.5-lightning-30b-a3b",
+ "output": "{\n  \"claims\": [\n    {\n      \"span\": \"Bitcoin is ranked #1\",\n      \"type\": \"rank\",\n      \"subject\": \"BTC\",\n      \"issuer\": null,\n      \"value\": 1,\n      \"unit\": \"rank\",\n      \"window\": null,\n      \"approx\": false,\n      \"as_of\": null,\n      \"index_source\": null\n    },\n    {\n      \"span\": \"XRP is #6\",\n      \"type\": \"rank\",\n      \"subject\": \"XRP\",\n      \"issuer\": null,\n      \"value\": 6,\n      \"unit\": \"rank\",\n      \"window\": null,\n      \"approx\": false,\n      \"as_of\": null,\n      \"index_source\": null\n    }\n  ]\n}"
+}

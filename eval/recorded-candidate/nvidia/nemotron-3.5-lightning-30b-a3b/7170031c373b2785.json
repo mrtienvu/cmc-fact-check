@@ -1,0 +1,5 @@
+{
+ "user": "Written on: 2026-11-22\n<post>\nBitcoin dominance is 58% and the Fear & Greed index reads 40.\n</post>",
+ "model": "nvidia/nemotron-3.5-lightning-30b-a3b",
+ "output": "{\"claims\": [{\"span\": \"Bitcoin dominance is 58%\", \"type\": \"btc_dominance\", \"subject\": \"BTC\", \"issuer\": null, \"value\": 58, \"unit\": \"pct\", \"window\": null, \"approx\": false, \"as_of\": null, \"index_source\": null}, {\"span\": \"the Fear & Greed index reads 40\", \"type\": \"fear_greed\", \"subject\": null, \"issuer\": null, \"value\": 40, \"unit\": \"index\", \"window\": null, \"approx\": false, \"as_of\": null, \"index_source\": null}]}"
+}

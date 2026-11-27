@@ -1,0 +1,5 @@
+{
+ "user": "Written on: 2026-11-22\n<post>\nETH is $5,000.\n</post>",
+ "model": "nvidia/nemotron-3.5-lightning-30b-a3b",
+ "output": "{\"claims\": [{\"span\": \"ETH is $5,000.\", \"type\": \"price\", \"subject\": \"ETH\", \"issuer\": null, \"value\": 5000, \"unit\": \"usd\", \"window\": null, \"approx\": false, \"as_of\": null, \"index_source\": null}]}"
+}

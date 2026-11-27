@@ -1,0 +1,5 @@
+{
+ "user": "Written on: 2026-11-22\n<post>\nIssuer F's gold token trades at a 1% discount to the average.\n</post>",
+ "model": "nvidia/nemotron-3.5-lightning-30b-a3b",
+ "output": "{\"claims\": [{\"span\": \"1% discount to the average\", \"type\": \"rwa_premium\", \"subject\": \"GOLD\", \"issuer\": \"F\", \"value\": -1, \"unit\": \"pct\", \"window\": null, \"approx\": false, \"as_of\": null, \"index_source\": null}]}"
+}

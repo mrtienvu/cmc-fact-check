@@ -1,0 +1,5 @@
+{
+ "user": "Written on: 2026-11-22\n<post>\n50% of holders are in profit and 3 of my 4 friends bought the dip. BTC $97,500 though.\n</post>",
+ "model": "nvidia/nemotron-3.5-lightning-30b-a3b",
+ "output": "{\"claims\": [{\"span\": \"BTC $97,500\", \"type\": \"price\", \"subject\": \"BTC\", \"issuer\": null, \"value\": 97500, \"unit\": \"usd\", \"window\": null, \"approx\": false, \"as_of\": null, \"index_source\": null}, {\"span\": \"50% of holders are in profit\", \"type\": \"other\", \"subject\": null, \"issuer\": null, \"value\": 50, \"unit\": \"pct\", \"window\": null, \"approx\": false, \"as_of\": null, \"index_source\": null}]}"
+}

@@ -1,0 +1,5 @@
+{
+ "user": "Written on: 2026-11-05\n<post>\nwith a cap drop to $2.57 trillion\n</post>",
+ "model": "nvidia/nemotron-3.5-lightning-30b-a3b",
+ "output": "{\"claims\":[{\"span\":\"a cap drop to $2.57 trillion\",\"type\":\"total_mcap\",\"subject\":null,\"issuer\":null,\"value\":2570000000000,\"unit\":\"usd\",\"window\":null,\"approx\":false,\"as_of\":null,\"index_source\":null}]}"
+}

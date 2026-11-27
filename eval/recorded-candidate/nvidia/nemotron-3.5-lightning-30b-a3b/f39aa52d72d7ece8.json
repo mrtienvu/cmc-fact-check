@@ -1,0 +1,5 @@
+{
+ "user": "Written on: 2026-11-22\n<post>\nSolana is down 3% over the last 24 hours and trades near $225.\n</post>",
+ "model": "nvidia/nemotron-3.5-lightning-30b-a3b",
+ "output": "{\"claims\": [{\"span\": \"down 3% over the last 24 hours\", \"type\": \"change\", \"subject\": \"SOL\", \"issuer\": null, \"value\": -3, \"unit\": \"pct\", \"window\": \"24h\", \"approx\": false, \"as_of\": null, \"index_source\": null}, {\"span\": \"trades near $225\", \"type\": \"price\", \"subject\": \"SOL\", \"issuer\": null, \"value\": 225, \"unit\": \"usd\", \"window\": null, \"approx\": false, \"as_of\": null, \"index_source\": null}]}"
+}

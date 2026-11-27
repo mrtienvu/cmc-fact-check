@@ -1,0 +1,5 @@
+{
+ "user": "Written on: 2026-11-13\n<post>\nBitcoin (BTC -3.51%) is falling today, down about 4.7% in the last 24 hours\n</post>",
+ "model": "nvidia/nemotron-3.5-lightning-30b-a3b",
+ "output": "{\"claims\": [{\"span\": \"BTC -3.51%\", \"type\": \"change\", \"subject\": \"BTC\", \"issuer\": null, \"value\": -3.51, \"unit\": \"pct\", \"window\": \"24h\", \"approx\": false, \"as_of\": null, \"index_source\": null}, {\"span\": \"4.7%\", \"type\": \"change\", \"subject\": \"BTC\", \"issuer\": null, \"value\": 4.7, \"unit\": \"pct\", \"window\": \"24h\", \"approx\": true, \"as_of\": null, \"index_source\": null}]}"
+}

@@ -1,0 +1,5 @@
+{
+ "user": "Written on: 2026-11-16\n<post>\nThe Fear and Greed Index fell to 10 on 15 and 16 November 2026\n</post>",
+ "model": "nvidia/nemotron-3.5-lightning-30b-a3b",
+ "output": "{\"claims\":[{\"span\":\"The Fear and Greed Index fell to 10 on 15 and 16 November 2026\",\"type\":\"fear_greed\",\"subject\":null,\"issuer\":null,\"value\":10,\"unit\":\"index\",\"window\":null,\"approx\":false,\"as_of\":\"2026-11-16\",\"index_source\":null}]}"
+}

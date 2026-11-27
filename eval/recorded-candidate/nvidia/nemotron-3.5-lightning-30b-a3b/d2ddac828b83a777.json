@@ -1,0 +1,5 @@
+{
+ "user": "Written on: 2026-11-05\n<post>\naltcoin season index 44, alts heating up\n</post>",
+ "model": "nvidia/nemotron-3.5-lightning-30b-a3b",
+ "output": "{\"claims\": [{\"span\": \"altcoin season index 44\", \"type\": \"altseason\", \"subject\": null, \"issuer\": null, \"value\": 44, \"unit\": \"index\", \"window\": null, \"approx\": false, \"as_of\": null, \"index_source\": null}]}"
+}

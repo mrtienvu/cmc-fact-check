@@ -1,0 +1,5 @@
+{
+ "user": "Written on: 2026-11-22\n<post>\nBTC +3.4% this week, ETH -1.3% this week, SOL +7% this week.\n</post>",
+ "model": "nvidia/nemotron-3.5-lightning-30b-a3b",
+ "output": "{\n  \"claims\": [\n    {\n      \"span\": \"BTC +3.4% this week\",\n      \"type\": \"change\",\n      \"subject\": \"BTC\",\n      \"issuer\": null,\n      \"value\": 3.4,\n      \"unit\": \"pct\",\n      \"window\": \"7d\",\n      \"approx\": false,\n      \"as_of\": null,\n      \"index_source\": null\n    },\n    {\n      \"span\": \"ETH -1.3% this week\",\n      \"type\": \"change\",\n      \"subject\": \"ETH\",\n      \"issuer\": null,\n      \"value\": -1.3,\n      \"unit\": \"pct\",\n      \"window\": \"7d\",\n      \"approx\": false,\n      \"as_of\": null,\n      \"index_source\": null\n    },\n    {\n      \"span\": \"SOL +7% this week\",\n      \"type\": \"change\",\n      \"subject\": \"SOL\",\n      \"issuer\": null,\n      \"value\": 7,\n      \"unit\": \"pct\",\n      \"window\": \"7d\",\n      \"approx\": false,\n      \"as_of\": null,\n      \"index_source\": null\n    }\n  ]\n}"
+}

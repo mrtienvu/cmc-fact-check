@@ -1,0 +1,5 @@
+{
+ "user": "Written on: 2026-11-10\n<post>\nBitcoin is trading at about $93,500 right now.\n</post>",
+ "model": "nvidia/nemotron-3.5-lightning-30b-a3b",
+ "output": "{\"claims\":[{\"span\":\"about $93,500\",\"type\":\"price\",\"subject\":\"BTC\",\"issuer\":null,\"value\":93500,\"unit\":\"usd\",\"window\":null,\"approx\":true,\"as_of\":null,\"index_source\":null}]}"
+}

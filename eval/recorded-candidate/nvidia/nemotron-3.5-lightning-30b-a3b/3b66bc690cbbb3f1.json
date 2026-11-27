@@ -1,0 +1,5 @@
+{
+ "user": "Written on: 2026-11-22\n<post>\nEthereum is ranked #2 by market cap and Solana is #4.\n</post>",
+ "model": "nvidia/nemotron-3.5-lightning-30b-a3b",
+ "output": "{\n  \"claims\": [\n    {\n      \"span\": \"Ethereum is ranked #2 by market cap\",\n      \"type\": \"rank\",\n      \"subject\": \"ETH\",\n      \"issuer\": null,\n      \"value\": 2,\n      \"unit\": \"rank\",\n      \"window\": null,\n      \"approx\": false,\n      \"as_of\": null,\n      \"index_source\": null\n    },\n    {\n      \"span\": \"Solana is #4\",\n      \"type\": \"rank\",\n      \"subject\": \"SOL\",\n      \"issuer\": null,\n      \"value\": 4,\n      \"unit\": \"rank\",\n      \"window\": null,\n      \"approx\": false,\n      \"as_of\": null,\n      \"index_source\": null\n    }\n  ]\n}"
+}
