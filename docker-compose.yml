@@ -1,0 +1,34 @@
+# Receipts: `docker compose up` runs the web app (API, UI, MCP at /mcp) in MOCK_MODE by default.
+# Live: set MOCK_MODE=false and the keys in .env (never committed), then
+#   docker compose --profile live up -d      # adds the hourly snapshot job (~4 CMC credits/run)
+# The bot service is added with the Telegram bot (T2.8).
+x-app: &app
+  build: .
+  image: receipts:latest
+  env_file:
+    - path: .env
+      required: false
+  volumes:
+    - receipts-data:/app/data
+  restart: unless-stopped
+
+services:
+  web:
+    <<: *app
+    ports:
+      - "${PORT:-8000}:8000"
+    environment:
+      PORT: "8000"
+
+  snapshot:
+    <<: *app
+    profiles: ["live"]  # never starts by accident: it spends CMC credits
+    command: ["python", "-m", "receipts.snapshot", "--live"]
+    healthcheck:
+      disable: true  # no HTTP port; the job reports each run in its log
+    depends_on:
+      web:
+        condition: service_healthy
+
+volumes:
+  receipts-data:

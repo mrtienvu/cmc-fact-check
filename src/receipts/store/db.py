@@ -54,12 +54,19 @@ MIGRATIONS: list[str] = [
 ]
 
 
+BUSY_TIMEOUT_MS = 10_000  # a writer waits up to 10 s for the other process's lock
+
+
 def connect(path: Path | str) -> sqlite3.Connection:
     """Open (creating parent dirs) and migrate the database. ':memory:' is allowed."""
     if str(path) != ":memory:":
         Path(path).parent.mkdir(parents=True, exist_ok=True)
-    conn = sqlite3.connect(str(path))
+    conn = sqlite3.connect(str(path), timeout=BUSY_TIMEOUT_MS / 1000)
     conn.row_factory = sqlite3.Row
+    conn.execute(f"PRAGMA busy_timeout = {BUSY_TIMEOUT_MS}")
+    if str(path) != ":memory:":
+        # web and the snapshot job share the file (Docker, T3.4): readers never block writers
+        conn.execute("PRAGMA journal_mode = WAL")
     migrate(conn)
     return conn
 

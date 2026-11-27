@@ -130,6 +130,7 @@ Legend: `[ ]` todo · `[~]` in progress · `[x]` done · `[!]` blocked (say why)
 - [x] **T3.3** Status badge + plan-fallback banners; `DEMO_TOGGLES` (guard off) for the video only · owner: claude · deps: T3.1 · V: L5
   - ✔ 2026-11-27: status badge, data-source banners, real guard switch (`guard:false` + `demo_toggles`, Tien OK); checked in headless Chromium with DEMO_TOGGLES=true.
 - [ ] **T3.4** Dockerfile + compose (web, bot, snapshot job) + health checks · owner: claude · deps: T2.8 · V: L5
+  - 2026-11-27 (started before T2.8, Tien: "yes, start T3.4"): image + `web` + `snapshot` (profile `live`) + health check + `make docker-smoke` done; **left: the `bot` service** once T2.8 exists, then tick.
 - [ ] **T3.5** Choose a deploy target and create the account; set secrets on the platform · owner: tien
 - [ ] **T3.6** Deploy + post-deploy smoke against the public URL · owner: claude · deps: T3.4 T3.5 · live · V: L5 L6
 - [ ] **T3.7** Bug bash on desktop + phone + Telegram; file bugs as T3.x-bug · owner: tien

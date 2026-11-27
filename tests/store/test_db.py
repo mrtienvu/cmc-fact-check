@@ -167,3 +167,18 @@ def test_snapshot_subject_by_symbol() -> None:
     assert db.snapshot_subject_by_symbol(conn, "coin", "btc") == "1"
     assert db.snapshot_subject_by_symbol(conn, "rwa", "GOLD") == "1"
     assert db.snapshot_subject_by_symbol(conn, "coin", "ETH") is None
+
+
+def test_file_db_uses_wal_and_waits_for_locks(tmp_path: Path) -> None:
+    # web and the snapshot job share one file in Docker (T3.4)
+    conn = db.connect(tmp_path / "r.db")
+    assert conn.execute("PRAGMA journal_mode").fetchone()[0] == "wal"
+    assert conn.execute("PRAGMA busy_timeout").fetchone()[0] == db.BUSY_TIMEOUT_MS
+    other = db.connect(tmp_path / "r.db")
+    with conn:
+        conn.execute(
+            "INSERT INTO api_log (ts, endpoint, params, served_from) VALUES ('t','e','{}','live')"
+        )
+    assert other.execute("SELECT count(*) FROM api_log").fetchone()[0] == 1
+    memory = db.connect(":memory:")
+    assert memory.execute("PRAGMA journal_mode").fetchone()[0] == "memory"

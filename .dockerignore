@@ -1,0 +1,18 @@
+# never in the image: secrets, runtime data, local tooling
+.env
+.env.*
+!.env.example
+data/
+.git/
+.venv/
+.claude/
+**/__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage*
+htmlcov/
+eval/results/
+docs/
+tests/

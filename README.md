@@ -23,6 +23,18 @@ curl -s localhost:8000/api/check -H 'content-type: application/json' \
 
 Every check is stored; open `http://127.0.0.1:8000/r/<receipt_id>` for the shareable receipt.
 
+## Docker
+
+```bash
+docker compose up -d                    # web app on :8000 (MOCK_MODE unless .env says otherwise)
+docker compose --profile live up -d     # live: also the hourly snapshot job (~4 CMC credits/run)
+make docker-smoke                       # build + run in MOCK_MODE + check health, API, UI, MCP
+```
+
+Keys come from `.env` (or your platform's secrets) at runtime; the image never contains them.
+Behind a proxy, the per-IP rate limit uses `X-Forwarded-For` (`FORWARDED_ALLOW_IPS`, default `*`;
+set it to your proxy's address if the container is reachable directly).
+
 ## Use it from an AI agent (MCP)
 
 One tool, `check_claims(text, written_at?)`. It returns a headline, a verdict per claim with

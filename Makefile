@@ -81,6 +81,9 @@ bot: ## Telegram bot (long polling)
 mcp: ## MCP server, stdio
 	$(RUN) receipts-mcp
 
+docker-smoke: ## Build the image, run it in MOCK_MODE, check health/API/UI/MCP (needs Docker)
+	@bash tests/smoke/docker_smoke.sh
+
 mcp-http: ## MCP server, streamable HTTP (served by the web app at /mcp)
 	@$(MAKE) --no-print-directory run
 
