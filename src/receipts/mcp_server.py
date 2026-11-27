@@ -1,4 +1,5 @@
-"""MCP server (SPEC §8): one tool, `check_claims`, over stdio (`make mcp`) or HTTP (T2.6b).
+"""MCP server (SPEC §8): one tool, `check_claims`, over stdio (`make mcp`) or streamable HTTP at
+`/mcp` on the web app (`make run`; the URL to give LibreChat is `BASE_URL/mcp`).
 
 The tool runs the same Pipeline as the web API, so verdicts, receipts and the api_log are
 identical; the receipt is stored and the tool returns its public URL. Built on the official
@@ -10,11 +11,14 @@ from __future__ import annotations
 import argparse
 import sqlite3
 import sys
+from collections.abc import Callable
 from datetime import date
 from typing import Any
+from urllib.parse import urlsplit
 
 from mcp.server.mcpserver import MCPServer
 from mcp.server.mcpserver.exceptions import ToolError
+from mcp.server.transport_security import TransportSecuritySettings
 
 from receipts.check.pipeline import Pipeline
 from receipts.cmc.client import CmcClient, build_client
@@ -33,14 +37,19 @@ DESCRIPTION = (
 
 
 class Checker:
-    """Holds the DB, CMC client and Pipeline; opened on first use, reused across calls."""
+    """Holds the DB, CMC client and Pipeline; opened on first use, reused across calls.
 
-    def __init__(self, settings: Settings) -> None:
-        self.settings = settings
+    Inside the web app, `shared` returns the app's own pipeline instead (one DB, one cache).
+    """
+
+    def __init__(self, settings: Settings, shared: Callable[[], Pipeline] | None = None) -> None:
+        self.settings, self.shared = settings, shared
         self._open: tuple[sqlite3.Connection, CmcClient, Pipeline] | None = None
 
     def pipeline(self) -> Pipeline:
         """The shared pipeline (opens the DB and client the first time)."""
+        if self.shared is not None:
+            return self.shared()
         if self._open is None:
             conn = db.connect(self.settings.db_path)
             client = build_client(self.settings, conn)
@@ -75,6 +84,21 @@ def tool_result(receipt: Receipt, base_url: str) -> dict[str, Any]:
         ],
         "url": f"{base_url.rstrip('/')}/r/{receipt.id}",
     }
+
+
+def http_security(base_url: str) -> TransportSecuritySettings:
+    """DNS-rebinding protection that also admits the public host of BASE_URL."""
+    parts = urlsplit(base_url.rstrip("/"))
+    return TransportSecuritySettings(
+        enable_dns_rebinding_protection=True,
+        allowed_hosts=["127.0.0.1:*", "localhost:*", "[::1]:*", "localhost", parts.netloc],
+        allowed_origins=[
+            "http://127.0.0.1:*",
+            "http://localhost:*",
+            "http://[::1]:*",
+            f"{parts.scheme}://{parts.netloc}",
+        ],
+    )
 
 
 def build_server(checker: Checker) -> MCPServer:

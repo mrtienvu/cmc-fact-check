@@ -1,12 +1,15 @@
 """L5 smoke (`make smoke`): start the real app with uvicorn in MOCK_MODE and hit it over HTTP.
 
 No keys and no live calls: MOCK_MODE serves frozen CMC fixtures, and the LLM is replayed from
-recordings (else rules). A temp DB is used so data/ is never touched. The MCP tool (T2.6) and
-the bot handler (T2.8) are added here when they exist.
+recordings (else rules). A temp DB is used so data/ is never touched. The MCP tool is called
+with the real SDK client over HTTP (/mcp) and over stdio (`receipts.mcp_server`). The bot
+handler is added when it exists (T2.8).
 """
 
 from __future__ import annotations
 
+import asyncio
+import json
 import os
 import socket
 import subprocess
@@ -16,6 +19,10 @@ import time
 from pathlib import Path
 
 import httpx
+from mcp import Client, StdioServerParameters
+
+MCP_TEXT = "BTC at 97K and ETH at 3.4K."
+MCP_HEADLINE = "Holds up: 2 of 2 claims check out."
 
 
 def free_port() -> int:
@@ -44,11 +51,18 @@ def check(cond: bool, what: str) -> None:
     print(f"smoke: ok  {what}")
 
 
+async def mcp_headline(server: str | StdioServerParameters) -> str:
+    async with Client(server) as client:
+        result = await client.call_tool("check_claims", {"text": MCP_TEXT})
+    headline: str = json.loads(result.content[0].text)["headline"]
+    return headline
+
+
 def main() -> int:
     port = free_port()
     base = f"http://127.0.0.1:{port}"
     with tempfile.TemporaryDirectory() as tmp:
-        env = os.environ | {
+        child_vars = os.environ | {
             "MOCK_MODE": "true",
             "CMC_FIXTURE_SET": "demo",
             "DB_PATH": str(Path(tmp) / "smoke.db"),
@@ -56,7 +70,9 @@ def main() -> int:
             "LLM_API_KEY": "",
         }
         cmd = [sys.executable, "-m", "uvicorn", "receipts.api.app:create_app", "--factory"]
-        proc = subprocess.Popen([*cmd, "--port", str(port), "--log-level", "warning"], env=env)
+        proc = subprocess.Popen(
+            [*cmd, "--port", str(port), "--log-level", "warning"], env=child_vars
+        )
         try:
             wait_up(base, proc)
             status = httpx.get(f"{base}/api/status").json()
@@ -74,10 +90,16 @@ def main() -> int:
             check(len(httpx.get(f"{base}/api/log?limit=5").json()) >= 1, "/api/log has calls")
             bad = httpx.post(f"{base}/api/check", json={"text": ""})
             check(bad.status_code == 422, "empty text → 422")
+            over_http = asyncio.run(mcp_headline(f"{base}/mcp"))
+            check(over_http == MCP_HEADLINE, "MCP check_claims over HTTP (/mcp)")
+            stdio = StdioServerParameters(
+                command=sys.executable, args=["-m", "receipts.mcp_server"], env=child_vars
+            )
+            check(asyncio.run(mcp_headline(stdio)) == MCP_HEADLINE, "MCP check_claims over stdio")
         finally:
             proc.terminate()
             proc.wait(timeout=10)
-    print("smoke: MCP tool (T2.6) and bot handler (T2.8) not built yet")
+    print("smoke: bot handler (T2.8) not built yet")
     return 0
 
 

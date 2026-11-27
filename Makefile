@@ -77,8 +77,8 @@ bot: ## Telegram bot (long polling)
 mcp: ## MCP server, stdio
 	$(RUN) receipts-mcp
 
-mcp-http: ## MCP server, streamable HTTP
-	@echo "mcp-http: not built yet (T2.6)"
+mcp-http: ## MCP server, streamable HTTP (served by the web app at /mcp)
+	@$(MAKE) --no-print-directory run
 
 fixtures-freeze: ## Rebuild frozen demo-day fixtures from probe data
 	$(RUN) python -m receipts.cmc.freeze

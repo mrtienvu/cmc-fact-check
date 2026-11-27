@@ -20,6 +20,7 @@ from fastapi import FastAPI, HTTPException, Query, Request
 from fastapi.responses import HTMLResponse
 from pydantic import BaseModel, ConfigDict, Field
 
+from receipts import mcp_server
 from receipts.api.page import CSP, not_found_page, render_receipt
 from receipts.check.pipeline import Pipeline
 from receipts.cmc.client import build_client
@@ -71,6 +72,13 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     cfg = settings or Settings()
     limiter = RateLimiter(cfg.api_rate_limit_per_min)
     samples = load_samples()
+    mcp = mcp_server.build_server(mcp_server.Checker(cfg, shared=lambda: app.state.pipeline))
+    mcp_app = mcp.streamable_http_app(
+        streamable_http_path="/mcp",
+        stateless_http=True,  # no session state to lose on a restart during judging
+        json_response=True,
+        transport_security=mcp_server.http_security(cfg.base_url),
+    )
 
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
@@ -79,12 +87,14 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         app.state.conn, app.state.client = conn, client
         app.state.pipeline = Pipeline(cfg, client, conn=conn)
         try:
-            yield
+            async with mcp.session_manager.run():
+                yield
         finally:
             await client.aclose()
             conn.close()
 
     app = FastAPI(title="Receipts", version="0.1.0", lifespan=lifespan)
+    app.router.routes.extend(mcp_app.routes)  # POST/GET/DELETE /mcp (streamable HTTP)
 
     @app.post("/api/check")
     async def check(body: CheckRequest, request: Request) -> Receipt:
