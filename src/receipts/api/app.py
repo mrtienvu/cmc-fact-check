@@ -17,8 +17,10 @@ from importlib import resources
 from typing import Any
 
 from fastapi import FastAPI, HTTPException, Query, Request
+from fastapi.responses import HTMLResponse
 from pydantic import BaseModel, ConfigDict, Field
 
+from receipts.api.page import CSP, not_found_page, render_receipt
 from receipts.check.pipeline import Pipeline
 from receipts.cmc.client import build_client
 from receipts.config import Settings
@@ -101,6 +103,14 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         if receipt is None:
             raise HTTPException(404, "No receipt with this id.")
         return receipt
+
+    @app.get("/r/{receipt_id}", response_class=HTMLResponse)
+    async def receipt_page(receipt_id: str, request: Request) -> HTMLResponse:
+        receipt = db.get_receipt(request.app.state.conn, receipt_id)
+        headers = {"Content-Security-Policy": CSP, "X-Content-Type-Options": "nosniff"}
+        if receipt is None:
+            return HTMLResponse(not_found_page(), status_code=404, headers=headers)
+        return HTMLResponse(render_receipt(receipt, cfg.base_url), headers=headers)
 
     @app.get("/api/log")
     async def api_log(

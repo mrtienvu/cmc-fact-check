@@ -69,7 +69,7 @@ verify: verify-fast smoke ## L1–L5
 
 # ------------------------------------------------------------------ apps
 run: ## Web + API (respects MOCK_MODE)
-	@echo "run: not built yet (T2.5)"
+	$(RUN) uvicorn receipts.api.app:create_app --factory --host $(or $(HOST),127.0.0.1) --port $(or $(PORT),8000)
 
 bot: ## Telegram bot (long polling)
 	@echo "bot: not built yet (T2.8)"
