@@ -224,8 +224,48 @@ share), so a burst of traffic can't use up the month.
 
 ## What the API enabled, and where it got in the way
 
-<!-- T4.3: drafted from docs/DEVLOG.md, then edited by Tien. -->
-Coming with T4.3.
+<!-- T4.3: drafted by Claude from docs/DEVLOG.md "Surprises" and docs/CMC_API_NOTES.md; Tien edits. -->
+
+**What it enabled.** A fact-checker is only as good as its history, and the Basic plan has
+enough of it:
+
+- **Historical quotes on Basic** (1 year daily, 1 month hourly) make the core idea possible:
+  judging a claim *on the day it was written*, so "BTC at $97K" in an old post is "True then /
+  outdated now", not "Wrong". Hourly points let us show the day's range when the time of writing
+  is unknown.
+- **Market-wide history** (global metrics, Fear & Greed, Altcoin Season) covers the claims that
+  aren't about one coin. Fear & Greed's whole history (about 500 days) costs 1 credit.
+- **Real-world-asset endpoints** (v5) let Receipts check claims most tools can't, such as
+  "tokenized gold near $2,650" or one issuer's premium over CoinMarketCap's average.
+- **`status.credit_count` on every response** gives each receipt an exact credit tally, an API
+  log anyone can inspect, and a hard daily credit budget.
+- **Clear plan errors** (`403 / 1006`, rate-limit codes) let the checker say *why* it can't
+  check something and fall back to its own snapshots, instead of failing or guessing.
+
+**Where it got in the way.** Most of these were found by probing with a Basic key before writing
+code (15 calls, 11 credits); each is handled in code and covered by tests.
+
+- **No rank in historical quotes.** "SOL was #5 last week" can't be checked from the API; past
+  ranks come only from Receipts' own hourly snapshots.
+- **All-time high isn't on Basic** (price-performance-stats needs Startup), so ATH claims say
+  "Can't check" with that reason, without spending a call.
+- **The 1-year limit returns a different error.** Asking for older history gives HTTP 400 with
+  "Your plan allows 12 months of historical access…", not the documented plan codes (1006, 1014),
+  so detection matches the message.
+- **Inconsistent conventions across versions.** v3 returns `data` and `quote` as arrays; v1 as
+  maps. `error_code` is the string `"0"` on v3/v5 and the integer `0` elsewhere. `time_start` is
+  exclusive for crypto and global history but inclusive for RWA history.
+- **The docs disagree on daily timestamps** (00:00 vs 23:59:59.999); the probe showed 00:00. With
+  BTC moving 5.1% within one day (20 Nov 2026), that choice alone could flip a verdict, so past
+  claims are judged against the day's range and both day-boundary windows.
+- **History without dates.** Fear & Greed history has no date parameters (paged, newest first);
+  Altcoin Season history only offers 7d / 30d / 90d timeframes, so older dates are "Can't check".
+- **Ambiguous symbols and units.** `map?symbol=BTC` returns 14 coins (copycats included), so the
+  lowest rank wins. Tether Gold's symbol is `XAUt` (mixed case). Gold `tokens[]` mix per-gram and
+  per-ounce prices with no unit field, and include zero-volume derivative proxies; the issuer
+  check converts per-gram prices and leaves out proxies and untraded tokens, saying why.
+- **Budget shapes the design.** 15,000 credits a month rules out minute-level snapshots; the job
+  runs hourly (about 4 credits per run), and live checks stop for the day at a credit cap.
 
 ## Limitations
 
