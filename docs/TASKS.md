@@ -111,6 +111,7 @@ Legend: `[ ]` todo · `[~]` in progress · `[x]` done · `[!]` blocked (say why)
   - Split (300-line rule): [x] **T2.5a** (2026-11-27) JSON API: `/api/check` (422 / 429 per IP), `/api/receipts/{id}` (404), `/api/log`, `/api/status`, `/api/samples`. [x] **T2.5b** (2026-11-27) `/r/{id}` HTML receipt page, real `make smoke` (L5), `make run`.
 - [ ] **T2.6** MCP server `check_claims` (stdio + HTTP) · owner: claude · deps: T2.5 · V: L1 L2 L5
   - AC: works in the MCP Inspector; README snippets for LibreChat and Claude Desktop.
+  - Split: [x] **T2.6a** (2026-11-27) `mcp_server.py` tool `check_claims` + stdio (`make mcp`, `receipts-mcp`). [ ] **T2.6b** streamable HTTP at `/mcp` on the web app (host check for the deploy URL), smoke covers stdio + HTTP, README snippets.
 - [ ] **T2.7** Create the Telegram bot with BotFather; token into `.env` · owner: tien
 - [ ] **T2.8** Telegram bot (long polling) per SPEC §8 · owner: claude · deps: T2.5 T2.7 · V: L1 L2 L5
   - AC: handler tests with fake updates (text, forwarded with a date, `/check` in a group, too long, rate limited); manual test by Tien.

@@ -75,7 +75,7 @@ bot: ## Telegram bot (long polling)
 	@echo "bot: not built yet (T2.8)"
 
 mcp: ## MCP server, stdio
-	@echo "mcp: not built yet (T2.6)"
+	$(RUN) receipts-mcp
 
 mcp-http: ## MCP server, streamable HTTP
 	@echo "mcp-http: not built yet (T2.6)"
