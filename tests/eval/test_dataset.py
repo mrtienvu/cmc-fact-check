@@ -58,7 +58,7 @@ def test_mix_and_holdout() -> None:
         for x in s
     )
     assert origins["prototype"] == 5
-    assert origins["synthetic"] == 25
+    assert origins["synthetic"] >= 25  # 25 from T0.7 + 12 rank/altseason samples (T2.4b)
     assert origins["injection"] == 10
     assert origins["real"] >= 25
     assert not any(x.split == "holdout" for x in s if x.origin == "prototype")

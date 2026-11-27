@@ -104,10 +104,10 @@ Legend: `[ ]` todo · `[~]` in progress · `[x]` done · `[!]` blocked (say why)
   - 2026-11-27 Tien: LLM credentials are in `.env` (not read by Claude; the spend limit isn't confirmed yet).
 - [ ] **T2.3** `make eval-live` round 1 (≈60 calls) + prompt fixes until targets are met; record outputs · owner: claude · live · deps: T2.1 T2.2 · V: L4 L6
   - AC: recall ≥ 0.90, precision ≥ 0.90 on the non-holdout split; new baseline approved by Tien.
-- [ ] **T2.4** P1 claim types: rank, ath, altseason, rwa_avg_price, rwa_premium (with gram→oz unit hygiene) · owner: claude · deps: T1.6 · V: L1 L2 L3 L4
+- [x] **T2.4** P1 claim types: rank, ath, altseason, rwa_avg_price, rwa_premium (with gram→oz unit hygiene) · owner: claude · deps: T1.6 · V: L1 L2 L3 L4
   - 2026-11-25: rwa_avg_price and rwa_premium done early in T1.9. Left: rank, altseason (ath stays cant_check: plan).
   - AC: add ≥ 10 eval samples for them; no regression on P0 metrics.
-  - Split: [x] **T2.4a** (2026-11-27) rank + altseason fetch and checkers (past rank only from snapshots; it's a CMC_API_NOTES contradiction, to be decided by Tien). [ ] **T2.4b** ≥ 10 eval samples (labels checked by hand from the fixtures).
+  - Split: [x] **T2.4a** (2026-11-27) rank + altseason fetch and checkers (past rank only from snapshots; it's a CMC_API_NOTES contradiction, to be decided by Tien). [x] **T2.4b** (2026-11-27) 12 eval samples s-026–s-037 (labels checked by hand from the demo fixtures; for Tien to review). Baseline v5 proposed, not written.
 - [x] **T2.5** REST API + persistence of receipts + `/r/{id}` minimal HTML · owner: claude · deps: T1.9 · V: L1 L2 L5
   - Split (300-line rule): [x] **T2.5a** (2026-11-27) JSON API: `/api/check` (422 / 429 per IP), `/api/receipts/{id}` (404), `/api/log`, `/api/status`, `/api/samples`. [x] **T2.5b** (2026-11-27) `/r/{id}` HTML receipt page, real `make smoke` (L5), `make run`.
 - [x] **T2.6** MCP server `check_claims` (stdio + HTTP) · owner: claude · deps: T2.5 · V: L1 L2 L5

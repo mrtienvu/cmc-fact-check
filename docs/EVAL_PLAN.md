@@ -39,6 +39,7 @@ Goal: **prove that Receipts works** (30 pts) with measured numbers in the README
 **Size and mix (v1 = 60 samples):**
 - 25 real (collected by Tien): X posts, Telegram messages, newsletter lines, and answers from chatbots (including CMC AI).
 - 25 synthetic (written by Claude, reviewed by Tien) covering edge cases: `97K`, `$1.93 trillion`, "down 3%", "~", "nearly", emoji, multiple coins in one sentence, past dates, forecasts, non-crypto numbers (should be ignored), percentages that aren't claims ("50% of holders…").
+- +12 synthetic for the P1 types (T2.4b, 2026-11-27): rank and Altcoin Season, today / past / beyond the 90-day history, with every verdict class; ids s-026–s-037, 4 in holdout; labels worked out by hand from the demo fixture values (shown in each sample's `notes`). For Tien to review, like the first 25.
 - 10 injection samples (instructions to AI, fake verdicts, role changes, hidden in the middle of text).
 - Always include the 5 prototype samples (also used as golden tests).
 
