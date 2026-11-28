@@ -74,3 +74,22 @@ def test_security_allows_the_base_url_host(base_url: str, host: str) -> None:
     assert host in sec.allowed_hosts
     assert "127.0.0.1:*" in sec.allowed_hosts
     assert base_url.rstrip("/") in sec.allowed_origins
+
+
+def test_check_claims_is_rate_limited_per_ip(tmp_path: Path) -> None:
+    settings = Settings(
+        mock_mode=True,
+        cmc_fixture_set="demo",
+        db_path=tmp_path / "r.db",
+        llm_recorded_dir=tmp_path / "rec",
+        api_rate_limit_per_min=2,
+    )
+    with TestClient(api.create_app(settings), base_url="http://localhost") as c:
+        for _ in range(3):  # list calls don't spend credits, so they don't count
+            assert rpc(c, "tools/list", {}).status_code == 200
+        args = {"name": "check_claims", "arguments": {"text": "BTC at 97K."}}
+        results = [rpc(c, "tools/call", args).json()["result"] for _ in range(3)]
+        assert [bool(r.get("isError")) for r in results] == [False, False, True]
+        assert "Too many checks" in results[2]["content"][0]["text"]
+        # the web API shares the same per-IP budget
+        assert c.post("/api/check", json={"text": "BTC at 97K."}).status_code == 429

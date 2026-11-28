@@ -61,7 +61,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     cfg = settings or Settings()
     limiter = RateLimiter(cfg.api_rate_limit_per_min)
     samples = load_samples()
-    mcp = mcp_server.build_server(mcp_server.Checker(cfg, shared=lambda: app.state.pipeline))
+    mcp = mcp_server.build_server(
+        mcp_server.Checker(cfg, shared=lambda: app.state.pipeline), allow=limiter.allow
+    )
     mcp_app = mcp.streamable_http_app(
         streamable_http_path="/mcp",
         stateless_http=True,  # no session state to lose on a restart during judging
@@ -89,7 +91,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     async def check(body: CheckRequest, request: Request) -> Receipt:
         ip = request.client.host if request.client else "unknown"
         if not limiter.allow(ip):
-            raise HTTPException(429, "Too many checks; try again in a minute.")
+            raise HTTPException(429, mcp_server.RATE_LIMITED)
         if not body.guard and not cfg.demo_toggles:
             raise HTTPException(422, "guard can only be switched off when DEMO_TOGGLES=true.")
         pipeline: Pipeline = request.app.state.pipeline

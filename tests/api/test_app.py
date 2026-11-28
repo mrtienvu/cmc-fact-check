@@ -91,6 +91,20 @@ def test_rate_limiter_window() -> None:
     assert limiter.allow("a", now=60.5)  # the window slid
 
 
+def test_rate_limiter_forgets_idle_keys(monkeypatch: pytest.MonkeyPatch) -> None:
+    from receipts import ratelimit
+
+    monkeypatch.setattr(ratelimit, "PRUNE_ABOVE", 2)
+    limiter = ratelimit.RateLimiter(1)
+    for key in ("a", "b", "c"):
+        assert limiter.allow(key, now=0.0)
+    limiter.hits["empty"]  # an empty deque left by a read
+    assert not limiter.allow("c", now=30.0)  # over the cap: only the empty key is idle
+    assert set(limiter.hits) == {"a", "b", "c"}
+    assert limiter.allow("d", now=61.0)  # a, b, c are idle now and get dropped
+    assert set(limiter.hits) == {"d"}
+
+
 def test_log_status_samples(client: TestClient) -> None:
     client.post("/api/check", json={"text": "BTC at 97K"})
     log = client.get("/api/log", params={"limit": 2}).json()

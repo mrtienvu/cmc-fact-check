@@ -42,3 +42,10 @@ def test_compose_harvest_runs_until_the_expiry_and_then_idles() -> None:
     harvest = text[text.index("  harvest:") : text.index("volumes:\n  receipts-data:")]
     assert 'profiles: ["harvest"]' in harvest
     assert '"receipts.harvest", "ath", "--idle-after"' in harvest
+
+
+def test_forwarded_for_is_trusted_only_from_private_addresses() -> None:
+    dockerfile = (ROOT / "Dockerfile").read_text()
+    (line,) = [ln for ln in dockerfile.splitlines() if "FORWARDED_ALLOW_IPS=" in ln]
+    assert "*" not in line
+    assert "172.16.0.0/12" in line  # the Docker bridge, where Caddy on the host comes from

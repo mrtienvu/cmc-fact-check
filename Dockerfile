@@ -27,12 +27,14 @@ ENV MOCK_MODE=true \
     DB_PATH=/app/data/receipts.db \
     HOST=0.0.0.0 \
     PORT=8000 \
-    FORWARDED_ALLOW_IPS=*
+    FORWARDED_ALLOW_IPS=127.0.0.1,::1,10.0.0.0/8,172.16.0.0/12,192.168.0.0/16
 EXPOSE 8000
 VOLUME ["/app/data"]
 
 HEALTHCHECK --interval=30s --timeout=5s --start-period=15s --retries=3 \
     CMD ["python", "-c", "import os, urllib.request; urllib.request.urlopen(f\"http://127.0.0.1:{os.environ.get('PORT', '8000')}/api/status\", timeout=4)"]
 
-# --proxy-headers: behind the platform's proxy, the per-IP rate limit must see the client IP
+# --proxy-headers: behind the platform's proxy, the per-IP rate limit must see the client IP.
+# X-Forwarded-For is trusted only from private addresses (Caddy via the Docker bridge, a PaaS
+# proxy), never from a public client, so nobody can fake their IP to dodge the limit.
 CMD ["sh", "-c", "exec uvicorn receipts.api.app:create_app --factory --host \"$HOST\" --port \"$PORT\" --proxy-headers --forwarded-allow-ips \"$FORWARDED_ALLOW_IPS\""]

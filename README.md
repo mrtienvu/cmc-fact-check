@@ -221,8 +221,9 @@ Step by step on a VPS (HTTPS, secrets, moving the snapshot database, the Startup
 [docs/DEPLOY.md](docs/DEPLOY.md).
 
 Keys come from `.env` (or your platform's secrets) at runtime; the image never contains them.
-Behind a proxy, the per-IP rate limit uses `X-Forwarded-For` (`FORWARDED_ALLOW_IPS`, default `*`;
-set it to your proxy's address if the container is reachable directly). Live checks stop for the
+Behind a proxy, the per-IP rate limit uses `X-Forwarded-For`, trusted only when the connection
+comes from a private address (`FORWARDED_ALLOW_IPS`, default loopback + 10/8, 172.16/12,
+192.168/16), so a public client can't fake its IP; set it to your proxy's address if yours differs. Live checks stop for the
 day at `DAILY_CREDIT_BUDGET` CoinMarketCap credits (default 450, about the Basic plan's daily
 share), so a burst of traffic can't use up the month.
 

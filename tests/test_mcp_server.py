@@ -129,3 +129,23 @@ async def test_daily_budget_reached_is_a_tool_error(
     assert result.is_error
     assert "credit budget" in result.content[0].text
     await checker.aclose()
+
+
+def test_client_ip_outside_a_request_is_none() -> None:
+    from mcp.server.mcpserver import Context
+
+    assert m.client_ip(Context()) is None
+
+
+async def test_rate_limit_applies_only_to_http_callers(tmp_path: Path) -> None:
+    calls: list[str] = []
+
+    def deny(ip: str) -> bool:
+        calls.append(ip)
+        return False
+
+    server = m.build_server(m.Checker(settings(tmp_path)), allow=deny)
+    async with Client(server) as client:  # in-memory: no HTTP request, so no IP to limit
+        result = await client.call_tool("check_claims", {"text": "BTC at 97K."})
+    assert not result.is_error
+    assert calls == []

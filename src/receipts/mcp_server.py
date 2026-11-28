@@ -16,7 +16,7 @@ from datetime import date
 from typing import Any
 from urllib.parse import urlsplit
 
-from mcp.server.mcpserver import MCPServer
+from mcp.server.mcpserver import Context, MCPServer
 from mcp.server.mcpserver.exceptions import ToolError
 from mcp.server.transport_security import TransportSecuritySettings
 
@@ -101,15 +101,38 @@ def http_security(base_url: str) -> TransportSecuritySettings:
     )
 
 
-def build_server(checker: Checker) -> MCPServer:
-    """The MCP server with its one tool."""
+RATE_LIMITED = "Too many checks; try again in a minute."
+
+
+def client_ip(ctx: Context[Any, Any]) -> str | None:
+    """The caller's IP when the tool is called over HTTP (None over stdio)."""
+    try:
+        request = ctx.request_context.request
+    except ValueError:  # no request context (direct call)
+        return None
+    client = getattr(request, "client", None)
+    host = getattr(client, "host", None)
+    return host if isinstance(host, str) else None
+
+
+def build_server(checker: Checker, allow: Callable[[str], bool] | None = None) -> MCPServer:
+    """The MCP server with its one tool.
+
+    `allow(ip)` is the web app's per-IP rate limit; it applies to HTTP calls of the tool
+    (stdio is local and unlimited). Listing tools is free and never counted.
+    """
     server = MCPServer(
         name="receipts",
         instructions="Use check_claims to fact-check crypto numbers against CoinMarketCap.",
     )
 
     @server.tool(name="check_claims", description=DESCRIPTION)
-    async def check_claims(text: str, written_at: str | None = None) -> dict[str, Any]:
+    async def check_claims(
+        text: str, ctx: Context[Any, Any], written_at: str | None = None
+    ) -> dict[str, Any]:
+        ip = client_ip(ctx)
+        if allow is not None and ip is not None and not allow(ip):
+            raise ToolError(RATE_LIMITED)
         try:
             day = date.fromisoformat(written_at) if written_at else None
         except ValueError as exc:
