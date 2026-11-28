@@ -67,6 +67,32 @@ async def test_reply_text_never_exceeds_15_lines(tmp_path: Path) -> None:
     assert lines[-1].startswith("Full receipt: ")
 
 
+async def test_reply_text_fits_one_telegram_message(tmp_path: Path) -> None:
+    # #6: long spans (input can be 4000 characters) must not push the reply past 4096
+    receipt = await core(tmp_path).pipeline.check("BTC at 97K and ETH at 3.4K.")
+    long_span = "BTC at 97K " + "and so on\nand on " * 200
+    claim = receipt.results[0].claim.model_copy(update={"span": long_span})
+    result = receipt.results[0].model_copy(update={"claim": claim})
+    huge = receipt.model_copy(update={"results": [result] * 13})
+    reply = t.reply_text(huge, BASE)
+    assert len(reply) <= t.MAX_CHARS
+    lines = reply.splitlines()
+    assert len(lines) == 15  # a newline inside a span doesn't add lines
+    assert lines[1].startswith('✅ "BTC at 97K and so on and on')
+    assert '…": CMC says $' in lines[1]
+    assert len(lines[1].split('"')[1]) <= t.SPAN_CHARS
+
+
+def test_fit_drops_claim_lines_until_the_reply_fits() -> None:
+    lines = ["x" * 2100] * 4
+    out = t.fit("head", lines, "link")
+    assert len(out) <= t.MAX_CHARS
+    assert out.splitlines() == ["head", "x" * 2100, "…and 3 more in the full receipt.", "link"]
+    only_more = t.fit("head", ["x" * 5000], "link")  # not even one line fits
+    assert only_more.splitlines() == ["head", "…and 1 more in the full receipt.", "link"]
+    assert t.fit("head", ["a"], "link") == "head\na\nlink"
+
+
 async def test_reply_text_withheld_and_no_claims(tmp_path: Path) -> None:
     receipt = await core(tmp_path).pipeline.check("The group has 10,000 members.")
     assert t.reply_text(receipt, BASE).splitlines()[0] == f"🧾 {receipt.headline}"

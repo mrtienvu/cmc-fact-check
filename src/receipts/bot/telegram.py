@@ -33,6 +33,8 @@ from receipts.store import db
 log = logging.getLogger("receipts.bot")
 
 MAX_LINES = 15  # SPEC §8: the reply is at most 15 lines
+MAX_CHARS = 4096  # Telegram refuses longer messages ("Message is too long")
+SPAN_CHARS = 80  # a claim's span is cut to this in the reply (the receipt has it in full)
 ICONS: dict[Verdict, str] = {  # web/lib.js VERDICTS[...].reply
     "correct": "✅",
     "roughly_right": "≈",
@@ -77,14 +79,31 @@ def reply_text(receipt: Receipt, base_url: str) -> str:
         f"checked {format_date(checked.date())} {checked:%H:%M} UTC):"
     )
     lines = [
-        f'{ICONS[r.verdict]} "{r.claim.span}": '
+        f'{ICONS[r.verdict]} "{_short(r.claim.span)}": '
         + (_first_sentence(r.rule) if r.verdict == "cant_check" else f"CMC says {r.actual_display}")
         for r in receipt.results
     ]
+    return fit(head, lines, link)
+
+
+def _short(span: str) -> str:
+    """The span on one line, cut to SPAN_CHARS characters with an ellipsis."""
+    flat = " ".join(span.split())
+    return flat if len(flat) <= SPAN_CHARS else flat[: SPAN_CHARS - 1].rstrip() + "…"
+
+
+def fit(head: str, lines: list[str], link: str) -> str:
+    """Head, claim lines and link within MAX_LINES lines and MAX_CHARS characters; the claims
+    left out are counted on an "…and N more" line."""
     room = MAX_LINES - 2  # the head and the link
-    if len(lines) > room:
-        lines = [*lines[: room - 1], f"…and {len(lines) - room + 1} more in the full receipt."]
-    return "\n".join([head, *lines, link])
+    keep = len(lines) if len(lines) <= room else room - 1
+    while True:
+        more = len(lines) - keep
+        shown = [*lines[:keep], *([f"…and {more} more in the full receipt."] if more else [])]
+        text = "\n".join([head, *shown, link])
+        if len(text) <= MAX_CHARS or keep == 0:
+            return text
+        keep -= 1
 
 
 @dataclass(frozen=True)

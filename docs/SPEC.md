@@ -163,7 +163,7 @@ Tool `check_claims(text: str, written_at?: str) -> {receipt_id, headline, summar
 - `/start` → one-paragraph help with an example.
 - Any text message or forwarded message → check. The forward date becomes `written_at` when Telegram provides it.
 - `/check <text>` in groups (privacy mode on; the bot responds only to commands and replies).
-- Reply format: the same as the prototype's "Reply you can post", ≤ 15 lines, plus a `Full receipt: <BASE_URL>/r/{id}` link.
+- Reply format: the same as the prototype's "Reply you can post", ≤ 15 lines and ≤ 4096 characters (Telegram limit; spans cut to 80 characters, claims that do not fit counted on an "…and N more" line, T2.12), plus a `Full receipt: <BASE_URL>/r/{id}` link.
 - Limits: 10 checks/min per user; text ≤ 4000 chars; friendly errors.
 
 ## 9. Data, caching, snapshots
