@@ -121,6 +121,7 @@ Legend: `[ ]` todo · `[~]` in progress · `[x]` done · `[!]` blocked (say why)
 - [x] **T2.10** Startup plan until 10 Dec (Tien, 2026-11-28: "do 1 + 2, run the probe"): (a) detect the plan from `/v1/key/info`; (b) real ATH checks via price-performance-stats, degrading to "Can't check (plan)" on Basic · owner: claude · V: L1–L5
   - (a) done 2026-11-28: `CmcClient.plan()`, status badge + receipts. Probe: 2 calls, 1 credit.
   - (b) done 2026-11-28: ATH fetch + `check_ath`; rules table, SPEC §5, README updated. Eval/golden stay on Basic (unchanged).
+  - (c) done 2026-11-28 (Tien: "yes, add the ATH snapshots"): the snapshot job saves `ath` while on Startup; on Basic, ATH claims use the newest one + the price now. **Needs the live snapshot job running before 10 Dec 03:22 UTC.**
 - [ ] **T2.9** Milestone review M2 · owner: tien
   - AC: real check from the web API, MCP (LibreChat) and Telegram; eval numbers approved.
 

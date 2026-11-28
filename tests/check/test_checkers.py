@@ -328,3 +328,23 @@ def test_ath_zero_high_is_no_data() -> None:
     zero = [c.Point("2025-10-06T19:00:00.000Z", D("0"))]
     r = run(claim(type="ath", value=D("126000")), c.Observation(points=zero))
     assert (r.verdict, r.reason) == ("cant_check", "no_data")
+
+
+def test_ath_from_a_snapshot_says_so() -> None:
+    obs = c.Observation(points=ATH, today=D("59858.79"), as_of="2026-12-10T03:00:00Z")
+    r = run(claim(type="ath", value=D("126000")), obs)
+    assert r.verdict == "correct"
+    assert "Receipts' snapshot of CoinMarketCap's all-time high (10 Dec 2026 03:00 UTC)" in r.rule
+    assert "price now ($59,858.79) is below it" in r.rule
+    no_price = run(
+        claim(type="ath", value=D("126000")),
+        c.Observation(points=ATH, as_of="2026-12-10T03:00:00Z"),
+    )
+    assert "a newer high since then can't be ruled out" in no_price.rule
+
+
+def test_ath_snapshot_overtaken_by_the_price_now() -> None:
+    obs = c.Observation(points=ATH, today=D("130000"), as_of="2026-12-10T03:00:00Z")
+    r = run(claim(type="ath", value=D("126000")), obs)
+    assert (r.verdict, r.reason) == ("cant_check", "no_data")
+    assert "a newer high was set since" in r.rule

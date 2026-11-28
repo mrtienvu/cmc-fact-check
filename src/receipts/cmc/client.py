@@ -46,6 +46,8 @@ KEY_INFO = "/v1/key/info"  # [probe] 0 credits; gives limits, not the plan's nam
 PLAN_TTL_S = 3600.0  # re-read hourly, so the end of an upgrade is noticed without a redeploy
 # monthly credit limit → plan (CMC_API_NOTES §0, the plan table)
 PLANS_BY_CREDITS = {15_000: "basic", 150_000: "builder", 450_000: "startup"}
+ATH_PERF = "/v2/cryptocurrency/price-performance-stats/latest"  # Startup+ [docs:pricing][probe]
+NO_ATH_PLANS = {"basic", "builder"}  # [probe 2026-11-22: 403/1006 on Basic]
 
 
 class CmcError(Exception):

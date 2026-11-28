@@ -16,7 +16,7 @@ Source shorthand:
 
 ## 0. Basic plan first (keys are Basic during judging)
 
-> 2026-11-28: Tien's key is on **Startup until 10 Dec 2026 10:22** (the first day of judging), then expected back on Basic. Everything must keep working on Basic; Startup-only data (ATH) degrades to "Can't check (plan)" by itself.
+> 2026-11-28: Tien's key is on **Startup until 10 Dec 2026 10:22 Bangkok = 03:22 UTC** (the first day of judging), then expected back on Basic. Everything must keep working on Basic; Startup-only data (ATH) degrades to "Can't check (plan)" by itself.
 
 Plans today: Basic (free) · Builder ($29) · Startup ($79) · Growth · Professional · Enterprise. [docs:pricing]
 

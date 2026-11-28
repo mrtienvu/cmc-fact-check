@@ -15,7 +15,16 @@ from decimal import Decimal
 from typing import Any
 
 from receipts.check.checkers import CMC_INDEX_NAMES, Observation, Point, RwaToken
-from receipts.cmc.client import CmcClient, CmcDown, CmcError, CmcResponse, PlanError, RateLimited
+from receipts.cmc.client import (
+    ATH_PERF,
+    NO_ATH_PLANS,
+    CmcClient,
+    CmcDown,
+    CmcError,
+    CmcResponse,
+    PlanError,
+    RateLimited,
+)
 from receipts.models import CantCheckReason, Claim, Evidence
 from receipts.resolve import timing
 from receipts.resolve.entities import EntityResolver, coin_symbol, rwa_symbol
@@ -33,8 +42,6 @@ FNG_LATEST = "/v3/fear-and-greed/latest"
 FNG_HIST = "/v3/fear-and-greed/historical"
 FNG_MAX_LIMIT = 500  # [probe] limit=500 works; F&G history has no 12-month plan limit
 ALT_LATEST = "/v1/altcoin-season-index/latest"
-ATH_PERF = "/v2/cryptocurrency/price-performance-stats/latest"  # Startup+ [docs:pricing][probe]
-NO_ATH_PLANS = {"basic", "builder"}  # [probe 2026-11-22: 403/1006 on Basic]
 ALT_HIST = "/v1/altcoin-season-index/historical"
 ALT_TIMEFRAMES = ((7, "7d"), (30, "30d"), (90, "90d"))  # the only history the API offers
 RWA_LATEST = "/v5/real-world-assets/quotes/latest"
@@ -427,12 +434,13 @@ class Fetcher:
 
     async def _snapshot_key(self, claim: Claim) -> tuple[str, str] | None:
         """(kind, subject) of the snapshots for this claim; by symbol if the map is blocked."""
-        if claim.subject is not None and claim.type in ("price", "mcap", "change", "rank"):
+        if claim.subject is not None and claim.type in ("price", "mcap", "change", "rank", "ath"):
+            kind = "ath" if claim.type == "ath" else "coin"  # ATH has its own snapshots (T2.10c)
             try:
                 coin = await self.resolver.coin(claim.subject)
             except CmcError:
-                return self._by_symbol("coin", coin_symbol(claim.subject))
-            return None if coin is None else ("coin", str(coin.id))
+                return self._by_symbol(kind, coin_symbol(claim.subject))
+            return None if coin is None else (kind, str(coin.id))
         if claim.subject is not None and claim.type == "rwa_avg_price":
             try:
                 asset = await self.resolver.rwa(claim.subject)
@@ -462,6 +470,8 @@ class Fetcher:
         key = await self._snapshot_key(claim)
         if key is None or self.conn is None:
             return None
+        if claim.type == "ath":
+            return await self._ath_from_snapshot(self.conn, key)
         rows = self._snapshots(self.conn, key, day)
         if claim.type == "change" or day == today:
             pick = 0 if claim.type == "change" and day != today else -1
@@ -488,6 +498,31 @@ class Fetcher:
                 evidence += [_snapshot_evidence(now_values[0][0])]
                 now = now_values[0][1]
         return Observation(points=points, today=now, classification=label, evidence=evidence)
+
+    async def _ath_from_snapshot(
+        self, conn: sqlite3.Connection, key: tuple[str, str]
+    ) -> Observation | None:
+        """The newest saved ATH, whatever its date (an ATH stands until a new high), plus the
+        price now (quotes/latest, on every plan) so the checker can spot a new high since."""
+        row = db.latest_snapshot(conn, *key)
+        live = not self.client.settings.mock_mode
+        if row is None or (live and row["payload"]["evidence"].get("served_from") == "fixture"):
+            return None
+        data = row["payload"]["data"]
+        high, ts = _dec(data.get("high")), data.get("high_timestamp")
+        if high is None or not isinstance(ts, str):
+            return None
+        evidence = [_snapshot_evidence(row)]
+        now = None
+        try:
+            latest = await self._get(evidence, QUOTES_LATEST, {"id": key[1]})
+            item: dict[str, Any] = next((x for x in latest or [] if str(x.get("id")) == key[1]), {})
+            now = _dec(_usd(item.get("quote")).get("price"))
+        except CmcError:
+            pass  # no price now: the checker says a newer high can't be ruled out
+        return Observation(
+            points=[Point(ts, high)], today=now, as_of=row["taken_at"], evidence=evidence
+        )
 
     @staticmethod
     def _query(plan: timing.DayPlan) -> timing.HistoryQuery:

@@ -196,3 +196,12 @@ def test_live_credits_on_counts_only_live_calls_of_that_utc_day() -> None:
         db.log_api_call(conn, ts=ts, endpoint="/e", params={}, served_from=served, credits=credits)
     assert db.live_credits_on(conn, date(2026, 11, 27)) == 5
     assert db.live_credits_on(conn, date(2026, 11, 28)) == 0
+
+
+def test_latest_snapshot(conn: sqlite3.Connection) -> None:
+    assert db.latest_snapshot(conn, "ath", "1") is None
+    db.save_snapshot(conn, "ath", "1", "2026-12-09T10:00:00Z", {"high": 1})
+    db.save_snapshot(conn, "ath", "1", "2026-12-09T11:00:00Z", {"high": 2})
+    db.save_snapshot(conn, "ath", "2", "2026-12-09T12:00:00Z", {"high": 3})
+    latest = db.latest_snapshot(conn, "ath", "1")
+    assert latest == {"taken_at": "2026-12-09T11:00:00Z", "payload": {"high": 2}}

@@ -129,7 +129,7 @@ Order of results = order of spans in the text.
 | btc_dominance | point diff | ≤ 0.5 | ≤ 2 | |
 | fear_greed | point diff | ≤ 3 | ≤ 8 | classification shown too. If `index_source` names a provider other than CMC → `cant_check` (reason `different_index`); if no provider is named, compare with CMC and note that the claim may refer to another index (decided 2026-11-22) |
 | rank (P1) | exact | equal | ±1 | |
-| ath (P1) | % diff vs CMC's all-time high (price-performance-stats, `all_time`). If the ATH was set after D, `cant_check` (`no_data`): the high as of D isn't available. "New ATH within a window" is not checked separately (v1: the value only) | ≤ 0.5% | ≤ 3% | Startup+ only. The plan is read from `/v1/key/info`; on Basic/Builder no call is made and the verdict is `cant_check`, reason `plan` (T2.10b, 2026-11-28: the key is on Startup until 10 Dec, then Basic) |
+| ath (P1) | % diff vs CMC's all-time high (price-performance-stats, `all_time`). If the ATH was set after D, `cant_check` (`no_data`): the high as of D isn't available. "New ATH within a window" is not checked separately (v1: the value only) | ≤ 0.5% | ≤ 3% | Startup+ only. The plan is read from `/v1/key/info`; on Basic/Builder no call is made: the newest ATH snapshot answers (T2.10c), else `cant_check`, reason `plan` (T2.10b, 2026-11-28: the key is on Startup until 10 Dec 03:22 UTC, then Basic) |
 | altseason (P1) | point diff | ≤ 3 | ≤ 8 | |
 | rwa_avg_price (P1) | % diff vs `average_tokenized_price` | ≤ 0.5% | ≤ 2% | |
 | rwa_premium (P1) | bps diff, issuer token vs average | ≤ 25 bps | ≤ 75 bps | unit hygiene: per-gram gold → per oz |
@@ -167,7 +167,7 @@ Tool `check_claims(text: str, written_at?: str) -> {receipt_id, headline, summar
 
 ## 9. Data, caching, snapshots
 - Cache TTLs: map 24 h; quotes/latest 60 s; global 60 s; fear-greed latest 10 min; historical 24 h (immutable per date); RWA quotes 60 s.
-- **Snapshots:** the job (**hourly** while the app runs; decided 2026-11-22 to fit Basic's 15,000 credits/month) saves quotes for `TRACKED_SYMBOLS` (default top 50 by market cap + the RWA demo assets), global metrics and Fear & Greed. They're used as a fallback for a covered date when a plan error or rate limit blocks the call, or when CMC is down (5xx or network; outages added 2026-11-27, Tien OK).
+- **Snapshots:** the job (**hourly** while the app runs; decided 2026-11-22 to fit Basic's 15,000 credits/month) saves quotes for `TRACKED_SYMBOLS` (default top 50 by market cap + the RWA demo assets), global metrics and Fear & Greed, and, while the key's plan has price-performance-stats (Startup+), every tracked coin's all-time high (kind `ath`, +1 credit per run; T2.10c). An ATH claim on Basic uses the newest `ath` snapshot of any date plus the price now: if the price is above the saved high, `cant_check` (a newer high was set since). They're used as a fallback for a covered date when a plan error or rate limit blocks the call, or when CMC is down (5xx or network; outages added 2026-11-27, Tien OK).
 - **Frozen demo-day fixtures:** `cmc/fixtures/demo/` holds one consistent dataset ("today" = the fixture date) that the golden tests, the eval and MOCK_MODE use.
 
 ## 10. Web UI (`web/`)

@@ -4,8 +4,10 @@ Snapshots are the fallback when a plan error blocks historical data (CLAUDE.md �
   - coins: top 50 by CMC rank (map, 0 credits) or TRACKED_SYMBOLS → v3 quotes/latest (1 credit)
   - global metrics latest (1 credit) · Fear & Greed latest (1 credit)
   - RWA quotes latest for the demo assets (1 credit)
-≈ 4 credits per run, ≈ 96 per day hourly (SPEC §11: ≤ 100/day). A failure in one part is
-reported and the rest still runs; the job never crashes on a CMC error.
+  - while the key's plan has it (Startup+): every coin's all-time high, price-performance-stats
+    (1 credit per 250 coins), the fallback for ATH claims once the plan is back on Basic (T2.10c)
+≈ 4 credits per run on Basic (5 on Startup), ≈ 96 per day hourly on Basic (SPEC §11: ≤ 100/day).
+A failure in one part is reported and the rest still runs; the job never crashes on a CMC error.
 
 Live use: `CONFIRM_LIVE=yes make snapshot` (ask Tien first). In MOCK_MODE it snapshots fixtures.
 """
@@ -21,13 +23,20 @@ from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from typing import Any
 
-from receipts.cmc.client import CmcClient, CmcError, CmcResponse, build_client
+from receipts.cmc.client import (
+    ATH_PERF,
+    NO_ATH_PLANS,
+    CmcClient,
+    CmcError,
+    CmcResponse,
+    build_client,
+)
 from receipts.config import Settings
 from receipts.resolve.entities import pick_by_rank
 from receipts.store import db
 
-COIN, GLOBAL, FEAR_GREED, RWA = "coin", "global", "fear_greed", "rwa"
-_KINDS = (COIN, GLOBAL, FEAR_GREED, RWA)
+COIN, GLOBAL, FEAR_GREED, RWA, ATH = "coin", "global", "fear_greed", "rwa", "ath"
+_KINDS = (COIN, GLOBAL, FEAR_GREED, RWA, ATH)
 # CMC errors and malformed responses are reported per part, never raised (review B2)
 _FAILURES = (CmcError, KeyError, TypeError, ValueError, AttributeError, IndexError)
 TOP_N = 50
@@ -88,7 +97,8 @@ class _Run:
         if db.save_snapshot(self.conn, kind, subject, self.report.taken_at, payload):
             self.report.saved[kind] += 1
 
-    async def coins(self, symbols: Sequence[str], top: int) -> None:
+    async def coins(self, symbols: Sequence[str], top: int) -> list[str]:
+        """Save the coins' latest quotes; return the ids that were saved."""
         if symbols:
             ids = []
             for symbol in symbols:
@@ -103,13 +113,29 @@ class _Run:
             ranked = sorted((r for r in rows if r.get("rank") is not None), key=lambda r: r["rank"])
             ids = [str(r["id"]) for r in ranked[:top]]
         if not ids:
-            return
+            return []
         resp = await self.get(QUOTES_LATEST, {"id": ",".join(ids)})
+        saved = []
         for item in resp.data or []:
             usd = _usd(item.get("quote"))
             if usd:
                 data = {k: v for k, v in item.items() if k != "quote"} | {"usd": usd}
                 self.save(COIN, str(item["id"]), data, resp)
+                saved.append(str(item["id"]))
+        return saved
+
+    async def ath(self, ids: Sequence[str]) -> None:
+        """Every coin's all-time high, only while the key's plan has the endpoint."""
+        if await self.client.plan() in NO_ATH_PLANS:
+            return
+        resp = await self.get(ATH_PERF, {"id": ",".join(ids)})
+        for cid, item in (resp.data or {}).items():
+            usd = item["periods"]["all_time"]["quote"]["USD"]
+            if usd.get("high") is not None and usd.get("high_timestamp"):
+                data = {"symbol": item.get("symbol")} | {
+                    k: usd[k] for k in ("high", "high_timestamp")
+                }
+                self.save(ATH, str(cid), data, resp)
 
     async def market(self) -> None:
         for kind, path in ((GLOBAL, GLOBAL_LATEST), (FEAR_GREED, FNG_LATEST)):
@@ -142,10 +168,16 @@ async def take_snapshot(
     """One snapshot run at `now` (truncated to the minute). Never raises on CMC errors."""
     taken_at = now.astimezone(UTC).strftime("%Y-%m-%dT%H:%M:00Z")
     run = _Run(client, conn, taken_at)
+    ids: list[str] = []
     try:
-        await run.coins([s.upper() for s in symbols], top)
+        ids = await run.coins([s.upper() for s in symbols], top)
     except _FAILURES as exc:
         run.report.errors.append(f"coins: {exc}")
+    if ids:
+        try:
+            await run.ath(ids)
+        except _FAILURES as exc:
+            run.report.errors.append(f"ath: {exc}")
     await run.market()
     try:
         await run.rwa()

@@ -231,3 +231,79 @@ async def test_each_run_fetches_fresh_data_not_the_cache() -> None:
     row = db.nearest_snapshot(conn, "fear_greed", "", NOW.replace(minute=5), 60)
     assert row is not None
     assert row["payload"]["evidence"]["served_from"] == "fixture"
+
+
+# ------------------------------------------------------------------ T2.10c ATH snapshots
+
+PERF = "/v2/cryptocurrency/price-performance-stats/latest"
+
+
+class WithAth:
+    """The demo fixtures, plus price-performance-stats answering for every requested id."""
+
+    def __init__(self, reply: Any = None) -> None:
+        from receipts.cmc.fixtures_source import DatasetFixtures
+
+        self.inner = DatasetFixtures.from_set("demo", plan="startup")
+        self.today = self.inner.today
+        self.reply = reply
+        self.perf_params: list[dict[str, str]] = []
+
+    def respond(self, path: str, params: dict[str, str]) -> tuple[int, dict[str, Any]]:
+        if path != PERF:
+            return self.inner.respond(path, params)
+        self.perf_params.append(params)
+        if self.reply is not None:
+            return self.reply  # type: ignore[no-any-return]
+        data = {
+            cid: {
+                "symbol": f"S{cid}",
+                "periods": {
+                    "all_time": {
+                        "quote": {
+                            "USD": {"high": 100.5, "high_timestamp": "2025-10-06T19:00:00.000Z"}
+                        }
+                    }
+                },
+            }
+            for cid in params["id"].split(",")
+        }
+        data["999"] = {"periods": {"all_time": {"quote": {"USD": {}}}}}  # no high: skipped
+        return 200, {"status": {"error_code": 0, "credit_count": 1}, "data": data}
+
+
+async def test_on_startup_each_run_saves_the_all_time_highs() -> None:
+    conn = db.connect(":memory:")
+    source = WithAth()
+    settings = Settings(mock_mode=True, cmc_plan="startup")
+    report = await snap.take_snapshot(
+        cc.CmcClient(settings, conn=conn, fixtures=source), conn, [], NOW
+    )
+    assert report.errors == []
+    coins = {s for k, s in rows(conn) if k == "coin"}
+    assert {s for k, s in rows(conn) if k == "ath"} == coins
+    assert report.saved["ath"] == len(coins)
+    assert report.credits == 5  # one more call for every coin's ATH
+    assert len(source.perf_params) == 1
+    btc = db.latest_snapshot(conn, "ath", "1")
+    assert btc is not None
+    assert btc["payload"]["data"] == {
+        "symbol": "S1",
+        "high": 100.5,
+        "high_timestamp": "2025-10-06T19:00:00.000Z",
+    }
+    assert btc["payload"]["evidence"]["endpoint"] == PERF
+
+
+async def test_on_basic_no_ath_call_and_a_plan_error_is_reported() -> None:
+    conn = db.connect(":memory:")
+    basic = WithAth()
+    client = cc.CmcClient(Settings(mock_mode=True, cmc_plan="basic"), conn=conn, fixtures=basic)
+    report = await snap.take_snapshot(client, conn, [], NOW)
+    assert (basic.perf_params, report.saved["ath"], report.errors) == ([], 0, [])
+    refused = WithAth((403, {"status": {"error_code": 1006, "error_message": "plan"}}))
+    client = cc.CmcClient(Settings(mock_mode=True, cmc_plan="startup"), conn=conn, fixtures=refused)
+    later = NOW.replace(hour=15)  # a new minute, so the coins are saved again
+    report = await snap.take_snapshot(client, conn, [], later)
+    assert [e.split(":")[0] for e in report.errors] == ["ath"]
+    assert report.saved["coin"] > 0  # the rest of the run still saved

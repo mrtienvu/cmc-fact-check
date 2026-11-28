@@ -733,3 +733,90 @@ async def test_ath_unavailable(reply: Any, subject: str | None, reason: str) -> 
     f, _ = on_plan("startup", **{PERF: reply})
     obs = await f.observe(claim(type="ath", subject=subject, value=126000), TODAY, TODAY)
     assert obs.unavailable == reason
+
+
+# ------------------------------------------------------------------ T2.10c ATH from snapshots
+
+LATEST_BTC = [{"id": 1, "symbol": "BTC", "quote": [{"symbol": "USD", "price": 59858.79}]}]
+
+
+def ath_snapshot(conn: Any, taken_at: str = "2026-12-10T03:00:00Z", served: str = "live") -> None:
+    from receipts.store import db
+
+    data = {"symbol": "BTC", "high": 126198.0696, "high_timestamp": "2025-10-06T19:00:00.000Z"}
+    evidence = {
+        "endpoint": PERF,
+        "params": {"id": "1"},
+        "fetched_at": "2026-12-10T03:00:02+00:00",
+        "served_from": served,
+        "credits": 1,
+        "call_id": 9,
+    }
+    db.save_snapshot(conn, "ath", "1", taken_at, {"data": data, "evidence": evidence})
+
+
+def basic_with_db(**routes: Any) -> tuple[Fetcher, Any]:
+    from receipts.store import db
+
+    conn = db.connect(":memory:")
+    script = Script({"/v1/cryptocurrency/map": MAP} | routes)
+    client = cc.CmcClient(Settings(mock_mode=True, cmc_plan="basic"), fixtures=script)
+    return Fetcher(client, conn=conn), conn
+
+
+async def test_ath_on_basic_uses_the_latest_snapshot_and_the_price_now() -> None:
+    f, conn = basic_with_db(**{"/v3/cryptocurrency/quotes/latest": LATEST_BTC})
+    ath_snapshot(conn, "2026-12-09T10:00:00Z")
+    ath_snapshot(conn, "2026-12-10T03:00:00Z")
+    day = date(2026, 12, 15)  # judging: after the Startup plan ended
+    obs = await f.observe(claim(type="ath", value=126000), day, day)
+    assert obs.unavailable is None
+    assert [(p.ts, p.value) for p in obs.points] == [
+        ("2025-10-06T19:00:00.000Z", Decimal("126198.0696"))
+    ]
+    assert (obs.as_of, obs.today) == ("2026-12-10T03:00:00Z", Decimal("59858.79"))
+    assert [(e.endpoint, e.served_from) for e in obs.evidence] == [
+        (PERF, "snapshot"),  # no ATH call on Basic: the saved one, then the price now
+        ("/v3/cryptocurrency/quotes/latest", "fixture"),
+    ]
+
+
+async def test_ath_snapshot_without_the_price_now() -> None:
+    down = (503, {"status": {"error_code": 503, "error_message": "down"}})
+    f, conn = basic_with_db(**{"/v3/cryptocurrency/quotes/latest": down})
+    ath_snapshot(conn)
+    obs = await f.observe(claim(type="ath", value=126000), TODAY, TODAY)
+    assert (obs.unavailable, obs.today, obs.as_of) == (None, None, "2026-12-10T03:00:00Z")
+
+
+async def test_ath_on_basic_without_a_snapshot_is_plan() -> None:
+    f, _ = basic_with_db()
+    obs = await f.observe(claim(type="ath", value=126000), TODAY, TODAY)
+    assert obs.unavailable == "plan"
+
+
+async def test_ath_snapshot_by_symbol_when_the_map_is_down_and_bad_payloads() -> None:
+    from receipts.store import db
+
+    down = (503, {"status": {"error_code": 503, "error_message": "down"}})
+    f, conn = basic_with_db(**{"/v1/cryptocurrency/map": down})
+    ath_snapshot(conn)
+    obs = await f.observe(claim(type="ath", value=126000), TODAY, TODAY)
+    assert obs.as_of == "2026-12-10T03:00:00Z"  # found by its saved symbol
+    bad = {"data": {"symbol": "ETH", "high": None}, "evidence": {}}
+    db.save_snapshot(conn, "ath", "1027", "2026-12-10T03:00:00Z", bad)
+    obs = await f.observe(claim(type="ath", subject="ETH", value=1), TODAY, TODAY)
+    assert obs.unavailable == "plan"
+
+
+async def test_live_mode_ignores_fixture_ath_snapshots() -> None:
+    from receipts.store import db
+
+    conn = db.connect(":memory:")
+    ath_snapshot(conn, served="fixture")
+    client = cc.CmcClient(Settings(mock_mode=False, cmc_plan="basic"))
+    f = Fetcher(client, conn=conn)
+    client._plan, client._plan_at = "basic", client._clock()  # no key/info call
+    obs = await f.observe(claim(type="ath", value=126000), TODAY, TODAY)
+    assert obs.as_of is None
+    await client.aclose()

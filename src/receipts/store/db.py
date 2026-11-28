@@ -201,6 +201,18 @@ def snapshots_on(
     return [{"taken_at": r["taken_at"], "payload": json.loads(r["payload"])} for r in rows]
 
 
+def latest_snapshot(conn: sqlite3.Connection, kind: str, subject: str) -> dict[str, Any] | None:
+    """The newest snapshot of (kind, subject), whatever its date, or None."""
+    row = conn.execute(
+        "SELECT taken_at, payload FROM snapshots WHERE kind = ? AND subject = ?"
+        " ORDER BY taken_at DESC LIMIT 1",
+        (kind, subject),
+    ).fetchone()
+    if row is None:
+        return None
+    return {"taken_at": row["taken_at"], "payload": json.loads(row["payload"])}
+
+
 def snapshot_subject_by_symbol(conn: sqlite3.Connection, kind: str, symbol: str) -> str | None:
     """The subject (CMC id / rwa_id) of the latest snapshot whose data has this symbol.
 

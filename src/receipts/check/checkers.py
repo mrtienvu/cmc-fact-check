@@ -77,6 +77,7 @@ class Observation:
     rwa_tokens: list[RwaToken] = field(default_factory=list)  # RWA issuer tokens (latest only)
     evidence: list[Evidence] = field(default_factory=list)
     unavailable: CantCheckReason | None = None
+    as_of: str | None = None  # ATH from a snapshot: when that snapshot was taken (T2.10c)
 
 
 def _money(value: Decimal, claim_type: ClaimType) -> str:
@@ -222,10 +223,30 @@ def check_ath(
             "isn't available.",
             obs,
         )
+    if obs.as_of is not None and obs.today is not None and obs.today > high.value:
+        return _cant(
+            claim,
+            "no_data",
+            f"Receipts' saved all-time high ({fmt.format_usd(high.value)}, snapshot of "
+            f"{_stamp(obs.as_of)}) is below CoinMarketCap's price now "
+            f"({fmt.format_usd(obs.today)}), so a newer high was set since and this API plan "
+            "can't show it.",
+            obs,
+        )
     diff, diff_text = _diff(claim, high.value)
     rule = rule_text(claim.type, tol, claim.approx)
     if not is_today:
         rule += f" Judged at the post's date ({fmt.format_date(day)}): the high was set before it."
+    if obs.as_of is not None:
+        rule += (
+            " From Receipts' snapshot of CoinMarketCap's all-time high "
+            f"({_stamp(obs.as_of)}), because this API plan doesn't include it"
+        )
+        rule += (
+            f"; the price now ({fmt.format_usd(obs.today)}) is below it."
+            if obs.today is not None
+            else "; a newer high since then can't be ruled out."
+        )
     return CheckResult(
         claim=claim,
         verdict=grade(diff, tol, claim.approx),

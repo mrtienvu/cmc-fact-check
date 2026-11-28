@@ -91,7 +91,7 @@ judged" tab is generated from it.
 | Altcoin Season Index | "Altcoin Season Index at 75" | ±3 pts | ±8 pts |
 | Tokenized asset price | "tokenized gold near $2,650" | ±0.5% | ±2% |
 | Issuer premium | "Issuer H at a 2% premium" | ±25 bps | ±75 bps |
-| All-time high | "BTC's all-time high of $126K" | ±0.5% | ±3%; needs a Startup plan, else "Can't check" |
+| All-time high | "BTC's all-time high of $126K" | ±0.5% | ±3%; on Basic, from Receipts' saved ATH snapshots |
 | Forecast | "BTC $150K by March" | Can't check: no data can confirm the future | |
 | Other shapes | "BTC fell under $80K", "the weekly close" | Can't check (not in v1) | |
 
@@ -249,8 +249,10 @@ code (15 calls, 11 credits); each is handled in code and covered by tests.
 - **No rank in historical quotes.** "SOL was #5 last week" can't be checked from the API; past
   ranks come only from Receipts' own hourly snapshots.
 - **All-time high isn't on Basic** (price-performance-stats needs Startup). The app reads the
-  key's plan from `/v1/key/info`, checks ATH claims while the plan allows it, and otherwise says
-  "Can't check" with that reason, without spending a call. Key info gives credit limits but no
+  key's plan from `/v1/key/info` and checks ATH claims live while the plan allows it. Meanwhile
+  the snapshot job saves every tracked coin's all-time high each hour, so on Basic an ATH claim is
+  answered from the newest snapshot, checked against the price now (if the price is above the
+  saved high, a newer high was set since, and the answer is "Can't check"). Key info gives credit limits but no
   plan name or expiry date, so the plan is inferred from the monthly credit limit.
 - **The 1-year limit returns a different error.** Asking for older history gives HTTP 400 with
   "Your plan allows 12 months of historical access…", not the documented plan codes (1006, 1014),
@@ -276,8 +278,9 @@ code (15 calls, 11 credits); each is handled in code and covered by tests.
   highs and lows, weekly closes and unusual windows ("over 35 hours") show "Can't check".
 - **Time of day.** For a past date the time of writing is unknown, so a claim is judged against
   the day's data (hourly points within 30 days, daily before), and the receipt shows the range.
-- **Plan limits.** All-time-high data needs a Startup plan; on Basic, ATH claims are "Can't
-  check". A post written before the current all-time high was set can't be judged either (the
+- **Plan limits.** All-time-high data needs a Startup plan; on Basic, ATH claims use Receipts'
+  saved snapshots (a spike above the saved high that fell back before now can't be ruled out),
+  and coins never snapshotted are "Can't check". A post written before the current all-time high was set can't be judged either (the
   high as of its date isn't in the API), and "a new ATH this year" is checked only on its value.
   Past ranks come only from Receipts' own snapshots (CMC's historical quotes have no rank).
   History goes back 1 year (Fear & Greed about 500 days, Altcoin Season 90 days).
