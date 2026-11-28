@@ -283,7 +283,9 @@ code (15 calls, 11 credits); each is handled in code and covered by tests.
   and coins never snapshotted are "Can't check". A post written before the current all-time high was set can't be judged either (the
   high as of its date isn't in the API), and "a new ATH this year" is checked only on its value.
   Past ranks come only from Receipts' own snapshots (CMC's historical quotes have no rank).
-  History goes back 1 year (Fear & Greed about 500 days, Altcoin Season 90 days).
+  Live history goes back 1 year on Basic (Fear & Greed about 500 days, Altcoin Season 90 days);
+  older dates are answered from daily history saved while the key was on Startup (the top 50
+  coins and global metrics, from April 2013), and are "Can't check" for other coins.
 - **Extraction misses.** The AI finds about 94% of claims; a missed claim is not checked, but it
   is never given a wrong verdict. When it finds nothing in text that clearly has crypto numbers,
   the result is withheld rather than reported as clean.

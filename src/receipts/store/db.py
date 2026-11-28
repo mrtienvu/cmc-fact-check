@@ -213,6 +213,15 @@ def latest_snapshot(conn: sqlite3.Connection, kind: str, subject: str) -> dict[s
     return {"taken_at": row["taken_at"], "payload": json.loads(row["payload"])}
 
 
+def has_snapshot_before(conn: sqlite3.Connection, kind: str, subject: str, before: str) -> bool:
+    """Whether any snapshot of (kind, subject) was taken before `before` (ISO, UTC)."""
+    row = conn.execute(
+        "SELECT 1 FROM snapshots WHERE kind = ? AND subject = ? AND taken_at < ? LIMIT 1",
+        (kind, subject, before),
+    ).fetchone()
+    return row is not None
+
+
 def snapshot_subject_by_symbol(conn: sqlite3.Connection, kind: str, symbol: str) -> str | None:
     """The subject (CMC id / rwa_id) of the latest snapshot whose data has this symbol.
 

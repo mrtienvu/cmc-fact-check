@@ -7,7 +7,11 @@ on Basic. Saved snapshots are what the checker falls back on after that.
   ath      every ranked coin's all-time high (top N, default 1,000) → `ath` snapshots, the
            fallback for ATH claims on Basic. 1 credit per 250 coins per sweep. Repeats every
            `--every` minutes until `--until` (default: the expiry) or until the plan is Basic.
-  history  (T2.11b) daily history older than Basic's 1-year window.
+  history  daily quotes (top N coins, default 50) and global metrics from April 2013 to 1 Jan 2026,
+           older than Basic's 1-year window during judging. Saved as `coin` / `global`
+           snapshots at each point's time, so the existing fallback answers price, market cap,
+           % change, total market cap and dominance claims older than a year. One-time (done
+           coins are skipped), 1 credit per 100 points, refused above `--max-credits`.
 
 Live jobs only after Tien's yes: `CONFIRM_LIVE=yes make harvest ARGS="ath"`. They refuse to run
 in MOCK_MODE (they would save fixture data with real timestamps).
@@ -22,7 +26,8 @@ import sqlite3
 import sys
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime, timedelta
+from typing import Any
 
 from receipts.cmc.client import NO_ATH_PLANS, CmcClient, build_client
 from receipts.config import Settings
@@ -36,6 +41,19 @@ BASIC_MONTHLY = 15_000
 SAFETY = 1_000  # credits kept spare in December
 ATH_BATCH = 250  # price-performance-stats: 1 credit per 250 coins
 DAY_S = 86_400
+HISTORY_FROM = date(2013, 4, 28)  # Startup: "Historical data from April 2013 to present"
+HISTORY_TO = datetime(2026, 1, 1, tzinfo=UTC)  # older than 1 year at some point in judging
+POINTS_PER_CREDIT = 100
+QUOTES_HIST = "/v3/cryptocurrency/quotes/historical"
+GLOBAL_HIST = "/v1/global-metrics/quotes/historical"
+USD_FIELDS = (
+    "price",
+    "market_cap",
+    "percent_change_24h",
+    "percent_change_7d",
+    "percent_change_30d",
+    "timestamp",
+)
 
 
 @dataclass(frozen=True)
@@ -87,6 +105,115 @@ def plan_text(settings: Settings, top: int, every_min: int) -> str:
             "Keep DAILY_CREDIT_BUDGET at or below 450 for all of December.",
         ]
     )
+
+
+def history_days(first_historical_data: str | None) -> int:
+    """Daily points to backfill for a coin: from its first data (or April 2013) to 1 Jan 2026."""
+    start = HISTORY_FROM
+    if first_historical_data:
+        start = max(start, date.fromisoformat(first_historical_data[:10]))
+    return max(0, (HISTORY_TO.date() - start).days)
+
+
+def history_credits(days: int) -> int:
+    """1 credit per 100 points returned (rounded up)."""
+    return math.ceil(days / POINTS_PER_CREDIT)
+
+
+def _iso(moment: date | datetime) -> str:
+    return f"{moment.isoformat()[:10]}T00:00:00Z"
+
+
+def _history_params(days: int) -> dict[str, str]:
+    start = HISTORY_TO.date() - timedelta(days=days + 1)  # time_start is exclusive [probe]
+    return {
+        "interval": "daily",
+        "time_start": _iso(start),
+        "time_end": _iso(HISTORY_TO),
+        "count": "10000",
+    }
+
+
+def _save_points(
+    run: _Run, kind: str, subject: str, points: list[tuple[str, Any]], resp: Any
+) -> None:
+    evidence = resp.evidence.model_dump()
+    for ts, data in points:
+        taken_at = _taken_at(datetime.fromisoformat(ts.replace("Z", "+00:00")))
+        if db.save_snapshot(
+            run.conn, kind, subject, taken_at, {"data": data, "evidence": evidence}
+        ):
+            run.report.saved[kind] += 1
+
+
+async def backfill_history(
+    client: CmcClient,
+    conn: sqlite3.Connection,
+    *,
+    top: int,
+    max_credits: int,
+    now: datetime,
+    log: Callable[[str], None] = print,
+) -> RunReport:
+    """Daily history older than Basic's window for the top `top` coins and global metrics."""
+    run = _Run(client, conn, _taken_at(now))
+    done = _iso(HISTORY_TO)
+    rows = (await run.get(MAP, {"sort": "cmc_rank", "limit": str(top)})).data or []
+    ranked = sorted((r for r in rows if r.get("rank") is not None), key=lambda r: r["rank"])
+    todo = [
+        (r, days)
+        for r in ranked[:top]
+        if (days := history_days(r.get("first_historical_data"))) > 0
+        and not db.has_snapshot_before(conn, "coin", str(r["id"]), done)
+    ]
+    with_global = not db.has_snapshot_before(conn, "global", "", done)
+    coins = sum(history_credits(days) for _, days in todo)
+    world = history_credits(history_days(None)) if with_global else 0
+    if not todo and not with_global:
+        log("history: nothing left to backfill")
+        return run.report
+    log(
+        f"history: {len(todo)} coins; estimate: {coins} + {world} (global) = "
+        f"{coins + world} credits"
+    )
+    if coins + world > max_credits:
+        run.report.errors.append(
+            f"history: estimate {coins + world} credits > --max-credits {max_credits}; "
+            "nothing fetched"
+        )
+        return run.report
+    for row, days in todo:
+        cid = str(row["id"])
+        try:
+            resp = await run.get(QUOTES_HIST, {"id": cid} | _history_params(days))
+            quotes = resp.data[cid]["quotes"]
+            meta = {"id": row["id"], "symbol": row["symbol"], "name": row.get("name")}
+            points = [
+                (q["timestamp"], meta | {"usd": {k: q["quote"]["USD"].get(k) for k in USD_FIELDS}})
+                for q in quotes
+            ]
+            _save_points(run, "coin", cid, points, resp)
+        except _FAILURES as exc:
+            run.report.errors.append(f"history {row['symbol']}: {exc}")
+    if with_global:
+        try:
+            resp = await run.get(GLOBAL_HIST, _history_params(history_days(None)))
+            points = [
+                (
+                    q["timestamp"],
+                    {
+                        "btc_dominance": q.get("btc_dominance"),
+                        "eth_dominance": q.get("eth_dominance"),
+                        "quote": {"USD": q["quote"]["USD"]},
+                    },
+                )
+                for q in resp.data["quotes"]
+            ]
+            _save_points(run, "global", "", points, resp)
+        except _FAILURES as exc:
+            run.report.errors.append(f"history global: {exc}")
+    log(f"history: saved {run.report.saved}, credits {run.report.credits}")
+    return run.report
 
 
 def _taken_at(now: datetime) -> str:
@@ -143,7 +270,7 @@ async def ath_until(
 
 
 def main(argv: list[str] | None = None) -> int:
-    """CLI: `python -m receipts.harvest {plan,ath} [...]`."""
+    """CLI: `python -m receipts.harvest {plan,ath,history} [...]`."""
     parser = argparse.ArgumentParser(description="Save Startup-only data before the plan ends")
     sub = parser.add_subparsers(dest="job", required=True)
     plan = sub.add_parser("plan", help="the credit budget (no calls)")
@@ -152,6 +279,9 @@ def main(argv: list[str] | None = None) -> int:
         p.add_argument("--top", type=int, default=1000, help="coins by CMC rank")
         p.add_argument("--every", type=int, default=60, help="minutes between sweeps")
     ath.add_argument("--until", type=datetime.fromisoformat, default=EXPIRY)
+    history = sub.add_parser("history", help="one-time: daily history older than 1 year")
+    history.add_argument("--top", type=int, default=50, help="coins by CMC rank")
+    history.add_argument("--max-credits", type=int, default=3000, help="refuse above this")
     args = parser.parse_args(argv)
     settings = Settings()
     if args.job == "plan":
@@ -165,7 +295,12 @@ def main(argv: list[str] | None = None) -> int:
 
     async def go() -> None:
         try:
-            await ath_until(client, conn, top=args.top, until=args.until, every_min=args.every)
+            if args.job == "history":
+                await backfill_history(
+                    client, conn, top=args.top, max_credits=args.max_credits, now=datetime.now(UTC)
+                )
+            else:
+                await ath_until(client, conn, top=args.top, until=args.until, every_min=args.every)
         finally:
             await client.aclose()
 
