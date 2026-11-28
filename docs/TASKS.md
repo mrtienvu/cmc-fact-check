@@ -118,8 +118,9 @@ Legend: `[ ]` todo · `[~]` in progress · `[x]` done · `[!]` blocked (say why)
 - [x] **T2.7** Create the Telegram bot with BotFather; token into `.env` · owner: tien — Tien, 2026-11-27
 - [x] **T2.8** Telegram bot (long polling) per SPEC §8 · owner: claude · deps: T2.5 T2.7 · V: L1 L2 L5 — `receipts/bot/telegram.py`, `make bot`; 18 handler tests + smoke; **Tien's manual test pending** (2026-11-27)
   - AC: handler tests with fake updates (text, forwarded with a date, `/check` in a group, too long, rate limited); manual test by Tien.
-- [ ] **T2.10** Startup plan until 10 Dec (Tien, 2026-11-28: "do 1 + 2, run the probe"): (a) detect the plan from `/v1/key/info`; (b) real ATH checks via price-performance-stats, degrading to "Can't check (plan)" on Basic · owner: claude · V: L1–L5
+- [x] **T2.10** Startup plan until 10 Dec (Tien, 2026-11-28: "do 1 + 2, run the probe"): (a) detect the plan from `/v1/key/info`; (b) real ATH checks via price-performance-stats, degrading to "Can't check (plan)" on Basic · owner: claude · V: L1–L5
   - (a) done 2026-11-28: `CmcClient.plan()`, status badge + receipts. Probe: 2 calls, 1 credit.
+  - (b) done 2026-11-28: ATH fetch + `check_ath`; rules table, SPEC §5, README updated. Eval/golden stay on Basic (unchanged).
 - [ ] **T2.9** Milestone review M2 · owner: tien
   - AC: real check from the web API, MCP (LibreChat) and Telegram; eval numbers approved.
 

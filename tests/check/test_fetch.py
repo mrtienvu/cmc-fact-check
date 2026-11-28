@@ -66,7 +66,6 @@ async def test_no_fetch_types_make_no_calls() -> None:
     for cl in (
         claim(type="forecast"),
         claim(type="other"),
-        claim(type="ath"),
         claim(type="fear_greed", subject=None, unit="index", index_source="CNN"),
     ):
         assert await f.observe(cl, TODAY, TODAY) == c.Observation()
@@ -674,3 +673,63 @@ async def test_rank_today_missing_cmc_rank_is_no_data() -> None:
     del f.client.fixtures.ds["latest"]["5426"]["cmc_rank"]
     rank = claim(type="rank", unit="rank", subject="SOL")
     assert (await f.observe(rank, TODAY, TODAY)).unavailable == "no_data"
+
+
+# ------------------------------------------------------------------ T2.10b all-time high
+
+PERF = "/v2/cryptocurrency/price-performance-stats/latest"
+ATH_DATA = {
+    "1": {
+        "id": 1,
+        "periods": {
+            "all_time": {
+                "high_timestamp": "2025-10-06T18:59:00.000Z",
+                "quote": {
+                    "USD": {"high": 126198.0696, "high_timestamp": "2025-10-06T19:00:00.000Z"}
+                },
+            }
+        },
+    }
+}
+
+
+def on_plan(plan: str, **routes: Any) -> tuple[Fetcher, Script]:
+    script = Script({"/v1/cryptocurrency/map": MAP} | routes)
+    client = cc.CmcClient(Settings(mock_mode=True, cmc_plan=plan), fixtures=script)
+    return Fetcher(client), script
+
+
+async def test_ath_on_startup_reads_price_performance_stats() -> None:
+    f, _ = on_plan("startup", **{PERF: ATH_DATA})
+    obs = await f.observe(claim(type="ath", value=126000), TODAY, TODAY)
+    assert obs.unavailable is None
+    assert [(p.ts, p.value) for p in obs.points] == [
+        ("2025-10-06T19:00:00.000Z", Decimal("126198.0696"))
+    ]
+    assert [e.endpoint for e in obs.evidence] == ["/v1/cryptocurrency/map", PERF]
+    assert obs.evidence[-1].params == {"id": "1"}
+
+
+async def test_ath_on_basic_spends_no_call() -> None:
+    f, script = on_plan("basic", **{PERF: ATH_DATA})
+    calls: list[str] = []
+    original = script.respond
+    script.respond = lambda path, params: calls.append(path) or original(path, params)  # type: ignore[method-assign]
+    obs = await f.observe(claim(type="ath", value=126000), TODAY, TODAY)
+    assert (obs.unavailable, obs.evidence, calls) == ("plan", [], [])
+
+
+@pytest.mark.parametrize(
+    ("reply", "subject", "reason"),
+    [
+        ((403, {"status": {"error_code": 1006, "error_message": "plan"}}), "BTC", "plan"),
+        ({}, "BTC", "no_data"),  # no ATH data for this coin
+        ({"1": {"periods": {"all_time": {"quote": {"USD": {}}}}}}, "BTC", "no_data"),
+        (ATH_DATA, "NOPE", "unknown_subject"),
+        (ATH_DATA, None, "unknown_subject"),
+    ],
+)
+async def test_ath_unavailable(reply: Any, subject: str | None, reason: str) -> None:
+    f, _ = on_plan("startup", **{PERF: reply})
+    obs = await f.observe(claim(type="ath", subject=subject, value=126000), TODAY, TODAY)
+    assert obs.unavailable == reason

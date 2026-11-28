@@ -129,7 +129,7 @@ Order of results = order of spans in the text.
 | btc_dominance | point diff | ≤ 0.5 | ≤ 2 | |
 | fear_greed | point diff | ≤ 3 | ≤ 8 | classification shown too. If `index_source` names a provider other than CMC → `cant_check` (reason `different_index`); if no provider is named, compare with CMC and note that the claim may refer to another index (decided 2026-11-22) |
 | rank (P1) | exact | equal | ±1 | |
-| ath (P1) | % diff vs ATH price; "new ATH" claims check that the ATH date is within the window | ≤ 0.5% | ≤ 3% | price-performance-stats is Startup+ only: on Basic (our plan during judging) always `cant_check`, reason `plan` (decided 2026-11-22) |
+| ath (P1) | % diff vs CMC's all-time high (price-performance-stats, `all_time`). If the ATH was set after D, `cant_check` (`no_data`): the high as of D isn't available. "New ATH within a window" is not checked separately (v1: the value only) | ≤ 0.5% | ≤ 3% | Startup+ only. The plan is read from `/v1/key/info`; on Basic/Builder no call is made and the verdict is `cant_check`, reason `plan` (T2.10b, 2026-11-28: the key is on Startup until 10 Dec, then Basic) |
 | altseason (P1) | point diff | ≤ 3 | ≤ 8 | |
 | rwa_avg_price (P1) | % diff vs `average_tokenized_price` | ≤ 0.5% | ≤ 2% | |
 | rwa_premium (P1) | bps diff, issuer token vs average | ≤ 25 bps | ≤ 75 bps | unit hygiene: per-gram gold → per oz |

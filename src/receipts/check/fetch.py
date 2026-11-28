@@ -24,7 +24,7 @@ from receipts.store import db
 # A malformed CMC response (missing field, wrong shape, non-numeric value) is "no data",
 # never an exception (review B2).
 MALFORMED = (KeyError, TypeError, ValueError, AttributeError, IndexError, ArithmeticError)
-NO_FETCH = {"forecast", "other", "ath"}
+NO_FETCH = {"forecast", "other"}
 QUOTES_LATEST = "/v3/cryptocurrency/quotes/latest"
 QUOTES_HIST = "/v3/cryptocurrency/quotes/historical"
 GLOBAL_LATEST = "/v1/global-metrics/quotes/latest"
@@ -33,6 +33,8 @@ FNG_LATEST = "/v3/fear-and-greed/latest"
 FNG_HIST = "/v3/fear-and-greed/historical"
 FNG_MAX_LIMIT = 500  # [probe] limit=500 works; F&G history has no 12-month plan limit
 ALT_LATEST = "/v1/altcoin-season-index/latest"
+ATH_PERF = "/v2/cryptocurrency/price-performance-stats/latest"  # Startup+ [docs:pricing][probe]
+NO_ATH_PLANS = {"basic", "builder"}  # [probe 2026-11-22: 403/1006 on Basic]
 ALT_HIST = "/v1/altcoin-season-index/historical"
 ALT_TIMEFRAMES = ((7, "7d"), (30, "30d"), (90, "90d"))  # the only history the API offers
 RWA_LATEST = "/v5/real-world-assets/quotes/latest"
@@ -152,6 +154,8 @@ class Fetcher:
             return await self._rank(claim, day, today, evidence)
         if claim.type == "altseason":
             return await self._altseason(day, today, evidence)
+        if claim.type == "ath":
+            return await self._ath(claim, evidence)
         return await self._global(claim, day, today, evidence)
 
     async def _rank(
@@ -179,6 +183,25 @@ class Fetcher:
         if rank is None:
             raise _Unavailable("no_data")
         return Observation(points=[Point(str(item.get("last_updated") or ""), rank)])
+
+    async def _ath(self, claim: Claim, evidence: list[Evidence]) -> Observation:
+        """All-time high as of now (price-performance-stats, all_time). On a plan known to lack
+        the endpoint (Basic, Builder) no call is made: the reason is `plan` straight away."""
+        if await self.client.plan() in NO_ATH_PLANS:
+            raise _Unavailable("plan")
+        if claim.subject is None:
+            raise _Unavailable("unknown_subject")
+        coin = await self.resolver.coin(claim.subject)
+        evidence.extend(e for e in [self.resolver.last_evidence] if e is not None)
+        if coin is None:
+            raise _Unavailable("unknown_subject")
+        data = await self._get(evidence, ATH_PERF, {"id": str(coin.id)}) or {}
+        item = data.get(str(coin.id)) or {}
+        usd = item.get("periods", {}).get("all_time", {}).get("quote", {}).get("USD", {})
+        high, ts = _dec(usd.get("high")), usd.get("high_timestamp")
+        if high is None or not isinstance(ts, str):
+            raise _Unavailable("no_data")
+        return Observation(points=[Point(ts, high)])
 
     async def _altseason(self, day: date, today: date, evidence: list[Evidence]) -> Observation:
         """Today: latest. Past: the daily D and D+1 00:00 points from the shortest timeframe

@@ -38,7 +38,7 @@ Lookback source: REF `cryptocurrency/quotes-historical` ("Basic (intraday: 1 mon
 | total_mcap, btc_dominance | global-metrics/quotes/latest | global-metrics/quotes/historical | ✅ (up to 1 year) |
 | fear_greed | fear-and-greed/latest | fear-and-greed/historical (paged, no dates) | ✅ |
 | altseason (P1) | altcoin-season-index/latest | altcoin-season-index/historical (`timeframe` 7d/30d/90d only) | ✅ for D within 90 days; older → `cant_check` |
-| ath (P1) | price-performance-stats/latest | — | ❌ **not on Basic or Builder** [docs:pricing] → `cant_check` (plan) or snapshot |
+| ath (P1) | price-performance-stats/latest | — | ❌ **not on Basic or Builder** [docs:pricing][probe] → `cant_check` (plan), no call; ✅ on Startup [probe 2026-11-28] (T2.10b) |
 | rwa_avg_price, rwa_premium (P1) | v5 RWA quotes/latest | v5 RWA quotes/historical (aggregate only) | ✅ [docs:pricing]; history lookback per plan not stated |
 | (not used) OHLCV | — | v5 / v2 ohlcv/historical | ❌ not on Basic or Builder [docs:pricing] |
 

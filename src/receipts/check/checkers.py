@@ -203,6 +203,40 @@ def check_level(
     )
 
 
+ATH_PLAN_NOTE = " (price-performance-stats needs a Startup plan or above.)"
+
+
+def check_ath(
+    claim: Claim, obs: Observation, tol: Tolerance, *, day: date, is_today: bool
+) -> CheckResult:
+    """All-time high: CMC's ATH now (one point). If it was set before the post's date it was
+    also the ATH then; if it was set after, the high as of that date isn't available."""
+    high = obs.points[0]
+    set_day, _ = _when(high.ts)
+    if set_day > day:
+        return _cant(
+            claim,
+            "no_data",
+            f"CoinMarketCap's all-time high ({fmt.format_usd(high.value)}) was set on "
+            f"{fmt.format_date(set_day)}, after this post, so the high as of the post's date "
+            "isn't available.",
+            obs,
+        )
+    diff, diff_text = _diff(claim, high.value)
+    rule = rule_text(claim.type, tol, claim.approx)
+    if not is_today:
+        rule += f" Judged at the post's date ({fmt.format_date(day)}): the high was set before it."
+    return CheckResult(
+        claim=claim,
+        verdict=grade(diff, tol, claim.approx),
+        claimed_display=claimed_display(claim),
+        actual_display=f"{fmt.format_usd(high.value)} (set {fmt.format_date(set_day)})",
+        diff_display=diff_text,
+        rule=rule,
+        evidence=list(obs.evidence),
+    )
+
+
 def _stamp(ts: str) -> str:
     when_day, when_time = _when(ts)
     return f"{fmt.format_date(when_day)} {when_time}"
@@ -344,7 +378,7 @@ def check_rwa_premium(claim: Claim, obs: Observation, tol: Tolerance) -> CheckRe
     )
 
 
-POSITIVE_TYPES = {"price", "mcap", "total_mcap", "rwa_avg_price", "rwa_premium"}
+POSITIVE_TYPES = {"price", "mcap", "total_mcap", "rwa_avg_price", "rwa_premium", "ath"}
 
 
 def usable(claim: Claim, obs: Observation) -> Observation:
@@ -383,15 +417,10 @@ def check_claim(
             "CoinMarketCap's, so the numbers aren't comparable.",
             obs,
         )
-    if claim.type == "ath":
-        return _cant(
-            claim,
-            "plan",
-            UNAVAILABLE_RULES["plan"] + " (price-performance-stats needs a Startup plan or above.)",
-            obs,
-        )
     if obs.unavailable is not None:
         rule = UNAVAILABLE_RULES.get(obs.unavailable, UNAVAILABLE_RULES["no_data"])
+        if claim.type == "ath" and obs.unavailable == "plan":
+            rule += ATH_PLAN_NOTE
         if claim.type == "rank" and obs.unavailable == "no_data" and day != today:
             rule = RANK_PAST_RULE
         return _cant(claim, obs.unavailable, rule, obs)
@@ -404,4 +433,6 @@ def check_claim(
         return _cant(claim, "no_data", UNAVAILABLE_RULES["no_data"], obs)
     if claim.type == "rwa_premium":
         return check_rwa_premium(claim, obs, tol)
+    if claim.type == "ath":
+        return check_ath(claim, obs, tol, day=day, is_today=is_today)
     return check_level(claim, obs, tol, day=day, is_today=is_today)

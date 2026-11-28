@@ -39,10 +39,12 @@ def test_bands_and_rules_match_the_checkers(tmp_path: Path) -> None:
     assert (by_type["rank"]["correct"], by_type["rank"]["roughly_right"]) == ("exact", "±1 place")
     assert by_type["rwa_premium"]["correct"] == "±25 bps"
     assert by_type["fear_greed"]["rule"].startswith("Index within ±3 points")
-    for t in ("forecast", "other", "ath"):
+    for t in ("forecast", "other"):
         assert by_type[t]["checked"] is False
         assert by_type[t]["correct"] is None
-    assert "Startup" in by_type["ath"]["rule"]
+    ath = by_type["ath"]  # T2.10b: checked on Startup, "Can't check" on Basic
+    assert (ath["checked"], ath["correct"], ath["roughly_right"]) == (True, "±0.5%", "±3%")
+    assert "Startup" in ath["rule"]
 
 
 def test_overrides_from_settings_are_shown(tmp_path: Path) -> None:

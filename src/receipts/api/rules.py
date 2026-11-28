@@ -38,8 +38,9 @@ EXAMPLES: dict[str, tuple[str, str]] = {
 NOT_CHECKED: dict[str, str] = {
     "forecast": FIXED_RULES["forecast"],
     "other": FIXED_RULES["other"],
-    "ath": "Always “Can't check”: CoinMarketCap's all-time-high data needs a Startup plan or "
-    "above, and the demo runs on Basic.",
+}
+PLAN_NOTES: dict[str, str] = {
+    "ath": " Needs CoinMarketCap's Startup plan or above; on Basic it shows “Can't check”.",
 }
 
 
@@ -83,7 +84,7 @@ def rules_table(tolerances: dict[ClaimType, Tolerance]) -> list[dict[str, Any]]:
             | {
                 "correct": correct,
                 "roughly_right": band(tol.rough, tol.measure),
-                "rule": rule_text(claim_type, tol),
+                "rule": rule_text(claim_type, tol) + PLAN_NOTES.get(claim_type, ""),
                 "checked": True,
             }
         )

@@ -193,7 +193,6 @@ def test_change_past_reported_change_and_missing() -> None:
             "unsupported_claim",
             "−5.30%",
         ),
-        ({"type": "ath", "value": D("126000")}, "plan", "$126,000.00"),
     ],
 )
 def test_fixed_cant_check(kw: dict[str, Any], reason: str, claimed: str) -> None:
@@ -285,3 +284,47 @@ def test_altseason_past_uses_the_closest_daily_point() -> None:
     assert r.verdict == "correct"  # 53 is closest: 3 pts off, inside the inclusive ±3 band
     assert r.actual_display.startswith("53/100")
     assert r.today_display is None  # today 43 is 7 pts off: within roughly right, not outdated
+
+
+# ------------------------------------------------------------------ T2.10b all-time high
+
+ATH = [c.Point("2025-10-06T19:00:00.000Z", D("126198.0696"))]
+
+
+def test_ath_correct_wrong_and_display() -> None:
+    r = run(claim(type="ath", value=D("126000")), c.Observation(points=ATH, evidence=[EV]))
+    assert (r.verdict, r.actual_display, r.diff_display) == (
+        "correct",
+        "$126,198.07 (set 6 Oct 2025)",
+        "−0.16%",
+    )
+    assert r.rule.startswith("All-time high within ±0.5% is correct")
+    assert r.evidence == [EV]
+    assert run(claim(type="ath", value=D("124000")), c.Observation(points=ATH)).verdict == (
+        "roughly_right"
+    )
+    assert run(claim(type="ath", value=D("100000")), c.Observation(points=ATH)).verdict == "wrong"
+
+
+def test_ath_past_post_before_the_high_was_set() -> None:
+    r = run(claim(type="ath", value=D("110000")), c.Observation(points=ATH), day=date(2025, 9, 1))
+    assert (r.verdict, r.reason) == ("cant_check", "no_data")
+    assert "set on 6 Oct 2025, after this post" in r.rule
+
+
+def test_ath_past_post_after_the_high_is_judged() -> None:
+    r = run(claim(type="ath", value=D("126000")), c.Observation(points=ATH), day=date(2026, 1, 5))
+    assert r.verdict == "correct"
+    assert "Judged at the post's date (5 Jan 2026)" in r.rule
+
+
+def test_ath_plan_error_names_the_startup_plan() -> None:
+    r = run(claim(type="ath", value=D("126000")), c.Observation(unavailable="plan"))
+    assert (r.verdict, r.reason) == ("cant_check", "plan")
+    assert r.rule.endswith("(price-performance-stats needs a Startup plan or above.)")
+
+
+def test_ath_zero_high_is_no_data() -> None:
+    zero = [c.Point("2025-10-06T19:00:00.000Z", D("0"))]
+    r = run(claim(type="ath", value=D("126000")), c.Observation(points=zero))
+    assert (r.verdict, r.reason) == ("cant_check", "no_data")

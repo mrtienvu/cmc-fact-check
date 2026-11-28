@@ -91,7 +91,7 @@ judged" tab is generated from it.
 | Altcoin Season Index | "Altcoin Season Index at 75" | ±3 pts | ±8 pts |
 | Tokenized asset price | "tokenized gold near $2,650" | ±0.5% | ±2% |
 | Issuer premium | "Issuer H at a 2% premium" | ±25 bps | ±75 bps |
-| All-time high | "BTC's all-time high of $126K" | Can't check: needs a Startup plan | |
+| All-time high | "BTC's all-time high of $126K" | ±0.5% | ±3%; needs a Startup plan, else "Can't check" |
 | Forecast | "BTC $150K by March" | Can't check: no data can confirm the future | |
 | Other shapes | "BTC fell under $80K", "the weekly close" | Can't check (not in v1) | |
 
@@ -111,7 +111,8 @@ judged" tab is generated from it.
 | `/v5/real-world-assets/map` | tokenized asset → RWA id and issuers |
 | `/v5/real-world-assets/quotes/latest` | today's average tokenized price and issuer premiums |
 | `/v5/real-world-assets/quotes/historical` | a past day's average tokenized price |
-| `/v2/cryptocurrency/price-performance-stats/latest` | all-time high: known, but not on the Basic plan, so ATH claims say "Can't check" without spending a call |
+| `/v2/cryptocurrency/price-performance-stats/latest` | all-time high and the date it was set (Startup plan or above; on Basic, ATH claims say "Can't check" without spending a call) |
+| `/v1/key/info` | the key's plan (read hourly, 0 credits), so the app knows what it can call |
 
 Endpoints, fields and plan limits are written down in `docs/CMC_API_NOTES.md`, each marked as
 confirmed by a live probe or taken from CoinMarketCap's docs. Every number on a receipt carries its evidence: endpoint, parameters,
@@ -247,8 +248,10 @@ code (15 calls, 11 credits); each is handled in code and covered by tests.
 
 - **No rank in historical quotes.** "SOL was #5 last week" can't be checked from the API; past
   ranks come only from Receipts' own hourly snapshots.
-- **All-time high isn't on Basic** (price-performance-stats needs Startup), so ATH claims say
-  "Can't check" with that reason, without spending a call.
+- **All-time high isn't on Basic** (price-performance-stats needs Startup). The app reads the
+  key's plan from `/v1/key/info`, checks ATH claims while the plan allows it, and otherwise says
+  "Can't check" with that reason, without spending a call. Key info gives credit limits but no
+  plan name or expiry date, so the plan is inferred from the monthly credit limit.
 - **The 1-year limit returns a different error.** Asking for older history gives HTTP 400 with
   "Your plan allows 12 months of historical access…", not the documented plan codes (1006, 1014),
   so detection matches the message.
@@ -273,7 +276,9 @@ code (15 calls, 11 credits); each is handled in code and covered by tests.
   highs and lows, weekly closes and unusual windows ("over 35 hours") show "Can't check".
 - **Time of day.** For a past date the time of writing is unknown, so a claim is judged against
   the day's data (hourly points within 30 days, daily before), and the receipt shows the range.
-- **Basic-plan limits.** All-time-high data needs a Startup plan, so ATH claims are "Can't check".
+- **Plan limits.** All-time-high data needs a Startup plan; on Basic, ATH claims are "Can't
+  check". A post written before the current all-time high was set can't be judged either (the
+  high as of its date isn't in the API), and "a new ATH this year" is checked only on its value.
   Past ranks come only from Receipts' own snapshots (CMC's historical quotes have no rank).
   History goes back 1 year (Fear & Greed about 500 days, Altcoin Season 90 days).
 - **Extraction misses.** The AI finds about 94% of claims; a missed claim is not checked, but it
