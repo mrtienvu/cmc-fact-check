@@ -187,6 +187,8 @@ class Pipeline:
                 try:
                     obs = await self.fetcher.observe(claim, day, today)
                     result = check_claim(claim, obs, self.tolerances, day=day, today=today)
+                    if obs.note and obs.note not in notes:  # e.g. which coin a ticker means
+                        notes = [*notes, obs.note]
                 except Exception:  # one bad claim must not fail the receipt (review B2)
                     result = failed_result(claim)
                 results.append(result)

@@ -8,6 +8,7 @@ pass is dropped with a reason recorded in the ExtractionReport.
 from __future__ import annotations
 
 import re
+from collections import Counter
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from decimal import Decimal, InvalidOperation
@@ -136,9 +137,19 @@ _PEAK_AFTER = re.compile(
 )
 
 
-def _clause(span: str, text: str) -> tuple[str, str]:
-    """(clause up to the end of `span`, clause after it); split at . ; ! ? , and/but/while."""
-    start = max(text.find(span), 0)
+def _starts(span: str, text: str) -> list[int]:
+    """Where `span` occurs in `text`, without overlaps ([0] if it doesn't occur)."""
+    found: list[int] = []
+    at = text.find(span)
+    while at >= 0 and span:
+        found.append(at)
+        at = text.find(span, at + len(span))
+    return found or [0]
+
+
+def _clause(span: str, text: str, start: int) -> tuple[str, str]:
+    """(clause up to the end of `span` at `start`, clause after it); split at . ; ! ? , and/but/
+    while."""
     end = start + len(span)
     left = max((m.end() for m in _CLAUSE_BREAK.finditer(text, 0, start)), default=0)
     right = next((m.start() for m in _CLAUSE_BREAK.finditer(text, end)), len(text))
@@ -148,10 +159,10 @@ def _clause(span: str, text: str) -> tuple[str, str]:
 _FIRST_NUMBER = re.compile(r"[+\-−]?\d")
 
 
-def _falling(span: str, text: str) -> bool | None:
+def _falling(span: str, text: str, start: int) -> bool | None:
     """Direction stated right before the claim's number, in its own clause: an explicit sign
     wins, else the change verb ("down about 4.7%"); None if the text states neither."""
-    before, _ = _clause(span, text)
+    before, _ = _clause(span, text, start)
     number = _FIRST_NUMBER.search(span)
     prefix = before[: len(before) - len(span)] + span[: number.start() if number else 0]
     if number and span[number.start()] in "+-−":
@@ -160,14 +171,30 @@ def _falling(span: str, text: str) -> bool | None:
     return None if verb is None else verb["verb"].lower() in NEGATIVE_VERBS
 
 
-def reshape(claim: Claim, cleaned_text: str) -> Claim:
+def _price_shape(span: str, text: str, start: int) -> ClaimType | None:
+    """`ath` or `other` if the price's own clause makes it one, None for a plain price."""
+    before, after = _clause(span, text, start)
+    if _ATH_BEFORE.search(before):
+        return "ath"
+    if _OTHER_BEFORE.search(before) or _PEAK_AFTER.match(after):
+        return "other"
+    return None
+
+
+def reshape(claim: Claim, cleaned_text: str, occurrence: int = 0) -> Claim:
     """Deterministic fixes to an extractor's claim shape (T2.3, from the live eval):
     market-wide types have no subject; a market cap without a coin is the total market cap;
     a % change without a coin is `other` (total-market-cap moves aren't checked); a price in a
     threshold / low / weekly-close clause is `other`; after "all-time high" it is `ath`; for a
     tokenized asset (GOLD, NVDA…) it is `rwa_avg_price`; a change's sign follows the words
-    ("down about 4.7%" is −4.7). Returns the same object if unchanged."""
+    ("down about 4.7%" is −4.7). Returns the same object if unchanged.
+
+    When the span text occurs more than once, `occurrence` says which one this claim is (the
+    n-th claim with that span, in the extractor's order); a price stays a price if any of its
+    occurrences is in a plain clause, since the extractor may have skipped the other ones."""
     update: dict[str, Any] = {}
+    starts = _starts(claim.span, cleaned_text)
+    own = starts[min(occurrence, len(starts) - 1)]
     if claim.type in MARKET_WIDE and claim.subject is not None:
         update["subject"] = None
     elif claim.type == "mcap" and claim.subject is None:
@@ -175,17 +202,15 @@ def reshape(claim: Claim, cleaned_text: str) -> Claim:
     elif claim.type == "change" and claim.subject is None:
         update |= {"type": "other", "window": None}
     elif claim.type == "change":
-        falling = _falling(claim.span, cleaned_text)
+        falling = _falling(claim.span, cleaned_text, own)
         if falling is not None and claim.value != 0 and falling != (claim.value < 0):
             update["value"] = -claim.value  # the sign the words state (T2.3 holdout r-003)
     elif claim.type == "price" and (claim.subject or "").upper() in _RWA_SYMBOLS:
         update["type"] = "rwa_avg_price"  # a tokenized asset's price is CMC's RWA average
     elif claim.type == "price":
-        before, after = _clause(claim.span, cleaned_text)
-        if _ATH_BEFORE.search(before):
-            update["type"] = "ath"
-        elif _OTHER_BEFORE.search(before) or _PEAK_AFTER.match(after):
-            update["type"] = "other"
+        shapes = [_price_shape(claim.span, cleaned_text, at) for at in starts]
+        if None not in shapes:
+            update["type"] = shapes[starts.index(own)]
     return claim.model_copy(update=update) if update else claim
 
 
@@ -249,6 +274,7 @@ def validate(
     kept: list[Claim] = []
     dropped: list[DroppedClaim] = []
     seen: set[tuple[str, str, str, str]] = set()
+    occurrence: Counter[str] = Counter()  # the n-th claim with a span is its n-th occurrence
     for raw in raw_claims:
         data = dict(raw)
         number = parse_number(data.get("value"))
@@ -266,7 +292,8 @@ def validate(
         if claim.span not in cleaned_text:
             dropped.append(_drop(raw, "span is not in the text (span rule)"))
             continue
-        claim = reshape(claim, cleaned_text)
+        claim = reshape(claim, cleaned_text, occurrence[claim.span])
+        occurrence[claim.span] += 1
         problem = sanity_error(claim)
         if problem is not None:
             dropped.append(_drop(raw, f"sanity: {problem}"))

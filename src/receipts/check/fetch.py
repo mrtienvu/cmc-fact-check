@@ -27,7 +27,13 @@ from receipts.cmc.client import (
 )
 from receipts.models import CantCheckReason, Claim, Evidence
 from receipts.resolve import timing
-from receipts.resolve.entities import EntityResolver, coin_symbol, rwa_symbol
+from receipts.resolve.entities import (
+    WELL_KNOWN_COINS,
+    EntityResolver,
+    Resolved,
+    coin_symbol,
+    rwa_symbol,
+)
 from receipts.store import db
 
 # A malformed CMC response (missing field, wrong shape, non-numeric value) is "no data",
@@ -178,10 +184,7 @@ class Fetcher:
                 raise _Unavailable("no_data")
             evidence.extend(found.evidence)
             return found
-        coin = await self.resolver.coin(claim.subject)
-        evidence.extend(e for e in [self.resolver.last_evidence] if e is not None)
-        if coin is None:
-            raise _Unavailable("unknown_subject")
+        coin = await self._coin_of(claim.subject, evidence)
         latest = await self._get(evidence, QUOTES_LATEST, {"id": str(coin.id)})
         item: dict[str, Any] = next(
             (x for x in latest or [] if str(x.get("id")) == str(coin.id)), {}
@@ -189,7 +192,9 @@ class Fetcher:
         rank = _dec(item.get("cmc_rank"))
         if rank is None:
             raise _Unavailable("no_data")
-        return Observation(points=[Point(str(item.get("last_updated") or ""), rank)])
+        return Observation(
+            points=[Point(str(item.get("last_updated") or ""), rank)], note=coin.note
+        )
 
     async def _ath(self, claim: Claim, evidence: list[Evidence]) -> Observation:
         """All-time high as of now (price-performance-stats, all_time). On a plan known to lack
@@ -198,17 +203,14 @@ class Fetcher:
             raise _Unavailable("plan")
         if claim.subject is None:
             raise _Unavailable("unknown_subject")
-        coin = await self.resolver.coin(claim.subject)
-        evidence.extend(e for e in [self.resolver.last_evidence] if e is not None)
-        if coin is None:
-            raise _Unavailable("unknown_subject")
+        coin = await self._coin_of(claim.subject, evidence)
         data = await self._get(evidence, ATH_PERF, {"id": str(coin.id)}) or {}
         item = data.get(str(coin.id)) or {}
         usd = item.get("periods", {}).get("all_time", {}).get("quote", {}).get("USD", {})
         high, ts = _dec(usd.get("high")), usd.get("high_timestamp")
         if high is None or not isinstance(ts, str):
             raise _Unavailable("no_data")
-        return Observation(points=[Point(ts, high)])
+        return Observation(points=[Point(ts, high)], note=coin.note)
 
     async def _altseason(self, day: date, today: date, evidence: list[Evidence]) -> Observation:
         """Today: latest. Past: the daily D and D+1 00:00 points from the shortest timeframe
@@ -238,11 +240,23 @@ class Fetcher:
     ) -> Observation:
         if claim.subject is None:
             raise _Unavailable("unknown_subject")
-        coin = await self.resolver.coin(claim.subject)
+        coin = await self._coin_of(claim.subject, evidence)
+        obs = await self._coin_at(claim, str(coin.id), day, today, evidence)
+        return replace(obs, note=coin.note)
+
+    async def _coin_of(self, subject: str, evidence: list[Evidence]) -> Resolved:
+        """The CMC coin for a subject (its map call joins the evidence), or unknown_subject."""
+        coin = await self.resolver.coin(subject)
         evidence.extend(e for e in [self.resolver.last_evidence] if e is not None)
         if coin is None:
             raise _Unavailable("unknown_subject")
-        cid = str(coin.id)
+        if coin.symbol.upper() in WELL_KNOWN_COINS:  # "BTC" means Bitcoin: no note
+            return replace(coin, note=None)
+        return coin
+
+    async def _coin_at(
+        self, claim: Claim, cid: str, day: date, today: date, evidence: list[Evidence]
+    ) -> Observation:
         early = (
             timing.change_plan(day, claim.window or "24h", today)
             if claim.type == "change"
@@ -262,7 +276,17 @@ class Fetcher:
             if now is None:
                 raise _Unavailable("no_data")
             return Observation(points=[Point(str(usd.get("last_updated") or ""), now)])
-        points = await self._day_points(cid, field, plan, evidence)
+        try:
+            points = await self._day_points(cid, field, plan, evidence)
+        except RateLimited:
+            raise
+        except PlanError:
+            if plan.mode != "hourly":
+                raise
+            # the edge of the intraday window ("1 month") can refuse a day the daily points
+            # D and D+1 00:00 still answer (rule A's daily form)
+            plan = timing.day_plan(day, today, hourly=False)
+            points = await self._day_points(cid, field, plan, evidence)
         if not points and plan.mode == "hourly" and field == "market_cap":
             # hourly quotes may lack market_cap (T1.22): use the daily D and D+1 00:00 points
             daily = timing.day_plan(day, today, hourly=False)

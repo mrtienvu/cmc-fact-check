@@ -108,6 +108,7 @@ Order of results = order of spans in the text.
 - `price`, `mcap`, `fear_greed` at **D = written_at**: if D is today, use the latest value. Otherwise use the **day's range** (decided 2026-11-22, option A; the time of writing is unknown and BTC moved 5.1% within 2026-11-20):
   - **Points:** if D is within the last 30 days (Basic's intraday window), use the hourly points of D (`interval=1h`, 00:00–23:00 UTC, 1 credit). Otherwise use D 00:00 and D+1 00:00 (`interval=daily`).
   - `mcap` within 30 days: if the hourly points carry no `market_cap`, fall back to the daily D 00:00 and D+1 00:00 points (one more credit; decided 2026-11-27, T1.22).
+  - If the hourly call is refused as a plan error (the edge of the "1 month" intraday window), use the daily D 00:00 and D+1 00:00 points instead (T2.12).
   - **Compare against the closest point:** the verdict uses the point in that set closest to the claimed value, so a claim is correct or roughly right if it is within tolerance of *some* price during D.
   - **The receipt shows** the closest point and its timestamp, plus the day's low–high from those points.
   - F&G has one value per day (00:00 UTC), so it uses that value.
@@ -116,7 +117,7 @@ Order of results = order of spans in the text.
 - `altseason` at D: today → altcoin-season-index/latest. Past D → the D 00:00 and D+1 00:00 points of altcoin-season-index/historical with the shortest `timeframe` (7d/30d/90d) that covers D, closest wins; older than ~89 days or a future D → `cant_check` (`no_data`).
 - `change` with window W at D: if D is today, use `percent_change_{24h,7d,30d}` from quotes/latest. Else (decided 2026-11-26, T1.20 option a) the time of writing within D is unknown, so compute both day-boundary windows from daily 00:00 prices, `(price(E) / price(E − W) − 1) × 100` for E = D 00:00 and E = D+1 00:00, and judge against the one closest to the claim (like rule A); the receipt shows both. "Closest" means the smallest absolute difference in points, even when the other window has the claimed direction (T1.22).
 - **Outdated:** if a past-dated claim is correct or roughly right at D, but today's value differs from the claim beyond the *roughly right* tolerance, the verdict is `outdated`, and `today_display` is set. **Exception (decided 2026-11-22): `change` claims are never `outdated`.** They describe a move over a window ending at D, and comparing that with today's move over the same window says nothing about whether the claim was true; they are judged at D only.
-- Dates more than 365 days back (crypto and global history) → snapshot if one covers the date, else `cant_check` (reason `plan`). Fear & Greed history has no plan limit: up to ~500 days back [probe], older → `no_data`.
+- Dates more than 363 days back (crypto and global history; CMC counts 12 months back from the current time and the query starts a day early, T2.12) → snapshot if one covers the date, else `cant_check` (reason `plan`). Fear & Greed history has no plan limit: up to ~500 days back [probe], older → `no_data`.
 
 ## 6. Tolerances and verdict logic (`check/tolerances.py`, `check/checkers.py`)
 

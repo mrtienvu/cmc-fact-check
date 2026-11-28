@@ -65,7 +65,17 @@ def test_day_plan_daily_beyond_30_days() -> None:
     plan = t.day_plan(date(2026, 10, 20), TODAY)  # 33 days back
     assert plan.mode == "daily"
     assert plan.query == t.HistoryQuery("daily", "2026-10-19T00:00:00Z", 2)
-    assert t.day_plan(TODAY - timedelta(days=365), TODAY).mode == "daily"
+    assert t.day_plan(TODAY - timedelta(days=363), TODAY).mode == "daily"
+
+
+@pytest.mark.parametrize("age", [364, 365])
+def test_last_days_of_the_12_months_go_to_snapshots(age: int) -> None:
+    # #4: at age 364 the query would start at D−1 00:00, 365 days before today 00:00, which
+    # is before "now − 12 months" at any time of day, so CMC answers 400 "plan allows"
+    day = TODAY - timedelta(days=age)
+    assert t.day_plan(day, TODAY).mode == "beyond_lookback"
+    assert t.daily_value_plan(day, TODAY).mode == "beyond_lookback"
+    assert t.change_plan(day + timedelta(days=1), "24h", TODAY).mode == "beyond_lookback"
 
 
 def test_daily_value_plan() -> None:

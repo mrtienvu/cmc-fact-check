@@ -78,6 +78,7 @@ class Observation:
     evidence: list[Evidence] = field(default_factory=list)
     unavailable: CantCheckReason | None = None
     as_of: str | None = None  # ATH from a snapshot: when that snapshot was taken (T2.10c)
+    note: str | None = None  # the resolver's note, e.g. which coin a shared ticker means
 
 
 def _money(value: Decimal, claim_type: ClaimType) -> str:

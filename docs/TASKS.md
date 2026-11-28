@@ -127,7 +127,7 @@ Legend: `[ ]` todo · `[~]` in progress · `[x]` done · `[!]` blocked (say why)
   - (b) done 2026-11-28: `harvest history` (top 50 coins + global metrics, April 2013 → 1 Jan 2026, saved as `coin` / `global` snapshots; skips done coins; credit ceiling 3,000). **Tien: run both live before 30 Nov** (November's credits).
 - [ ] **T2.12** Code-review fixes (Tien, 2026-11-28: "yes" to fixing review findings 1–7 + the limiter part of 8) · owner: claude · V: L1–L5
   - [x] (a) `/mcp` `check_claims` shares the per-IP rate limit; X-Forwarded-For trusted only from private addresses; idle limiter keys pruned
-  - [ ] (b) Basic-window edges (#4), duplicate-span clause (#5), year rollover (#3), shared-ticker note (#7)
+  - [x] (b) Basic-window edges (#4), duplicate-span clause (#5), year rollover (#3), shared-ticker note (#7)
   - [ ] (c) Telegram reply under 4096 characters (#6)
 - [ ] **T2.9** Milestone review M2 · owner: tien
   - AC: real check from the web API, MCP (LibreChat) and Telegram; eval numbers approved.

@@ -14,7 +14,9 @@ from typing import Literal
 from receipts.models import Window
 
 HOURLY_MAX_DAYS = 30  # Basic intraday window (rule A uses hourly points within it)
-LOOKBACK_DAYS = 365  # Basic daily lookback ("Your plan allows 12 months")
+# Basic daily lookback: "Your plan allows 12 months", counted back from the current time
+# [probe]; the query starts a day early (time_start is exclusive), so the last safe age is 363
+LOOKBACK_DAYS = 363
 WINDOW_DAYS: dict[Window, int] = {"24h": 1, "7d": 7, "30d": 30}
 
 _WINDOW_PHRASES: list[tuple[re.Pattern[str], Window]] = [

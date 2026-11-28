@@ -268,3 +268,39 @@ def test_reshape_takes_a_change_sign_from_the_words(
 
     claim = Claim(span=span, type="change", subject="BTC", value=D(value), unit="pct", window="24h")
     assert v.reshape(claim, text).value == D(fixed)
+
+
+# #5: the same span text twice; each claim is judged by its own clause, not the first one
+TWICE = "BTC fell below $90K overnight. Now BTC at $90K."
+
+
+def test_price_in_a_plain_clause_elsewhere_stays_a_price() -> None:
+    assert v.reshape(c("$90K"), TWICE).type == "price"
+    # every occurrence in a threshold clause: still other
+    assert v.reshape(c("$90K"), "Below $90K. Under $90K.").type == "other"
+    assert v.reshape(c("$90K"), "ATH of $90K. ATH of $90K.").type == "ath"
+
+
+def test_validate_judges_each_repeated_span_by_its_own_clause() -> None:
+    claims = [raw(span="$90K", value=90000), raw(span="$90K", value=90000)]
+    r = v.validate(claims, TWICE, CLEAN)
+    assert [cl.type for cl in r.claims] == ["price"]  # both read as the plain price: one kept
+    assert [d.reason for d in r.dropped] == ["duplicate"]
+
+
+def test_change_sign_follows_the_occurrence_in_order() -> None:
+    from receipts.models import Claim
+
+    text = "ETH fell 3% on Monday, then SOL rose 3% on Tuesday."
+    made = [
+        Claim(span="3%", type="change", subject=s, value=D(3), unit="pct", window="24h")
+        for s in ("ETH", "SOL")
+    ]
+    assert [v.reshape(cl, text, occurrence=i).value for i, cl in enumerate(made)] == [-3, 3]
+    assert v.reshape(made[1], text, occurrence=5).value == 3  # past the last: the last one
+    raws = [
+        raw(span="3%", type="change", subject=s, value=3, unit="pct", window="24h")
+        for s in ("ETH", "SOL")
+    ]
+    r = v.validate(raws, text, CLEAN)
+    assert [(cl.subject, cl.value) for cl in r.claims] == [("ETH", -3), ("SOL", 3)]

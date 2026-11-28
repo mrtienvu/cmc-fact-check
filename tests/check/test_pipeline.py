@@ -256,3 +256,20 @@ async def test_budget_is_off_in_mock_mode_without_db_or_when_zero() -> None:
     ):
         pipe.extractor = lambda text, written: []
         assert (await pipe.check("Stay humble.")).results == []
+
+
+async def test_resolver_note_is_added_to_the_receipt_once(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # #7: a ticker several coins share says which coin it was matched to (once per receipt)
+    from receipts.check.checkers import Observation
+
+    pipe = make()
+
+    async def observe(claim: Any, day: date, today: date) -> Observation:
+        return Observation(note="BTC matches 2 coins; using Bitcoin (rank 1)")
+
+    monkeypatch.setattr(pipe.fetcher, "observe", observe)
+    r = await pipe.check("BTC at 97K and ETH at 3.4K.")
+    assert len(r.results) == 2
+    assert r.notes == ["BTC matches 2 coins; using Bitcoin (rank 1)"]

@@ -131,6 +131,12 @@ def test_as_of_dates() -> None:
         ("on November 31", date(2026, 11, 1), None),  # invalid day
         ("as of November 8", None, None),  # no year known
         ("no date here", date(2026, 1, 1), None),
+        # #3: a day after written_at without a year is last year's ("Dec 30" written 3 Jan)
+        ("BTC hit $95K on Dec 30", date(2027, 1, 3), date(2026, 12, 30)),
+        ("on 30 December", date(2027, 1, 3), date(2026, 12, 30)),
+        ("on Jan 3", date(2027, 1, 3), date(2027, 1, 3)),  # the same day stays
+        ("on Dec 30, 2027", date(2027, 1, 3), date(2027, 12, 30)),  # a written year stays
+        ("on Feb 29", date(2028, 2, 1), None),  # 29 Feb 2027 doesn't exist
     ],
 )
 def test_explicit_date(sentence: str, written_at: date | None, expected: date | None) -> None:
@@ -225,7 +231,7 @@ def test_words_that_start_like_months_are_not_dates(sentence: str) -> None:
     ("sentence", "expected"),
     [
         ("from its Nov. 4 high", date(2026, 11, 4)),
-        ("on 4 Dec it fell", date(2026, 12, 4)),
+        ("on 4 Dec it fell", date(2025, 12, 4)),  # after written_at: last December (#3)
         ("December 4, 2025 close", date(2025, 12, 4)),
         ("Sept 3 low", date(2026, 9, 3)),
         ("Sept. 3 low", date(2026, 9, 3)),

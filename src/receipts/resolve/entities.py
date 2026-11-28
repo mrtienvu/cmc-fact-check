@@ -42,6 +42,8 @@ COIN_ALIASES: dict[str, str] = {
     "usd coin": "USDC",
     "usdc": "USDC",
 }
+# coins whose ticker means one coin to everyone: the top-ranked match needs no note
+WELL_KNOWN_COINS = frozenset(COIN_ALIASES.values())
 RWA_ALIASES: dict[str, str] = {
     "gold": "GOLD",
     "tokenized gold": "GOLD",

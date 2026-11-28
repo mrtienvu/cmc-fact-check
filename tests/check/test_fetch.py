@@ -820,3 +820,91 @@ async def test_live_mode_ignores_fixture_ath_snapshots() -> None:
     obs = await f.observe(claim(type="ath", value=126000), TODAY, TODAY)
     assert obs.as_of is None
     await client.aclose()
+
+
+class HourlyRefused(Script):
+    """Daily history answers; an hourly request is past the plan's intraday window."""
+
+    def __init__(self, status: int, error_code: int) -> None:
+        super().__init__({})
+        self.status, self.error_code, self.intervals = status, error_code, []
+        self.respond_daily_as_plan = False
+
+    def respond(self, path: str, params: dict[str, str]) -> tuple[int, dict[str, Any]]:
+        if path == "/v1/cryptocurrency/map":
+            return 200, {"status": {"error_code": 0, "credit_count": 0}, "data": MAP}
+        if path == "/v3/cryptocurrency/quotes/latest":
+            usd = {"price": 99_000, "market_cap": 1}
+            data = [{"id": 1, "quote": [{"symbol": "USD", "price": 99_000, **usd}]}]
+            return 200, {"status": {"error_code": 0, "credit_count": 1}, "data": data}
+        self.intervals.append(params["interval"])
+        if params["interval"] == "1h" or self.respond_daily_as_plan:
+            msg = "Your plan allows 1 month of historical access."
+            return self.status, {"status": {"error_code": self.error_code, "error_message": msg}}
+        quotes = [
+            {"timestamp": f"2026-10-{d}T00:00:00.000Z", "quote": [{"symbol": "USD", "price": p}]}
+            for d, p in (("23", 90_000), ("24", 91_000))
+        ]
+        body = {"1": [{"id": 1, "quotes": quotes}]}
+        return 200, {"status": {"error_code": 0, "credit_count": 1}, "data": body}
+
+
+async def test_hourly_refused_at_the_window_edge_retries_with_daily_points() -> None:
+    # #4: a day 30 days back asks hourly from D−1 23:00, which can be past "1 month";
+    # the daily D and D+1 00:00 points still answer it
+    source = HourlyRefused(400, 400)
+    f = Fetcher(cc.CmcClient(Settings(mock_mode=True), fixtures=source))
+    obs = await f.observe(claim(value=90_000), date(2026, 10, 23), TODAY)
+    assert source.intervals == ["1h", "daily"]
+    assert [p.value for p in obs.points] == [90_000, 91_000]
+    assert obs.unavailable is None
+
+
+async def test_plan_refusal_of_daily_points_goes_to_the_fallback() -> None:
+    source = HourlyRefused(400, 400)
+    f = Fetcher(cc.CmcClient(Settings(mock_mode=True), fixtures=source))
+    source.respond_daily_as_plan = True
+    obs = await f.observe(claim(value=90_000), date(2026, 9, 1), TODAY)  # a daily-mode day
+    assert source.intervals == ["daily"]
+    assert obs.unavailable == "plan"  # no snapshot DB: can't check (plan), never a guess
+
+
+async def test_rate_limit_on_hourly_is_not_retried_as_daily() -> None:
+    source = HourlyRefused(429, 1008)
+    f = Fetcher(cc.CmcClient(Settings(mock_mode=True), fixtures=source))
+    obs = await f.observe(claim(value=90_000), date(2026, 10, 23), TODAY)
+    assert source.intervals == ["1h"]
+    assert obs.unavailable == "rate_limited"
+
+
+SHARED_MAP = [
+    {"id": 1, "symbol": "PEPE", "name": "Pepe", "rank": 30},
+    {"id": 99, "symbol": "PEPE", "name": "Pepe Clone", "rank": 3000},
+]
+SHARED_NOTE = "PEPE matches 2 coins; using Pepe (rank 30)"
+
+
+@pytest.mark.parametrize(
+    "kind", [{"type": "price"}, {"type": "change", "unit": "pct", "window": "24h"}]
+)
+async def test_shared_ticker_note_reaches_the_observation(kind: dict[str, Any]) -> None:
+    # #7: the receipt must say which coin a ticker several coins share was matched to
+    usd = {"price": 97_000, "percent_change_24h": 1, "last_updated": "2026-11-22T12:00:00Z"}
+    latest = [{"id": 1, "cmc_rank": 1, "quote": [{"symbol": "USD", **usd}]}]
+    routes = {"/v1/cryptocurrency/map": SHARED_MAP, "/v3/cryptocurrency/quotes/latest": latest}
+    f = Fetcher(cc.CmcClient(Settings(mock_mode=True), fixtures=Script(routes)))
+    obs = await f.observe(claim(subject="PEPE", **kind), TODAY, TODAY)
+    assert obs.note == SHARED_NOTE
+    rank = await f.observe(claim(type="rank", unit="rank", value=1, subject="PEPE"), TODAY, TODAY)
+    assert rank.note == SHARED_NOTE
+    single = await scripted(**{"/v3/cryptocurrency/quotes/latest": latest}).observe(
+        claim(), TODAY, TODAY
+    )
+    assert single.note is None
+
+
+async def test_well_known_tickers_get_no_note() -> None:
+    # the demo map has two "BTC" coins; BTC means Bitcoin to everyone, so no note on receipts
+    obs = await fetcher().observe(claim(), TODAY, TODAY)
+    assert obs.points
+    assert obs.note is None

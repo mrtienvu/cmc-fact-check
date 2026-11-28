@@ -138,17 +138,24 @@ def _num(text: str, scale: str | None = None) -> str:
 
 
 def explicit_date(sentence: str, written_at: date | None) -> date | None:
-    """'As of November 8' / 'on 3 November 2026' / 'Nov. 16' → a date (year from written_at)."""
+    """'As of November 8' / 'on 3 November 2026' / 'Nov. 16' → a date.
+
+    Without a year, the year is written_at's, or the year before if that date would come after
+    written_at (a post written on 3 Jan about "Dec 30" means last December)."""
     for rx in (DATE_MD, DATE_DM):
         m = rx.search(sentence)
         if m:
             year = int(m["year"]) if m["year"] else (written_at.year if written_at else None)
             if year is None:
                 return None
+            month, day = MONTHS[m["mon"][:3].lower()], int(m["day"])
             try:
-                return date(year, MONTHS[m["mon"][:3].lower()], int(m["day"]))
+                found = date(year, month, day)
+                if not m["year"] and written_at is not None and found > written_at:
+                    found = date(year - 1, month, day)
             except ValueError:
                 return None
+            return found
     return None
 
 
