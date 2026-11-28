@@ -112,3 +112,33 @@ def test_format_report_totals() -> None:
     report = probe.format_report(outs)
     assert "TOTAL credits used: 2" in report
     assert "skipped" in report
+
+
+async def test_only_and_suffix_run_a_subset_without_overwriting(tmp_path: Path) -> None:
+    """T2.10 (Startup plan): re-probe two endpoints, saved next to the Basic-plan records."""
+    with respx.mock(base_url=BASE, assert_all_called=False) as router:
+        mock_all(router)
+        async with httpx.AsyncClient(base_url=BASE) as client:
+            outcomes = await probe.run_probe(
+                client,
+                KEY,
+                tmp_path,
+                TODAY,
+                only=frozenset({"key_info", "price_perf_ath"}),
+                suffix="_startup",
+            )
+        paths = [c.request.url.path for c in router.calls]
+    assert [o.name for o in outcomes] == ["price_perf_ath_startup", "key_info_startup"]
+    assert paths == ["/v2/cryptocurrency/price-performance-stats/latest", "/v1/key/info"]
+    assert sorted(p.name for p in tmp_path.glob("*.json")) == [
+        "key_info_startup.json",
+        "price_perf_ath_startup.json",
+    ]
+
+
+def test_parse_args() -> None:
+    assert probe.parse_args([]) == (None, "")
+    assert probe.parse_args(["--only", "key_info,price_perf_ath", "--suffix", "_s"]) == (
+        frozenset({"key_info", "price_perf_ath"}),
+        "_s",
+    )

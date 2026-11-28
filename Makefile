@@ -91,9 +91,9 @@ fixtures-freeze: ## Rebuild frozen demo-day fixtures from probe data
 	$(RUN) python -m receipts.cmc.freeze
 
 # ------------------------------------------------------------------ live (ask Tien first)
-probe: ## LIVE: one call per CMC endpoint
+probe: ## LIVE: one call per CMC endpoint (ONLY=a,b SUFFIX=_x: a subset, saved as <name><suffix>)
 	$(live_guard)
-	$(RUN) python -m receipts.cmc.probe
+	$(RUN) python -m receipts.cmc.probe $(if $(ONLY),--only $(ONLY),) $(if $(SUFFIX),--suffix $(SUFFIX),)
 
 snapshot: ## LIVE: snapshot job (runs until stopped; ONCE=1 for one run, ~4 credits/run)
 	$(live_guard)

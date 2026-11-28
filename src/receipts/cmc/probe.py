@@ -8,6 +8,7 @@ anything written to disk. Plan errors and network errors are recorded, never rai
 
 from __future__ import annotations
 
+import argparse
 import asyncio
 import json
 import sys
@@ -112,6 +113,7 @@ def build_calls(today: date) -> list[Call]:
         Call("rwa_map", "/v5/real-world-assets/map", {"asset_type": "commodity", "limit": "5"}),
         Call("rwa_quotes_latest", "/v5/real-world-assets/quotes/latest", params_from=_rwa_params),
         Call("rwa_quotes_hist", "/v5/real-world-assets/quotes/historical", params_from=rwa_hist),
+        Call("key_info", "/v1/key/info"),  # the key's plan and credit usage (T2.10)
     ]
 
 
@@ -136,13 +138,25 @@ def _status_of(body: Any) -> tuple[str | None, int]:
 
 
 async def run_probe(
-    client: httpx.AsyncClient, api_key: str, out_dir: Path, today: date
+    client: httpx.AsyncClient,
+    api_key: str,
+    out_dir: Path,
+    today: date,
+    *,
+    only: frozenset[str] | None = None,
+    suffix: str = "",
 ) -> list[Outcome]:
-    """Run every probe call in order, save each result, and return the outcomes."""
+    """Run the probe calls in order (all, or the `only` names), save each, return the outcomes.
+
+    `suffix` is added to each saved name, so a re-probe on another plan keeps the old records.
+    """
     out_dir.mkdir(parents=True, exist_ok=True)
     results: dict[str, Any] = {}
     outcomes: list[Outcome] = []
-    for call in build_calls(today):
+    for planned in build_calls(today):
+        if only is not None and planned.name not in only:
+            continue
+        call = Call(planned.name + suffix, planned.path, planned.params, planned.params_from)
         params = call.params
         if call.params_from is not None:
             derived = call.params_from(results)
@@ -187,18 +201,34 @@ def format_report(outcomes: list[Outcome]) -> str:
     return "\n".join(lines)
 
 
-async def _main() -> int:  # pragma: no cover - live entry point
+def parse_args(argv: list[str]) -> tuple[frozenset[str] | None, str]:
+    """`--only a,b` (call names) and `--suffix _x` (added to the saved file names)."""
+    parser = argparse.ArgumentParser(prog="probe")
+    parser.add_argument("--only", help="comma-separated call names")
+    parser.add_argument("--suffix", default="")
+    args = parser.parse_args(argv)
+    only = frozenset(n.strip() for n in args.only.split(",")) if args.only else None
+    return only, str(args.suffix)
+
+
+async def _main(argv: list[str]) -> int:  # pragma: no cover - live entry point
+    only, suffix = parse_args(argv)
     settings = Settings()
     if settings.cmc_api_key is None or not settings.cmc_api_key.get_secret_value():
         print("probe: CMC_API_KEY is not set in .env")
         return 1
     async with httpx.AsyncClient(base_url=settings.cmc_base_url, timeout=20.0) as client:
         outcomes = await run_probe(
-            client, settings.cmc_api_key.get_secret_value(), FIXTURE_DIR, datetime.now(UTC).date()
+            client,
+            settings.cmc_api_key.get_secret_value(),
+            FIXTURE_DIR,
+            datetime.now(UTC).date(),
+            only=only,
+            suffix=suffix,
         )
     print(format_report(outcomes))
     return 0
 
 
 if __name__ == "__main__":  # pragma: no cover
-    sys.exit(asyncio.run(_main()))
+    sys.exit(asyncio.run(_main(sys.argv[1:])))

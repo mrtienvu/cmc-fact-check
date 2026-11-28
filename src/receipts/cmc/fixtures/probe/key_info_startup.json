@@ -1,0 +1,38 @@
+{
+  "endpoint": "/v1/key/info",
+  "fetched_at": "2026-11-28T03:24:45+00:00",
+  "http_status": 200,
+  "params": {},
+  "response": {
+    "data": {
+      "plan": {
+        "credit_limit_monthly": 450000,
+        "credit_limit_monthly_reset": "In 2 days, 20 hours, 35 minutes",
+        "credit_limit_monthly_reset_timestamp": "2026-12-01T00:00:00.000Z",
+        "rate_limit_minute": 600
+      },
+      "usage": {
+        "current_day": {
+          "credits_used": 1
+        },
+        "current_minute": {
+          "requests_left": 598,
+          "requests_made": 2
+        },
+        "current_month": {
+          "credits_left": 449852,
+          "credits_used": 148
+        }
+      }
+    },
+    "status": {
+      "credit_count": 0,
+      "elapsed": 6,
+      "error_code": 0,
+      "error_message": null,
+      "notice": null,
+      "timestamp": "2026-11-28T03:24:46.968Z"
+    }
+  },
+  "served_from": "live"
+}

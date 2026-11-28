@@ -1,0 +1,50 @@
+{
+  "endpoint": "/v2/cryptocurrency/price-performance-stats/latest",
+  "fetched_at": "2026-11-28T03:24:45+00:00",
+  "http_status": 200,
+  "params": {
+    "id": "1"
+  },
+  "response": {
+    "data": {
+      "1": {
+        "id": 1,
+        "last_updated": "2026-11-28T03:24:00.000Z",
+        "name": "Bitcoin",
+        "periods": {
+          "all_time": {
+            "close_timestamp": "2026-11-28T03:24:46.235Z",
+            "high_timestamp": "2025-10-06T18:59:00.000Z",
+            "low_timestamp": "2010-07-14T19:24:00.000Z",
+            "open_timestamp": "2010-07-13T00:00:00.000Z",
+            "quote": {
+              "USD": {
+                "close": 59858.79489121528,
+                "close_timestamp": "2026-11-28T03:24:46.235Z",
+                "high": 126198.06960343386,
+                "high_timestamp": "2025-10-06T19:00:00.000Z",
+                "low": 0.04864654,
+                "low_timestamp": "2010-07-14T19:25:00.000Z",
+                "open": 0.0618333,
+                "open_timestamp": "2010-07-13T00:00:00.000Z",
+                "percent_change": 96806628.56084873,
+                "price_change": 59858.73305791528
+              }
+            }
+          }
+        },
+        "slug": "bitcoin",
+        "symbol": "BTC"
+      }
+    },
+    "status": {
+      "credit_count": 1,
+      "elapsed": 9,
+      "error_code": 0,
+      "error_message": null,
+      "notice": null,
+      "timestamp": "2026-11-28T03:24:46.244Z"
+    }
+  },
+  "served_from": "live"
+}

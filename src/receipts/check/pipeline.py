@@ -203,7 +203,7 @@ class Pipeline:
             written_at=written,
             source=source,
             checked_at=self.clock().astimezone(UTC).isoformat(timespec="seconds"),
-            plan=self.settings.cmc_plan,
+            plan=await self.client.plan(),
             guard=guarded.report,
             extraction=ExtractionReport(
                 extractor=extraction.extractor,

@@ -285,3 +285,65 @@ async def test_fresh_bypasses_the_cache(respx_mock: respx.MockRouter) -> None:
     again = await c.get(PATH, {"id": "1"}, fresh=True)
     assert again.evidence.served_from == "live"
     assert route.call_count == 2
+
+
+# ------------------------------------------------------------------ T2.10a plan detection
+
+KEY_INFO = "/v1/key/info"
+
+
+def key_info(monthly: int) -> httpx.Response:
+    """The shape recorded by the probe (fixtures/probe/key_info_startup.json): no plan name."""
+    plan = {"credit_limit_monthly": monthly, "rate_limit_minute": 600}
+    return ok({"plan": plan, "usage": {"current_day": {"credits_used": 1}}}, credits=0, code=0)
+
+
+@pytest.mark.parametrize(
+    ("data", "plan"),
+    [
+        ({"plan": {"credit_limit_monthly": 15_000}}, "basic"),
+        ({"plan": {"credit_limit_monthly": 150_000}}, "builder"),
+        ({"plan": {"credit_limit_monthly": 450_000}}, "startup"),
+        ({"plan": {"credit_limit_monthly": 1_200_000}}, "custom (1,200,000 credits/month)"),
+        ({"plan": {}}, None),
+        ({}, None),
+        (None, None),
+    ],
+)
+def test_plan_from_key_info(data: Any, plan: str | None) -> None:
+    assert cc.plan_from_key_info(data) == plan
+
+
+async def test_plan_is_read_from_key_info_once_an_hour(conn: sqlite3.Connection) -> None:
+    clock = Clock()
+    client = make(conn, clock)
+    with respx.mock(base_url=BASE) as router:
+        route = router.get(KEY_INFO).mock(side_effect=[key_info(450_000), key_info(15_000)])
+        assert await client.plan() == "startup"
+        clock.t += 3599
+        assert await client.plan() == "startup"  # no second call within the hour
+        clock.t += 2
+        assert await client.plan() == "basic"  # the upgrade ended: picked up without a redeploy
+    assert route.call_count == 2
+    rows = db.recent_api_log(conn, 5)
+    assert {r["endpoint"] for r in rows} == {KEY_INFO}
+    assert sum(r["credits"] for r in rows) == 0
+
+
+async def test_plan_falls_back_when_key_info_fails(conn: sqlite3.Connection) -> None:
+    clock = Clock()
+    client = make(conn, clock, cmc_plan="basic")
+    with respx.mock(base_url=BASE) as router:
+        router.get(KEY_INFO).mock(
+            side_effect=[httpx.ConnectError("down"), key_info(450_000), err(500, 500, "x")]
+        )
+        assert await client.plan() == "basic"  # the configured plan until key/info answers
+        clock.t += 3601
+        assert await client.plan() == "startup"
+        clock.t += 3601
+        assert await client.plan() == "startup"  # keeps the last known plan on an error
+
+
+async def test_plan_in_mock_mode_is_the_setting() -> None:
+    client = cc.build_client(Settings(mock_mode=True, cmc_fixture_set="demo", cmc_plan="basic"))
+    assert await client.plan() == "basic"

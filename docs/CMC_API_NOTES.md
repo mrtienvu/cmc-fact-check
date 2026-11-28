@@ -16,6 +16,8 @@ Source shorthand:
 
 ## 0. Basic plan first (keys are Basic during judging)
 
+> 2026-11-28: Tien's key is on **Startup until 10 Dec 2026 10:22** (the first day of judging), then expected back on Basic. Everything must keep working on Basic; Startup-only data (ATH) degrades to "Can't check (plan)" by itself.
+
 Plans today: Basic (free) · Builder ($29) · Startup ($79) · Growth · Professional · Enterprise. [docs:pricing]
 
 | Plan | Credits / month | Rate limit | Crypto quotes historical lookback |
@@ -97,6 +99,13 @@ Lookback source: REF `cryptocurrency/quotes-historical` ("Basic (intraday: 1 mon
 - Params: `id`, `slug`, `symbol`, `time_period` (default `all_time`; also `yesterday,24h,7d,30d,90d,365d`), `convert`, `convert_id`, `skip_invalid`.
 - Fields: `data[<id>].periods.all_time.quote.USD.high` is the ATH price, and `.high_timestamp` its date. Also `open/low/close`, `percent_change`, `price_change`.
 - Cache: every 60 s. Credits: 1 per 250 coins, plus 1 per extra convert.
+
+- **[probe] 2026-11-28, Startup key** (`fixtures/probe/price_perf_ath_startup.json`): `id=1` → HTTP 200, 1 credit. `data["1"].periods.all_time.quote.USD.high` = 126198.0696 with `high_timestamp` "2025-10-06T19:00:00.000Z" (the period-level `high_timestamp` says 18:59; use the quote's). The documented shape holds.
+
+### 1.4b Key info: `GET /v1/key/info` [probe] (T2.10a)
+- **0 credits** (`status.credit_count` 0). `data.plan{credit_limit_monthly, credit_limit_monthly_reset, credit_limit_monthly_reset_timestamp, rate_limit_minute}`, `data.usage{current_minute{requests_made, requests_left}, current_day{credits_used}, current_month{credits_used, credits_left}}`.
+- **No plan name and no expiry date.** The plan is inferred from `credit_limit_monthly` with the §0 table (15,000 Basic, 150,000 Builder, 450,000 Startup). Startup key on 2026-11-28: 450,000 / 600 per minute (`fixtures/probe/key_info_startup.json`).
+- Used by `CmcClient.plan()`, at most hourly, so the status badge and receipts follow a plan change without a redeploy.
 
 ### 1.5 Global metrics latest: `GET /v1/global-metrics/quotes/latest` [docs] REF `global-metrics/quotes-latest-3`
 - Plans: Basic and above. Params: `convert`, `convert_id`. Cache: "Every 5 minute". Credits: 1 per call, plus 1 per extra convert.

@@ -124,7 +124,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     @app.get("/api/status")
     async def status(request: Request) -> dict[str, Any]:
         return {
-            "plan": cfg.cmc_plan,
+            "plan": await request.app.state.client.plan(),  # from key/info when live
             "mock_mode": cfg.mock_mode,
             "last_plan_error": request.app.state.client.last_plan_error,
             "snapshot_coverage": db.snapshot_coverage(request.app.state.conn),

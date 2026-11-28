@@ -42,6 +42,11 @@ TTLS: list[tuple[str, int]] = [
 ]
 DEFAULT_TTL = 60
 
+KEY_INFO = "/v1/key/info"  # [probe] 0 credits; gives limits, not the plan's name (T2.10a)
+PLAN_TTL_S = 3600.0  # re-read hourly, so the end of an upgrade is noticed without a redeploy
+# monthly credit limit → plan (CMC_API_NOTES §0, the plan table)
+PLANS_BY_CREDITS = {15_000: "basic", 150_000: "builder", 450_000: "startup"}
+
 
 class CmcError(Exception):
     """Base class for CMC client errors."""
@@ -113,6 +118,15 @@ def classify(http_status: int, body: Any) -> CmcError | None:
     return CmcUnavailable(f"CMC error {http_status}/{code}: {message}")
 
 
+def plan_from_key_info(data: Any) -> str | None:
+    """The plan name from /v1/key/info `data` (by its monthly credit limit), or None."""
+    plan = data.get("plan") if isinstance(data, dict) else None
+    limit = plan.get("credit_limit_monthly") if isinstance(plan, dict) else None
+    if not isinstance(limit, int):
+        return None
+    return PLANS_BY_CREDITS.get(limit, f"custom ({limit:,} credits/month)")
+
+
 def scrub(text: str, secret: str = "") -> str:
     """Remove the configured key and anything secret-looking from a message (CLAUDE.md §4.2)."""
     if secret:
@@ -147,6 +161,26 @@ class CmcClient:
         self._clock, self._sleep = clock, sleep
         self._cache: dict[tuple[str, tuple[tuple[str, str], ...]], tuple[float, Any, Evidence]] = {}
         self.last_plan_error: str | None = None
+        self._plan: str | None = None
+        self._plan_at = 0.0
+
+    async def plan(self) -> str:
+        """The key's plan: read from /v1/key/info at most hourly (live), else CMC_PLAN.
+
+        In MOCK_MODE, or until key/info has answered once, it is the configured CMC_PLAN; after
+        an error the last known plan is kept. Never raises.
+        """
+        if self.settings.mock_mode:
+            return self.settings.cmc_plan
+        if self._plan is not None and self._clock() - self._plan_at < PLAN_TTL_S:
+            return self._plan
+        try:
+            found = plan_from_key_info((await self.get(KEY_INFO, fresh=True)).data)
+        except CmcError:
+            found = None
+        self._plan = found or self._plan or self.settings.cmc_plan
+        self._plan_at = self._clock()
+        return self._plan
 
     async def get(
         self, path: str, params: dict[str, str] | None = None, *, fresh: bool = False
