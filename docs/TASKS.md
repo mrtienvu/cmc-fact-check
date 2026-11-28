@@ -122,6 +122,9 @@ Legend: `[ ]` todo · `[~]` in progress · `[x]` done · `[!]` blocked (say why)
   - (a) done 2026-11-28: `CmcClient.plan()`, status badge + receipts. Probe: 2 calls, 1 credit.
   - (b) done 2026-11-28: ATH fetch + `check_ath`; rules table, SPEC §5, README updated. Eval/golden stay on Basic (unchanged).
   - (c) done 2026-11-28 (Tien: "yes, add the ATH snapshots"): the snapshot job saves `ath` while on Startup; on Basic, ATH claims use the newest one + the price now. **Needs the live snapshot job running before 10 Dec 03:22 UTC.**
+- [ ] **T2.11** Startup harvest before 10 Dec 03:22 UTC (Tien, 2026-11-28: "create a script to run snapshot before the Startup plan expires; recalculate the max credits per day"; same key → Basic after) · owner: claude · V: L1 L2
+  - (a) done 2026-11-28: `receipts/harvest.py` `plan` (budget, no calls) + `ath` (top 1,000 ATH sweep hourly until the expiry or Basic); `make harvest-plan`, `make harvest`.
+  - (b) history backfill (daily data older than Basic's 1-year window) · next
 - [ ] **T2.9** Milestone review M2 · owner: tien
   - AC: real check from the web API, MCP (LibreChat) and Telegram; eval numbers approved.
 

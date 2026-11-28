@@ -15,7 +15,7 @@ define live_guard
 endef
 
 .PHONY: help install lint format test golden eval eval-report smoke verify-fast verify \
-        run bot mcp mcp-http snapshot probe eval-live secrets-check install-hooks fixtures-freeze fixtures-freeze-real fixtures-freeze-real-daily fixtures-freeze-real-global \
+        run bot mcp mcp-http snapshot probe harvest harvest-plan eval-live secrets-check install-hooks fixtures-freeze fixtures-freeze-real fixtures-freeze-real-daily fixtures-freeze-real-global \
         coverage-gates
 
 help: ## List targets
@@ -110,6 +110,13 @@ fixtures-freeze-real-global: ## LIVE: freeze only today's global metrics (~2 cre
 fixtures-freeze-real-daily: ## LIVE: refetch only the daily series of today's real freeze (~7 credits)
 	$(live_guard)
 	$(RUN) python -m receipts.cmc.freeze_real --daily-only
+
+harvest-plan: ## The credit plan until the Startup plan ends (no calls)
+	@$(RUN) python -m receipts.harvest plan $(ARGS)
+
+harvest: ## LIVE: save Startup-only data before 10 Dec 03:22 UTC (ARGS="ath" or "history ...")
+	$(live_guard)
+	$(RUN) python -m receipts.harvest $(ARGS)
 
 eval-live: ## LIVE: eval with the real LLM (SPLIT=dev, MAX_CALLS=70; CMC stays frozen)
 	$(live_guard)
