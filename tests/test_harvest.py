@@ -380,3 +380,53 @@ def test_cli_history(monkeypatch: pytest.MonkeyPatch, tmp_path: Any) -> None:
     monkeypatch.setattr(h, "backfill_history", fake)
     assert h.main(["history", "--top", "20", "--max-credits", "500"]) == 0
     assert (seen["top"], seen["max_credits"]) == (20, 500)
+
+
+# ------------------------------------------------------------------ T3.5 deploy: harvest service
+
+
+async def test_ath_until_past_the_deadline_makes_no_call() -> None:
+    source = Cmc(5)
+    lines: list[str] = []
+    reports = await h.ath_until(
+        client(source),
+        db.connect(":memory:"),
+        top=5,
+        until=NOW,
+        every_min=60,
+        now=lambda: NOW + timedelta(seconds=1),
+        log=lines.append,
+    )
+    assert (reports, source.calls) == ([], [])
+    assert "past" in lines[-1]
+
+
+def test_cli_idle_after_keeps_the_process_alive(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Any
+) -> None:
+    """In Docker (restart: unless-stopped) a finished sweep must not be restarted in a loop."""
+    monkeypatch.setenv("MOCK_MODE", "false")
+    monkeypatch.setenv("DB_PATH", str(tmp_path / "r.db"))
+    events: list[str] = []
+
+    async def sweeps(cl: Any, conn: Any, **kw: Any) -> list[Any]:
+        events.append("sweeps")
+        return []
+
+    async def idle() -> None:
+        events.append("idle")
+
+    monkeypatch.setattr(h, "ath_until", sweeps)
+    monkeypatch.setattr(h, "idle_forever", idle)
+    assert h.main(["ath", "--idle-after"]) == 0
+    assert events == ["sweeps", "idle"]
+    events.clear()
+    assert h.main(["ath"]) == 0
+    assert events == ["sweeps"]
+
+
+async def test_idle_forever_waits() -> None:
+    import asyncio
+
+    with pytest.raises(TimeoutError):
+        await asyncio.wait_for(h.idle_forever(), timeout=0.01)

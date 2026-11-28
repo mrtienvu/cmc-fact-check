@@ -3,6 +3,7 @@
 #   docker compose --profile live up -d      # adds the hourly snapshot job (~4 CMC credits/run)
 #   docker compose --profile live up -d      # ...and the Telegram bot (needs TELEGRAM_BOT_TOKEN)
 #   docker compose --profile bot up -d       # only the bot (e.g. in MOCK_MODE for a demo)
+#   docker compose --profile harvest up -d   # Startup only: hourly ATH sweeps until 10 Dec (docs/DEPLOY.md)
 # Only one process may poll a bot token: stop `make bot` locally while the deployed bot runs.
 x-app: &app
   build: .
@@ -38,6 +39,18 @@ services:
     command: ["python", "-m", "receipts.bot.telegram"]
     healthcheck:
       disable: true  # long polling, no HTTP port; errors go to its log
+    depends_on:
+      web:
+        condition: service_healthy
+
+  harvest:
+    <<: *app
+    profiles: ["harvest"]  # T2.11: ATH sweeps of the top 1,000 until 10 Dec 03:22 UTC (Startup)
+    # sweeps hourly, stops by itself at the expiry (or once key/info says Basic), then idles so
+    # `restart: unless-stopped` doesn't loop it; after a reboot past the expiry it makes no call
+    command: ["python", "-m", "receipts.harvest", "ath", "--idle-after"]
+    healthcheck:
+      disable: true
     depends_on:
       web:
         condition: service_healthy

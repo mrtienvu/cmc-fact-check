@@ -35,3 +35,10 @@ def test_compose_bot_is_opt_in() -> None:
     bot = text[text.index("  bot:") : text.index("volumes:\n  receipts-data:")]
     assert 'profiles: ["live", "bot"]' in bot
     assert '"receipts.bot.telegram"' in bot
+
+
+def test_compose_harvest_runs_until_the_expiry_and_then_idles() -> None:
+    text = (ROOT / "docker-compose.yml").read_text("utf-8")
+    harvest = text[text.index("  harvest:") : text.index("volumes:\n  receipts-data:")]
+    assert 'profiles: ["harvest"]' in harvest
+    assert '"receipts.harvest", "ath", "--idle-after"' in harvest

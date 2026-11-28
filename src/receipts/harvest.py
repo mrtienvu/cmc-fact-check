@@ -253,6 +253,9 @@ async def ath_until(
 ) -> list[RunReport]:
     """Sweep, then every `every_min` minutes, until `until` or until the plan is Basic."""
     reports: list[RunReport] = []
+    if now() >= until:
+        log(f"harvest: past {until.isoformat()}; no sweep (the saved highs stay).")
+        return reports
     while True:
         report = await sweep_ath(client, conn, top, now())
         reports.append(report)
@@ -269,6 +272,11 @@ async def ath_until(
             return reports
 
 
+async def idle_forever() -> None:
+    """Block without doing anything (Docker `restart: unless-stopped` would loop a finished job)."""
+    await asyncio.Event().wait()
+
+
 def main(argv: list[str] | None = None) -> int:
     """CLI: `python -m receipts.harvest {plan,ath,history} [...]`."""
     parser = argparse.ArgumentParser(description="Save Startup-only data before the plan ends")
@@ -279,6 +287,7 @@ def main(argv: list[str] | None = None) -> int:
         p.add_argument("--top", type=int, default=1000, help="coins by CMC rank")
         p.add_argument("--every", type=int, default=60, help="minutes between sweeps")
     ath.add_argument("--until", type=datetime.fromisoformat, default=EXPIRY)
+    ath.add_argument("--idle-after", action="store_true", help="stay up, idle, when done (Docker)")
     history = sub.add_parser("history", help="one-time: daily history older than 1 year")
     history.add_argument("--top", type=int, default=50, help="coins by CMC rank")
     history.add_argument("--max-credits", type=int, default=3000, help="refuse above this")
@@ -303,6 +312,9 @@ def main(argv: list[str] | None = None) -> int:
                 await ath_until(client, conn, top=args.top, until=args.until, every_min=args.every)
         finally:
             await client.aclose()
+        if args.job == "ath" and args.idle_after:
+            print("harvest: done; idling until the container is stopped.", flush=True)
+            await idle_forever()
 
     asyncio.run(go())
     return 0

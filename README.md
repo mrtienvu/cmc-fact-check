@@ -217,6 +217,9 @@ docker compose --profile live up -d     # live: also the snapshot job (~4 CMC cr
 make docker-smoke                       # build + run in MOCK_MODE + check health, API, UI, MCP
 ```
 
+Step by step on a VPS (HTTPS, secrets, moving the snapshot database, the Startup-plan ATH sweep):
+[docs/DEPLOY.md](docs/DEPLOY.md).
+
 Keys come from `.env` (or your platform's secrets) at runtime; the image never contains them.
 Behind a proxy, the per-IP rate limit uses `X-Forwarded-For` (`FORWARDED_ALLOW_IPS`, default `*`;
 set it to your proxy's address if the container is reachable directly). Live checks stop for the
