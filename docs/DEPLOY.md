@@ -137,7 +137,14 @@ API-key callers skip it.
 
 Leave both empty to turn it off. `RECAPTCHA_MIN_SCORE` (default `0.5`) is the score a check needs;
 lower it (e.g. `0.3`) if real visitors get "We couldn't confirm this check came from a person". If
-Google can't be reached, checks are allowed (and logged as `reCAPTCHA verify unreachable`).
+Google can't be reached, checks are allowed (and logged as `reCAPTCHA verify unreachable` or
+`reCAPTCHA verify gave HTTP …`). Every refused check is logged as `reCAPTCHA refused a check:
+<reason> <Google's answer>` (`docker compose logs web | grep reCAPTCHA`); the token and secret are
+never logged.
+
+reCAPTCHA protects only the web page. `POST /api/check` with an API key and `/mcp` never need a
+token, so keep `REQUIRE_API_KEY=true` (step 3): with it off, a script can skip reCAPTCHA by calling
+`/mcp`.
 
 ## 4. Build the image and run a mock-mode smoke test
 
@@ -402,7 +409,8 @@ be fetched again on Basic.
 | `/mcp` rejects requests (a 4xx about the Host header) | `BASE_URL` doesn't match the domain you call (DNS-rebinding protection). Fix it in `.env`, `up -d`. |
 | `401 An API key is required` | REST or `/mcp` call without a valid key: send `Authorization: Bearer <key>`; check that its `label:hash` is in `API_KEYS` and that `web` was restarted after the edit (3b). |
 | the web page says "An API key is required" | the page's request didn't look same-origin: `BASE_URL` must be exactly the address in the browser (`https://…`, no path), and nginx must pass the `Origin` header unchanged. |
-| the web page says "We couldn't confirm this check came from a person" on every check | reCAPTCHA refused the token: the domain isn't in the reCAPTCHA admin's list, `BASE_URL`'s host isn't the address in the browser, the keys are swapped, or the key isn't type v3. An ad blocker that blocks google.com/recaptcha gives the same message. Fix and `up -d web` (3c). |
+| the web page says "We couldn't confirm this check came from a person" on every check | reCAPTCHA refused the token. `docker compose logs web \| grep 'reCAPTCHA refused'` says why: `invalid` with `error-codes=['invalid-input-secret']` (secret key wrong or swapped with the site key), `wrong_host` with the `hostname` Google saw (`BASE_URL`'s host isn't the address in the browser; locally open `localhost`, not `127.0.0.1`), `wrong_action`/`low_score` (key not type v3, or lower `RECAPTCHA_MIN_SCORE`), or the domain isn't in the reCAPTCHA admin's list. Fix and `up -d web` (3c). |
+| the web page says "reCAPTCHA couldn't load" | the visitor's browser blocks google.com/recaptcha (ad blocker, network). The check isn't sent; they allow the site, or use the API with a key. |
 | every check says "Can't check (plan)" | `CMC_API_KEY` wrong or missing; `/api/status` shows `last_plan_error`. |
 | checks are refused with "credit budget" | the day reached `DAILY_CREDIT_BUDGET`; it resets at 00:00 UTC (step 9). |
 | bot log: `Conflict: terminated by other getUpdates` | a second bot is polling the token; stop the local one. |

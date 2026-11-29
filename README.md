@@ -173,6 +173,8 @@ keys with `make api-key LABEL=<name>`; only their SHA-256 hashes go into `API_KE
 fresh token, and the server verifies it with Google before spending credits (no token or a low
 score → `403`). Calls with an API key skip it. It is off unless `RECAPTCHA_SITE_KEY` and
 `RECAPTCHA_SECRET_KEY` are set, so local runs and mock mode don't need it (DEPLOY step 3c).
+It protects only the page: `/mcp` and keyed REST calls never need a token, so pair it with
+`REQUIRE_API_KEY=true`. Refused checks are logged with the reason (never the token).
 
 ```bash
 curl -s https://<your-receipts-host>/api/check -H "Authorization: Bearer $RECEIPTS_KEY" \

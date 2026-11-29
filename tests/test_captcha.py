@@ -123,3 +123,22 @@ async def test_no_remote_ip_and_a_non_object_answer() -> None:
         decision = await captcha.verify(http, SECRET, TOKEN, None, host=HOST, min_score=0.5)
     assert decision == Decision(False, "invalid")
     assert "remoteip" not in route.calls.last.request.content.decode()
+
+
+def test_judge_detail_carries_googles_answer_for_the_log() -> None:
+    resp = {"success": False, "error-codes": ["invalid-input-secret"], "hostname": "x.org"}
+    detail = judge(resp).detail
+    assert "error-codes=['invalid-input-secret']" in detail
+    assert "hostname='x.org'" in detail
+    assert judge(good()).detail == ""  # nothing to explain on a pass
+
+
+@pytest.mark.parametrize("status", [403, 407, 200])
+async def test_a_non_json_answer_is_unreachable_whatever_the_status(
+    status: int, caplog: pytest.LogCaptureFixture
+) -> None:
+    caplog.set_level(logging.WARNING, logger="receipts.captcha")
+    with respx.mock:
+        respx.post(captcha.VERIFY_URL).respond(status, text="<html>proxy</html>")
+        assert await verify(TOKEN) == Decision(True, "unverified")
+    assert f"HTTP {status}" in caplog.text

@@ -11,6 +11,7 @@ Run with `make run` (respects MOCK_MODE).
 from __future__ import annotations
 
 import json
+import logging
 import secrets
 import time
 from collections.abc import AsyncIterator, Awaitable, Callable
@@ -39,6 +40,8 @@ from receipts.store import db
 WEB_DIR = Path(__file__).resolve().parents[3] / "web"  # the static UI (repo root/web)
 NEED_KEY = "An API key is required: send Authorization: Bearer <key>."
 NEED_HUMAN = "We couldn't confirm this check came from a person. Reload the page and try again."
+log = logging.getLogger("receipts.api")
+
 RECAPTCHA_SCRIPTS = "https://www.google.com/recaptcha/ https://www.gstatic.com/recaptcha/"
 RECAPTCHA_FRAMES = "https://www.google.com/recaptcha/ https://recaptcha.google.com/recaptcha/"
 
@@ -136,19 +139,25 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     @app.post("/api/check")
     async def check(body: CheckRequest, request: Request) -> Receipt:
         bucket, keyed = caller(request)
-        if not limiter.allow(bucket):  # before reCAPTCHA: spam can't make us call Google freely
+        need_token = cfg.recaptcha_enabled and not keyed
+        token = request.headers.get(captcha.HEADER)
+        if need_token and not token:  # costs nothing, so it doesn't use a rate-limit slot
+            log.warning("reCAPTCHA refused a check: missing_token")
+            raise HTTPException(403, NEED_HUMAN)
+        if not limiter.allow(bucket):  # before Google: spam can't make us call Google freely
             raise HTTPException(429, mcp_server.RATE_LIMITED)
-        if cfg.recaptcha_enabled and not keyed:
+        if need_token:
             decision = await captcha.verify(
                 request.app.state.http,
                 recaptcha_secret,
-                request.headers.get(captcha.HEADER),
+                token,
                 request.client.host if request.client else None,
                 host=recaptcha_host,
                 min_score=cfg.recaptcha_min_score,
                 timeout_s=cfg.recaptcha_timeout_s,
             )
-            if not decision.ok:
+            if not decision.ok:  # the reason is for the operator; never the token or secret
+                log.warning("reCAPTCHA refused a check: %s %s", decision.reason, decision.detail)
                 raise HTTPException(403, NEED_HUMAN)
         if not body.guard and not cfg.demo_toggles:
             raise HTTPException(422, "guard can only be switched off when DEMO_TOGGLES=true.")

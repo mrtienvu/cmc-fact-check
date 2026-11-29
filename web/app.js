@@ -29,19 +29,35 @@ function loadRecaptcha(key) {
     s.src = `https://www.google.com/recaptcha/api.js?render=${encodeURIComponent(key)}`;
     s.async = true;
     s.onload = () => window.grecaptcha.ready(resolve);
-    s.onerror = reject; // blocked (ad blocker, offline): checks go without a token → 403 message
+    s.onerror = reject; // blocked (ad blocker, offline): checkRequest shows RECAPTCHA_BLOCKED
     document.head.append(s);
   });
   ready.catch(() => {});
   recaptcha = { key, ready };
 }
 
+const RECAPTCHA_BLOCKED =
+  "reCAPTCHA couldn't load, so this check wasn't sent. Allow google.com/recaptcha for this site " +
+  "(ad blocker, network), then try again. Scripts can use the API with a key instead.";
+
+/** `promise`, or a rejection after `ms`; the timer is always cleared. */
+async function within(promise, ms) {
+  let timer;
+  const timeout = new Promise((_, reject) => {
+    timer = setTimeout(() => reject(new Error("timeout")), ms);
+  });
+  try {
+    return await Promise.race([promise, timeout]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 async function recaptchaToken() {
   if (!recaptcha) return null;
-  const timeout = new Promise((_, reject) => setTimeout(() => reject(new Error("timeout")), 10000));
   try {
-    await Promise.race([recaptcha.ready, timeout]);
-    return await Promise.race([window.grecaptcha.execute(recaptcha.key, { action: "check" }), timeout]);
+    await within(recaptcha.ready, 10000);
+    return await within(window.grecaptcha.execute(recaptcha.key, { action: "check" }), 10000);
   } catch {
     return null;
   }
@@ -52,6 +68,7 @@ async function checkRequest(payload) {
   const headers = { "Content-Type": "application/json" };
   const token = await recaptchaToken();
   if (token) headers["X-Recaptcha-Token"] = token;
+  else if (recaptcha) throw new Error(RECAPTCHA_BLOCKED); // the server would only answer 403
   return { method: "POST", headers, body: JSON.stringify(payload) };
 }
 

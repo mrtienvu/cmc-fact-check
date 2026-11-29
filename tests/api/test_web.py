@@ -86,3 +86,11 @@ def test_ui_sends_a_fresh_recaptcha_token_per_check() -> None:
     assert "https://www.google.com/recaptcha/api.js?render=" in app_js
     assert app_js.count("await checkRequest(") == 2  # first try and the 401 retry
     assert ".grecaptcha-badge" in (root / "styles.css").read_text("utf-8")  # hidden; note shown
+
+
+def test_ui_does_not_send_a_check_without_a_recaptcha_token() -> None:
+    """T2.14c: a blocked reCAPTCHA script gives a message that says what to do, not a 403."""
+    app_js = (Path(__file__).resolve().parents[2] / "web" / "app.js").read_text("utf-8")
+    assert "RECAPTCHA_BLOCKED" in app_js
+    assert "Allow google.com/recaptcha" in app_js
+    assert app_js.count("clearTimeout(") >= 1  # one timer per wait, cleared

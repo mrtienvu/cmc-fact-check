@@ -1,5 +1,6 @@
 """T2.14: /api/check without an API key needs a reCAPTCHA v3 token when reCAPTCHA is configured."""
 
+import logging
 from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
@@ -117,3 +118,26 @@ def test_disabled_without_both_keys(tmp_path: Path) -> None:
         csp = c.get("/").headers["content-security-policy"]
         assert "google" not in csp
         assert "frame-src" not in csp
+
+
+def test_a_refusal_is_logged_without_token_or_secret(
+    client: TestClient, google: respx.MockRouter, caplog: pytest.LogCaptureFixture
+) -> None:
+    caplog.set_level(logging.WARNING, logger="receipts.api")
+    bad = {"success": False, "error-codes": ["invalid-input-secret"]}
+    google.post(captcha.VERIFY_URL).respond(json=bad)
+    assert client.post("/api/check", json=TEXT, headers=TOKEN).status_code == 403
+    assert "reCAPTCHA refused a check: invalid" in caplog.text
+    assert "invalid-input-secret" in caplog.text
+    assert "recaptcha-secret-for-tests" not in caplog.text
+    assert "'tok'" not in caplog.text
+
+
+def test_a_missing_token_does_not_use_a_rate_limit_slot(
+    tmp_path: Path, google: respx.MockRouter
+) -> None:
+    google.post(captcha.VERIFY_URL).respond(json=GOOD)
+    with make(tmp_path, api_rate_limit_per_min=1) as c:
+        assert c.post("/api/check", json=TEXT).status_code == 403
+        assert c.post("/api/check", json=TEXT).status_code == 403
+        assert c.post("/api/check", json=TEXT, headers=TOKEN).status_code == 200
