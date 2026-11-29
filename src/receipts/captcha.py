@@ -4,9 +4,10 @@ The UI sends a fresh v3 token (action `check`) in `X-Recaptcha-Token` with every
 `POST /api/check`. The server verifies it with Google's siteverify. `judge` (pure) decides from
 Google's answer: success, the expected action, our own hostname and a score >= the minimum.
 
-Fail open (Tien, 2026-11-29): if Google can't be reached (network error, timeout, 5xx, or an
-answer that isn't JSON whatever its status, e.g. an egress proxy's HTML page), the check runs and
-a warning naming the status is logged. A JSON answer (even a 4xx) is judged. The per-IP rate
+Fail open (Tien, 2026-11-29): if Google can't be reached (network error, timeout, 5xx, or a 2xx
+that isn't JSON), the check runs and a warning naming the status is logged. A JSON answer (even a
+4xx) is judged; a 4xx that isn't JSON (e.g. an egress proxy's 407 page) is refused as
+`bad_answer` (security review, 2026-11-29), so only an outage opens the gate. The per-IP rate
 limit and the daily credit cap still bound that path. A bad token is always refused. API-key
 callers never need a token.
 """
@@ -31,8 +32,8 @@ log = logging.getLogger("receipts.captcha")
 @dataclass(frozen=True)
 class Decision:
     """The outcome of a token check. `reason`: ok | unverified | missing_token | invalid |
-    wrong_action | wrong_host | low_score. `detail`: Google's answer for the log on a refusal
-    (never the token or the secret)."""
+    wrong_action | wrong_host | low_score | bad_answer. `detail`: Google's answer for the log on
+    a refusal (never the token or the secret)."""
 
     ok: bool
     reason: str
@@ -94,6 +95,8 @@ async def verify(
         body = None if resp.status_code >= 500 else resp.json()
     except ValueError:
         body = None
+    if body is None and 400 <= resp.status_code < 500:
+        return Decision(False, "bad_answer", f"HTTP {resp.status_code}, not JSON")
     if body is None:
         log.warning("reCAPTCHA verify gave HTTP %d, not JSON; allowing the check", resp.status_code)
         return Decision(True, "unverified")

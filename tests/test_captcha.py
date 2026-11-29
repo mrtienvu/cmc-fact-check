@@ -133,12 +133,20 @@ def test_judge_detail_carries_googles_answer_for_the_log() -> None:
     assert judge(good()).detail == ""  # nothing to explain on a pass
 
 
-@pytest.mark.parametrize("status", [403, 407, 200])
-async def test_a_non_json_answer_is_unreachable_whatever_the_status(
-    status: int, caplog: pytest.LogCaptureFixture
-) -> None:
+async def test_a_non_json_2xx_fails_open(caplog: pytest.LogCaptureFixture) -> None:
     caplog.set_level(logging.WARNING, logger="receipts.captcha")
     with respx.mock:
-        respx.post(captcha.VERIFY_URL).respond(status, text="<html>proxy</html>")
+        respx.post(captcha.VERIFY_URL).respond(200, text="<html>proxy</html>")
         assert await verify(TOKEN) == Decision(True, "unverified")
-    assert f"HTTP {status}" in caplog.text
+    assert "HTTP 200" in caplog.text
+
+
+@pytest.mark.parametrize("status", [400, 403, 407])
+async def test_a_non_json_4xx_is_refused(status: int, caplog: pytest.LogCaptureFixture) -> None:
+    caplog.set_level(logging.WARNING, logger="receipts.captcha")
+    with respx.mock:
+        respx.post(captcha.VERIFY_URL).respond(status, text="<html>nope</html>")
+        decision = await verify(TOKEN)
+    assert decision == Decision(False, "bad_answer")
+    assert f"HTTP {status}" in decision.detail
+    assert TOKEN not in caplog.text

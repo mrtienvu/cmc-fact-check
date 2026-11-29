@@ -83,7 +83,9 @@ def issue_session(secret: bytes, now: float) -> str:
 def valid_session(token: str | None, secret: bytes, now: float, ttl_s: float) -> bool:
     """True when `token` was signed with `secret` and is younger than `ttl_s` seconds."""
     issued, _, sig = (token or "").partition(".")
-    if not issued.isdigit() or not hmac.compare_digest(sig, _sign(secret, issued)):
+    if not (issued.isascii() and issued.isdigit()):
+        return False
+    if not hmac.compare_digest(sig, _sign(secret, issued)):
         return False
     return 0 <= now - int(issued) < ttl_s
 

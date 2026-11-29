@@ -69,9 +69,15 @@ def test_session_round_trip_and_expiry() -> None:
 
 @pytest.mark.parametrize(
     "token",
-    ["", "nodot", "abc.def", "1000.", ".sig", "-5.sig"],
+    ["", "nodot", "abc.def", "1000.", ".sig", "-5.sig", "\u00b2.sig", "\u0661\u0662.sig"],
 )
 def test_session_malformed(token: str) -> None:
+    assert not auth.valid_session(token, SECRET, now=1000.0, ttl_s=HOUR)
+
+
+def test_session_signed_non_ascii_digits_is_refused_not_a_crash() -> None:
+    issued = "\u00b2"  # str.isdigit() is True, int() raises
+    token = f"{issued}.{auth._sign(SECRET, issued)}"
     assert not auth.valid_session(token, SECRET, now=1000.0, ttl_s=HOUR)
 
 

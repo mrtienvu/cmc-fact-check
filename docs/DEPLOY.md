@@ -105,7 +105,8 @@ Check that nothing secret is printed: `grep -c "=" .env` shows only a count.
 With `REQUIRE_API_KEY=true`, `POST /api/check` and `/mcp` answer `401` unless the caller sends
 `Authorization: Bearer <key>` (or `X-API-Key: <key>`). The web page doesn't need a key: it gets a
 short-lived signed cookie from `/api/session`, which is accepted only on requests from the page's
-own origin. Read-only routes (`/r/{id}`, `/api/receipts/{id}`, `/api/status`, `/api/log`, …)
+own origin. That cookie only stops other websites: a script can fetch it too, so on the web path
+`REQUIRE_API_KEY=true` stops scripts only when reCAPTCHA (3c) is on as well. Read-only routes (`/r/{id}`, `/api/receipts/{id}`, `/api/status`, `/api/log`, …)
 stay open.
 
 Create one key per caller **on your own machine** (any clone of the repo works):
@@ -138,8 +139,10 @@ API-key callers skip it.
 
 Leave both empty to turn it off. `RECAPTCHA_MIN_SCORE` (default `0.5`) is the score a check needs;
 lower it (e.g. `0.3`) if real visitors get "We couldn't confirm this check came from a person". If
-Google can't be reached, checks are allowed (and logged as `reCAPTCHA verify unreachable` or
-`reCAPTCHA verify gave HTTP …`). Every refused check is logged as `reCAPTCHA refused a check:
+Google can't be reached (network error, timeout, 5xx), checks are allowed (and logged as
+`reCAPTCHA verify unreachable` or `reCAPTCHA verify gave HTTP …`). A 4xx that isn't JSON (e.g. an
+egress proxy's `407`) is refused as `bad_answer`: if every check gets the "couldn't confirm"
+message, look for that in the log and let the host reach `www.google.com` directly. Every refused check is logged as `reCAPTCHA refused a check:
 <reason> <Google's answer>` (`docker compose logs web | grep reCAPTCHA`); the token and secret are
 never logged.
 
