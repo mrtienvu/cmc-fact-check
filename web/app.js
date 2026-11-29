@@ -155,11 +155,12 @@ async function runCheck() {
   }
 }
 
-/** On a phone the results start below the fold: bring them up under the sticky header. */
+/** On a phone the results start below the fold: bring them up (under the header if it sticks). */
 function scrollToResults() {
   if (!window.matchMedia("(max-width: 760px)").matches) return;
   const header = document.querySelector("header.top");
-  const top = $("#out").getBoundingClientRect().top + window.scrollY - (header ? header.offsetHeight : 0) - 8;
+  const covered = header && getComputedStyle(header).position === "sticky" ? header.offsetHeight : 0;
+  const top = $("#out").getBoundingClientRect().top + window.scrollY - covered - 8;
   window.scrollTo({ top, behavior: "smooth" });
 }
 
@@ -570,10 +571,8 @@ async function start() {
     const badge = statusBadge(status);
     const el = $("#statusBadge");
     el.textContent = badge.text;
-    if (badge.warn) {
-      el.title = badge.warn;
-      el.textContent += " · ⚠ plan limits hit";
-    }
+    if (badge.warn) el.textContent += " · ⚠ plan limits hit";
+    el.title = badge.warn ? `${el.textContent}\n${badge.warn}` : el.textContent; // full text when cut on a phone
   } catch {
     $("#statusBadge").textContent = "CMC status unavailable"; // the check still works without it
   }

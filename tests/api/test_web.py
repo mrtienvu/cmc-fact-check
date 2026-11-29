@@ -152,3 +152,23 @@ def test_ui_never_cuts_a_paste_and_stops_a_hung_check() -> None:
     assert "new AbortController()" in app_js
     assert "CHECK_TIMEOUT_MS" in app_js
     assert "signal" in (WEB / "dom.js").read_text("utf-8")
+
+
+# ------------------------------------------------------------------ T3.13 mobile header + focus
+
+
+def test_keyboard_focus_is_visible_everywhere() -> None:
+    css = (WEB / "styles.css").read_text("utf-8")
+    assert ":focus-visible{outline:" in css  # tabs, samples, buttons, summaries, inputs
+    # the highlight buttons use `all:unset`, which beats a bare :focus-visible rule
+    assert "mark.c button:focus-visible{outline:" in css
+
+
+def test_phone_header_is_compact_and_not_sticky() -> None:
+    css = (WEB / "styles.css").read_text("utf-8")
+    phone = css[css.index("/* T3.13 phone header") :]
+    assert "header.top{position:static}" in phone
+    assert ".brand small{display:none}" in phone
+    assert "nav.tabs{" in phone
+    assert "overflow-x:auto" in phone
+    assert ".side{" in css[css.index("/* T3.13 sidebar") :]

@@ -117,3 +117,26 @@ pre.json.reply{background:#F6F7F4;color:var(--ink);max-height:220px}
 /* reCAPTCHA v3 (T2.14): the badge is hidden; Google's wording sits under the Check button */
 .grecaptcha-badge{visibility:hidden}
 .recaptcha-note{font-size:12px;margin:8px 0 0}
+/* T3.13 keyboard focus: one visible ring everywhere; the highlight buttons need their own rule
+   because `all:unset` (above) outranks a bare :focus-visible */
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+mark.c button:focus-visible{outline:2px solid var(--ink);outline-offset:2px;border-radius:3px}
+.claim summary:focus-visible{outline-offset:-2px;border-radius:13px}
+nav.tabs a:focus-visible{outline-offset:-2px}
+/* T3.13 sidebar: on wide screens it sticks under the header but scrolls on its own, so the end of
+   the reply card is reachable on a short laptop screen */
+@media (min-width:761px){.side{max-height:calc(100vh - 100px);overflow-y:auto;overscroll-behavior:contain;padding-bottom:4px}}
+/* T3.13 phone header: two rows (logo + compact badge, then the tabs as one sideways-scrolling
+   row), and not sticky, so it doesn't eat the screen */
+@media (max-width:760px){
+  header.top{position:static}
+  .top .wrap{gap:8px 12px;padding-top:10px;padding-bottom:8px}
+  .brand{order:1;flex:none}
+  .brand small{display:none}
+  .ctl{order:2;margin-left:0;min-width:0;flex:1 1 0;justify-content:flex-end} /* basis 0: shrinks (badge cut) instead of wrapping */
+  .ctl .chip{display:block;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  nav.tabs{order:3;flex:1 0 100%;min-width:0;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;padding-right:40px;
+    -webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 40px),transparent);mask-image:linear-gradient(90deg,#000 calc(100% - 40px),transparent)}
+  nav.tabs::-webkit-scrollbar{display:none}
+  nav.tabs a{white-space:nowrap;padding:6px 10px}
+}
