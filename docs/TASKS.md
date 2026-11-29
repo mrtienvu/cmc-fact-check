@@ -159,6 +159,16 @@ Legend: `[ ]` todo · `[~]` in progress · `[x]` done · `[!]` blocked (say why)
   - 2026-11-29 public smoke green: status (startup, live), TLS, http→https, UI, /docs, /api/log (no secrets), MCP initialize + tools/list, one live check (2 claims, receipt page 200). **Left:** a 2024 claim answered from snapshots, after Tien runs `harvest history` on the host (DEPLOY step 5A).
 - [ ] **T3.7** Bug bash on desktop + phone + Telegram; file bugs as T3.x-bug · owner: tien
 - [ ] **T3.8** Fix bugs found in T3.7 · owner: claude
+- [ ] **T3.10** Self-hosted fonts + favicon (UI design review 2026-11-29, Tien: add) · owner: claude · deps: T3.2 · V: L1 L2 L5
+  - AC: Inter, Space Grotesk and JetBrains Mono served as woff2 from `web/fonts/` (OFL licence file alongside, no new package dependency) with `@font-face` rules; the receipt page `/r/{id}` uses them too (its CSP allows `font-src 'self'`); an SVG favicon from the existing logo on both pages; no external font hosts; no CSP errors in headless Chromium.
+- [ ] **T3.11** Check-flow feedback (UI design review 2026-11-29, Tien: add) · owner: claude · deps: T3.2 · V: L1 L2 L5
+  - AC: while a check runs, the trace lights one step at a time on a client timer and shows elapsed seconds, and the receipt's real step states replace it; a 60 s AbortController timeout ends with a clear message; a character counter (`n / 4000`) with a warning when a paste goes over the limit (no silent cut); a hint when Check is pressed with no text; date input `max` = today; Ctrl/Cmd+Enter submits; on ≤760 px the page scrolls to the results. Also: "Copied." clears after a few seconds; selecting a highlight keeps other open cards open; the badge says "CMC status unavailable" if `/api/status` fails; trace steps 3/5/6 get notes (coins and date resolved); the API log tab shows a call-count chip. New pure helpers in `lib.js` have node tests.
+- [ ] **T3.12** Results hierarchy (UI design review 2026-11-29; Tien approved this change to the prototype layout, §4.16) · owner: claude · deps: T3.2 · V: L1 L2 L5
+  - AC: the headline and a 5-count score strip sit at the top of the results in the main column; at ≤760 px the scorecard and "Reply you can post" come before the claim cards; the wording stays the same.
+- [ ] **T3.13** Mobile header + keyboard focus (UI design review 2026-11-29, Tien: add) · owner: claude · deps: T3.2 · V: L1 L2 L5
+  - AC: at ≤760 px the tagline is hidden and the header isn't sticky (or the badge is compact), so it takes ≤ 2 rows at 390 px; `:focus-visible` rings on highlighted claims, samples, tabs and buttons; the sticky sidebar gets a max height with its own scroll, so the scorecard bottom is reachable on a 768 px tall screen.
+- [ ] **T3.14** Receipt page share polish (UI design review 2026-11-29, Tien: add) · owner: claude · deps: T3.2 · V: L1 L2 L5
+  - AC: `checked_at` formatted through `formatting.py` (same style as the app); a 5-count verdict row under the headline; `og:description` carries the counts; a static `og:image` PNG + `twitter:card`; tests check the formatted time, the score row and the og tags.
 - [ ] **T3.9** Milestone review M3 = **feature freeze** · owner: tien
 
 ## M4 · Submission — Sun 6 → Tue 8 Dec (hard deadline 10 Dec 06:59 Bangkok)
@@ -182,3 +192,4 @@ Legend: `[ ]` todo · `[~]` in progress · `[x]` done · `[!]` blocked (say why)
 - [ ] S1 Browser bookmarklet: select text on any page → open Receipts prefilled.
 - [ ] S2 Claim types: 24h volume, supply, ETF flows.
 - [ ] S3 Public "leaderboard" of checked accounts (needs care, so skip by default).
+- [ ] S4 Move the web UI's inline `style:` strings into classes, then drop `style-src 'unsafe-inline'` from the UI CSP (UI design review 2026-11-29).
