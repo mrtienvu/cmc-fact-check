@@ -14,6 +14,19 @@ export const GUARD_OFF_NOTE = "Demo: the guard layer was switched off for this c
 
 export const VERDICT_ORDER = ["correct", "roughly_right", "outdated", "wrong", "cant_check"];
 
+// Verdict -> the colour tokens in styles.css (--ok / --ok-bg, …).
+const SCORE_COLOR = { correct: "ok", roughly_right: "close", outdated: "old", wrong: "bad", cant_check: "na" };
+
+/** The scorecard's five tiles, in verdict order (T3.12). */
+export function scoreTiles(summary) {
+  return VERDICT_ORDER.map((verdict) => ({
+    verdict,
+    count: summary[verdict] ?? 0,
+    label: VERDICTS[verdict].label,
+    color: SCORE_COLOR[verdict],
+  }));
+}
+
 // Must match Settings.max_text_chars' default (a pytest checks this; the server enforces it).
 export const MAX_TEXT_CHARS = 4000;
 // A check that takes longer than this is aborted in the browser (T3.11).

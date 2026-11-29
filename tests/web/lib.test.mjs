@@ -249,3 +249,21 @@ test("API log chip label and today's UTC date", () => {
   assert.equal(logCountLabel(200, 200), "200+");
   assert.equal(todayUTC(new Date("2026-11-29T23:30:00-05:00")), "2026-11-30");
 });
+
+// ------------------------------------------------------------------ T3.12 results hierarchy
+import { scoreTiles } from "../../web/lib.js";
+
+test("score tiles: the five verdicts in order, with counts, labels and colours", () => {
+  const tiles = scoreTiles({ correct: 1, roughly_right: 0, outdated: 2, wrong: 4, cant_check: 1 });
+  assert.deepEqual(
+    tiles.map((t) => [t.verdict, t.count, t.label, t.color]),
+    [
+      ["correct", 1, "Correct", "ok"],
+      ["roughly_right", 0, "Roughly right", "close"],
+      ["outdated", 2, "True then, outdated now", "old"],
+      ["wrong", 4, "Wrong", "bad"],
+      ["cant_check", 1, "Can't check", "na"],
+    ],
+  );
+  assert.deepEqual(scoreTiles({}).map((t) => t.count), [0, 0, 0, 0, 0]);
+});

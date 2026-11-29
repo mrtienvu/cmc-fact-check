@@ -18,6 +18,7 @@ import {
   fmtTime,
   receiptMarkdown,
   replyText,
+  scoreTiles,
   segments,
   traceStages,
 } from "./lib.js";
@@ -299,7 +300,7 @@ function renderCheck() {
           h("div", { class: "stages", id: "stages" }),
           h("p", { class: "muted trace-note" }, "Only step 2 uses an AI model. Every verdict is computed by plain code from CMC data."),
         ),
-        h("div", { class: "card pad", id: "scoreCard" }),
+        h("div", { class: "card pad reply-side", id: "scoreCard" }),
       ),
     ),
   );
@@ -317,8 +318,7 @@ function paintStages() {
         "div",
         { class: `stage ${s.state}` },
         h("span", { class: "dot" }),
-        `${i + 1}. ${s.label}`,
-        s.note ? h("span", { class: "muted" }, `· ${s.note}`) : null,
+        h("span", { class: "lbl" }, `${i + 1}. ${s.label}`, s.note ? h("span", { class: "note muted" }, s.note) : null),
         h("span", { class: "who" }, s.who),
       ),
     ),
@@ -471,16 +471,23 @@ function paintCheck() {
       h("div", { class: "card empty" }, S.running ? "Checking against CoinMarketCap…" : "Pick a sample above and press ", S.running ? null : h("b", {}, "Check claims"), S.running ? null : ". Then click any highlighted claim."),
     );
   }
+  const replyTitle = () => h("h2", { class: "card-title" }, "Reply you can post");
+  sc.hidden = false;
   if (!R) {
-    sc.replaceChildren(h("h2", { style: "font-size:18px;margin-bottom:6px" }, "Scorecard"), h("p", { class: "muted", style: "margin:0;font-size:13px" }, "Appears after a check."));
+    sc.replaceChildren(replyTitle(), h("p", { class: "muted", style: "margin:0;font-size:13px" }, "Appears after a check."));
     return;
   }
+  // T3.12: the answer first. The scorecard heads the results; the reply sits in the sidebar on
+  // wide screens and right under the scorecard on phones (CSS shows one of the two copies).
+  const scored = R.results.length > 0 && !R.withheld;
   const sample = S.samples.find((s) => s.text === R.text);
   out.replaceChildren(
     h(
       "div",
       { class: "stack" },
       notes(R),
+      scored ? summaryCard(R) : null,
+      scored ? h("div", { class: "card pad stack reply-main", style: "gap:10px" }, replyTitle(), replyBlock(R)) : null,
       h(
         "div",
         { class: "card pad stack", style: "gap:10px" },
@@ -495,40 +502,41 @@ function paintCheck() {
       R.results.length ? h("div", { class: "claims" }, R.results.map((r, i) => claimCard(r, i, R))) : null,
     ),
   );
+  if (scored) sc.replaceChildren(replyTitle(), replyBlock(R));
+  else sc.hidden = true; // withheld or no claims: nothing to reply with
+}
+
+/** The scorecard at the top of the results: the headline and the five verdict tiles. */
+function summaryCard(R) {
+  return h(
+    "div",
+    { class: "card pad stack summary", style: "gap:12px" },
+    h("div", {}, h("span", { class: "muted label" }, "Scorecard"), h("h2", { class: "headline" }, R.headline)),
+    h(
+      "div",
+      { class: "score" },
+      scoreTiles(R.summary).map((t) => h("div", { style: `background:var(--${t.color}-bg);color:var(--${t.color})` }, h("b", {}, t.count), h("span", {}, t.label))),
+    ),
+  );
+}
+
+/** The reply text and the copy / open buttons (rendered once per place it can appear). */
+function replyBlock(R) {
   const origin = window.location.origin;
   const msg = h("span", { class: "muted", role: "status", style: "font-size:12px" });
   const copy = (text) => copyTo(text, msg);
-  const colors = { correct: "ok", roughly_right: "close", outdated: "old", wrong: "bad", cant_check: "na" };
-  sc.replaceChildren(
-    h("h2", { style: "font-size:18px;margin-bottom:10px" }, "Scorecard"),
-    R.withheld
-      ? h("p", { style: "margin:0;color:var(--bad);font-weight:600" }, `Result withheld: ${R.withheld_reason || ""}`)
-      : h(
-          "div",
-          {},
-          h(
-            "div",
-            { class: "score" },
-            VERDICT_ORDER.map((k) => h("div", { style: `background:var(--${colors[k]}-bg);color:var(--${colors[k]})` }, h("b", {}, R.summary[k]), h("span", {}, VERDICTS[k].label))),
-          ),
-          h("p", { style: "margin:12px 0 6px;font-weight:600" }, R.headline),
-          R.results.length
-            ? h(
-                "div",
-                { class: "stack", style: "gap:8px" },
-                h("span", { class: "muted", style: "font-size:12px" }, "Reply you can post (copy):"),
-                h("pre", { class: "json", style: "background:#F6F7F4;color:var(--ink);max-height:220px", id: "reply" }, replyText(R, origin)),
-                h(
-                  "div",
-                  { class: "actions" },
-                  h("button", { type: "button", class: "btn dark small", onclick: () => copy(replyText(R, origin)) }, "Copy reply"),
-                  h("button", { type: "button", class: "btn ghost small", onclick: () => copy(receiptMarkdown(R, origin)) }, "Copy full receipt"),
-                  h("a", { href: `/r/${encodeURIComponent(R.id)}`, target: "_blank", rel: "noopener" }, "Open receipt"),
-                  msg,
-                ),
-              )
-            : null,
-        ),
+  return h(
+    "div",
+    { class: "stack", style: "gap:8px" },
+    h("pre", { class: "json reply" }, replyText(R, origin)),
+    h(
+      "div",
+      { class: "actions" },
+      h("button", { type: "button", class: "btn dark small", onclick: () => copy(replyText(R, origin)) }, "Copy reply"),
+      h("button", { type: "button", class: "btn ghost small", onclick: () => copy(receiptMarkdown(R, origin)) }, "Copy full receipt"),
+      h("a", { href: `/r/${encodeURIComponent(R.id)}`, target: "_blank", rel: "noopener" }, "Open receipt"),
+      msg,
+    ),
   );
 }
 
