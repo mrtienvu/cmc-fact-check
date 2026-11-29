@@ -94,6 +94,7 @@ Set these (leave the rest as in `.env.example`):
 | `REQUIRE_API_KEY` | `true` (REST and `/mcp` callers need an API key; the web page needs none, see 3b) |
 | `API_KEYS` | the `label:hash` entries from 3b, comma-separated |
 | `SESSION_SECRET` | output of `openssl rand -hex 32` (signs the web page's session cookie) |
+| `RECAPTCHA_SITE_KEY` / `RECAPTCHA_SECRET_KEY` | the reCAPTCHA v3 keys from 3c (anti-spam for the web page) |
 
 Copy the values by hand from your local `.env`; don't send the file through chat or email.
 Check that nothing secret is printed: `grep -c "=" .env` shows only a count.
@@ -120,6 +121,23 @@ make api-key LABEL=judges
 - Put only the `judges:3f9a…` line in the host's `API_KEYS`. The server stores hashes, not keys.
 - **Revoke** a key: remove its entry from `API_KEYS`, then `docker compose up -d web`.
 - Each key has its own rate limit (`API_RATE_LIMIT_PER_MIN`); the web page is limited per IP.
+
+### 3c. reCAPTCHA v3 (anti-spam for the web page)
+
+The session cookie stops other sites, not scripts. reCAPTCHA v3 makes each check from the web page
+carry a fresh, invisible Google token, so a script can't spend your credits through the page.
+API-key callers skip it.
+
+1. Open https://www.google.com/recaptcha/admin/create (sign in with a Google account).
+2. Label `Receipts`, type **Score based (v3)**, domains: your domain (e.g.
+   `factcheck.appvibekit.com`) and `localhost`. Submit.
+3. Copy the **site key** into `RECAPTCHA_SITE_KEY` and the **secret key** into
+   `RECAPTCHA_SECRET_KEY` in the host's `.env` (the secret key never goes in git or chat).
+4. `docker compose up -d web`. Check: `curl -s $B/api/status` shows `"recaptcha_site_key": "6L…"`.
+
+Leave both empty to turn it off. `RECAPTCHA_MIN_SCORE` (default `0.5`) is the score a check needs;
+lower it (e.g. `0.3`) if real visitors get "We couldn't confirm this check came from a person". If
+Google can't be reached, checks are allowed (and logged as `reCAPTCHA verify unreachable`).
 
 ## 4. Build the image and run a mock-mode smoke test
 
@@ -284,6 +302,8 @@ curl -s $B/api/status
 curl -s -o /dev/null -w '%{http_code}\n' $B/api/check -H 'content-type: application/json' \
   -d '{"text": "BTC at $90K."}'
 #   401 (no API key: REQUIRE_API_KEY works)
+#   (with reCAPTCHA on, a check from the web page without a token gets 403: open $B and check a
+#   sample instead; it must work with no message)
 
 read -rs RECEIPTS_KEY   # paste a key from step 3b; it isn't echoed or saved in the history
 curl -s $B/api/check -H "Authorization: Bearer $RECEIPTS_KEY" -H 'content-type: application/json' \
@@ -382,6 +402,7 @@ be fetched again on Basic.
 | `/mcp` rejects requests (a 4xx about the Host header) | `BASE_URL` doesn't match the domain you call (DNS-rebinding protection). Fix it in `.env`, `up -d`. |
 | `401 An API key is required` | REST or `/mcp` call without a valid key: send `Authorization: Bearer <key>`; check that its `label:hash` is in `API_KEYS` and that `web` was restarted after the edit (3b). |
 | the web page says "An API key is required" | the page's request didn't look same-origin: `BASE_URL` must be exactly the address in the browser (`https://…`, no path), and nginx must pass the `Origin` header unchanged. |
+| the web page says "We couldn't confirm this check came from a person" on every check | reCAPTCHA refused the token: the domain isn't in the reCAPTCHA admin's list, `BASE_URL`'s host isn't the address in the browser, the keys are swapped, or the key isn't type v3. An ad blocker that blocks google.com/recaptcha gives the same message. Fix and `up -d web` (3c). |
 | every check says "Can't check (plan)" | `CMC_API_KEY` wrong or missing; `/api/status` shows `last_plan_error`. |
 | checks are refused with "credit budget" | the day reached `DAILY_CREDIT_BUDGET`; it resets at 00:00 UTC (step 9). |
 | bot log: `Conflict: terminated by other getUpdates` | a second bot is polling the token; stop the local one. |

@@ -5,7 +5,7 @@ UV ?= uv
 RUN := $(UV) run --quiet
 
 # Modules that must keep 100% branch coverage (CLAUDE.md §4.14). Checked only once they exist.
-GATED := src/receipts/auth.py src/receipts/formatting.py src/receipts/resolve/timing.py src/receipts/extract/validate.py
+GATED := src/receipts/auth.py src/receipts/captcha.py src/receipts/formatting.py src/receipts/resolve/timing.py src/receipts/extract/validate.py
 GATED_DIRS := src/receipts/check
 COV_MIN := 85
 

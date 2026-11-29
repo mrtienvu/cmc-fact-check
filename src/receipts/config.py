@@ -58,6 +58,19 @@ class Settings(BaseSettings):
     session_secret: SecretStr | None = None  # HMAC key for UI sessions; empty = random per start
     session_ttl_min: int = Field(default=120, ge=1)
 
+    # reCAPTCHA v3 (T2.14): on when both keys are set; /api/check without an API key then needs
+    # a token in X-Recaptcha-Token. Keys: google.com/recaptcha/admin (type v3).
+    recaptcha_site_key: str = ""  # public: sent to the browser via /api/status
+    recaptcha_secret_key: SecretStr | None = None
+    recaptcha_min_score: float = Field(default=0.5, ge=0, le=1)
+    recaptcha_timeout_s: float = Field(default=5.0, gt=0)
+
+    @property
+    def recaptcha_enabled(self) -> bool:
+        """True when both reCAPTCHA keys are set."""
+        secret = self.recaptcha_secret_key.get_secret_value() if self.recaptcha_secret_key else ""
+        return bool(self.recaptcha_site_key.strip() and secret.strip())
+
     def tracked_symbol_list(self) -> list[str]:
         """Return `tracked_symbols` as an upper-cased list with blanks removed."""
         return [s.strip().upper() for s in self.tracked_symbols.split(",") if s.strip()]

@@ -131,6 +131,9 @@ Legend: `[ ]` todo · `[~]` in progress · `[x]` done · `[!]` blocked (say why)
   - [x] (c) Telegram reply under 4096 characters (#6)
 - [x] **T2.13** Check that callers of /api/check and /mcp are allowed (Tien, 2026-11-29: "the api calls without apikey, it's not good in security"; plan approved: UI open with a signed session, REST + MCP keyed, hashed keys in `.env`) · owner: claude · V: L1 L2 L5
   - ✔ 2026-11-29: `receipts/auth.py`, `REQUIRE_API_KEY` / `API_KEYS` / `SESSION_SECRET`, `GET /api/session`, `/mcp` 401 without a key, per-key rate limit, `make api-key`. **Tien:** create keys and set the three variables on the host (DEPLOY 3b).
+- [x] **T2.14** reCAPTCHA v3 on the web UI's checks (Tien, 2026-11-29: "prevent spam check claims by using Google recaptcha"; plan approved: v3 invisible, fail open if Google is unreachable) · owner: claude · V: L1 L2 L5
+  - ✔ 2026-11-29: `receipts/captcha.py` (100% branch gate), `RECAPTCHA_SITE_KEY` / `RECAPTCHA_SECRET_KEY` / `RECAPTCHA_MIN_SCORE`, header `X-Recaptcha-Token`, 403 for unkeyed checks without a good token, `/api/status.recaptcha_site_key`, CSP allows Google only when on.
+- [ ] **T2.14b** Create the reCAPTCHA v3 keys (domains `factcheck.appvibekit.com`, `localhost`) and set both on the host, then `docker compose up -d web` (DEPLOY 3c) · owner: tien · deps: T2.14
 - [ ] **T2.9** Milestone review M2 · owner: tien
   - AC: real check from the web API, MCP (LibreChat) and Telegram; eval numbers approved.
 

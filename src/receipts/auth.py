@@ -7,7 +7,8 @@ That command prints the key once; the operator keeps it and adds the hash line t
 UI session: `GET /api/session` sets a short-lived HMAC-signed cookie, `<issued_ts>.<sig>`.
 `/api/check` accepts it only together with a same-origin request. This stops other sites and
 casual scripts from riding on the UI path. It is not authentication: anyone can fetch a token
-the way a browser does, so the per-IP rate limit and the daily credit cap still apply.
+the way a browser does, so the per-IP rate limit and the daily credit cap still apply. With
+reCAPTCHA keys set, each check on that path also needs a v3 token (`receipts.captcha`, T2.14).
 """
 
 from __future__ import annotations

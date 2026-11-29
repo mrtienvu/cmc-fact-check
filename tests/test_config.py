@@ -67,6 +67,15 @@ def test_tracked_symbol_list(
     assert Settings().tracked_symbol_list() == expected
 
 
+@pytest.mark.parametrize(
+    ("site", "secret", "enabled"),
+    [("s", "x", True), ("", "x", False), ("s", "", False), ("s", None, False), (" ", " ", False)],
+)
+def test_recaptcha_enabled_needs_both_keys(site: str, secret: str | None, enabled: bool) -> None:
+    cfg = Settings(recaptcha_site_key=site, recaptcha_secret_key=secret)
+    assert cfg.recaptcha_enabled is enabled
+
+
 def test_get_settings_is_cached() -> None:
     get_settings.cache_clear()
     assert get_settings() is get_settings()

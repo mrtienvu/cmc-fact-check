@@ -98,3 +98,6 @@ td{padding:10px 12px;border-bottom:1px solid var(--line2);vertical-align:top} td
 .calls{display:flex;flex-direction:column;gap:6px;font-size:12px}
 .calls .call{overflow-wrap:anywhere}
 .actions{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+/* reCAPTCHA v3 (T2.14): the badge is hidden; Google's wording sits under the Check button */
+.grecaptcha-badge{visibility:hidden}
+.recaptcha-note{font-size:12px;margin:8px 0 0}

@@ -169,6 +169,11 @@ it uses a short-lived signed session cookie that only works from the page's own 
 keys with `make api-key LABEL=<name>`; only their SHA-256 hashes go into `API_KEYS`
 ([docs/DEPLOY.md](docs/DEPLOY.md), step 3b).
 
+**reCAPTCHA.** The public page also uses invisible reCAPTCHA v3: each check from the page sends a
+fresh token, and the server verifies it with Google before spending credits (no token or a low
+score → `403`). Calls with an API key skip it. It is off unless `RECAPTCHA_SITE_KEY` and
+`RECAPTCHA_SECRET_KEY` are set, so local runs and mock mode don't need it (DEPLOY step 3c).
+
 ```bash
 curl -s https://<your-receipts-host>/api/check -H "Authorization: Bearer $RECEIPTS_KEY" \
   -H 'content-type: application/json' -d '{"text": "BTC at $97K."}'

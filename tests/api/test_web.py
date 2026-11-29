@@ -73,3 +73,16 @@ def test_js_guard_off_note_matches_the_pipeline() -> None:
 
     lib = (Path(__file__).resolve().parents[2] / "web" / "lib.js").read_text("utf-8")
     assert f'GUARD_OFF_NOTE = "{GUARD_OFF_NOTE}";' in lib
+
+
+def test_ui_sends_a_fresh_recaptcha_token_per_check() -> None:
+    """T2.14: the header the server reads, action `check`, and a new token for the 401 retry."""
+    from receipts import captcha
+
+    root = Path(__file__).resolve().parents[2] / "web"
+    app_js = (root / "app.js").read_text("utf-8")
+    assert captcha.HEADER in app_js.lower()
+    assert f'action: "{captcha.ACTION}"' in app_js
+    assert "https://www.google.com/recaptcha/api.js?render=" in app_js
+    assert app_js.count("await checkRequest(") == 2  # first try and the 401 retry
+    assert ".grecaptcha-badge" in (root / "styles.css").read_text("utf-8")  # hidden; note shown

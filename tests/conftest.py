@@ -22,6 +22,8 @@ def _no_live_apis(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     monkeypatch.setenv("REQUIRE_API_KEY", "false")  # access rules are opted into per test
     monkeypatch.setenv("API_KEYS", "")
     monkeypatch.setenv("SESSION_SECRET", "")
+    monkeypatch.setenv("RECAPTCHA_SITE_KEY", "")  # reCAPTCHA is opted into per test (T2.14)
+    monkeypatch.setenv("RECAPTCHA_SECRET_KEY", "")
     monkeypatch.setenv("TOLERANCE_OVERRIDES", "{}")  # .env must not change verdicts in tests
     # recorded LLM outputs (eval/recorded/, written by make eval-live) are for `make eval`
     # only; unit and golden tests stay on the rule extractor unless a test opts in

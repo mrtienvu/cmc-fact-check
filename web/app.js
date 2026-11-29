@@ -18,6 +18,43 @@ import { $, api, copyTo, h, pill } from "./dom.js";
 import { renderConnect, renderLog, renderRules } from "./views.js";
 
 const S = { samples: [], sample: null, text: "", date: "", running: false, receipt: null, error: null, sel: null, status: null, guardOn: true };
+
+// ------------------------------------------------------------------ reCAPTCHA v3 (T2.14)
+// On only when /api/status gives a site key. One fresh token per check (tokens are single-use).
+let recaptcha = null; // { key, ready: Promise } once the script is requested
+
+function loadRecaptcha(key) {
+  const ready = new Promise((resolve, reject) => {
+    const s = document.createElement("script");
+    s.src = `https://www.google.com/recaptcha/api.js?render=${encodeURIComponent(key)}`;
+    s.async = true;
+    s.onload = () => window.grecaptcha.ready(resolve);
+    s.onerror = reject; // blocked (ad blocker, offline): checks go without a token → 403 message
+    document.head.append(s);
+  });
+  ready.catch(() => {});
+  recaptcha = { key, ready };
+}
+
+async function recaptchaToken() {
+  if (!recaptcha) return null;
+  const timeout = new Promise((_, reject) => setTimeout(() => reject(new Error("timeout")), 10000));
+  try {
+    await Promise.race([recaptcha.ready, timeout]);
+    return await Promise.race([window.grecaptcha.execute(recaptcha.key, { action: "check" }), timeout]);
+  } catch {
+    return null;
+  }
+}
+
+/** The POST /api/check request, with a fresh reCAPTCHA token when it is on. */
+async function checkRequest(payload) {
+  const headers = { "Content-Type": "application/json" };
+  const token = await recaptchaToken();
+  if (token) headers["X-Recaptcha-Token"] = token;
+  return { method: "POST", headers, body: JSON.stringify(payload) };
+}
+
 async function runCheck() {
   if (S.running || !S.text.trim()) return;
   S.running = true;
@@ -29,18 +66,13 @@ async function runCheck() {
   const payload = { text: S.text, source: sample ? sample.author : "web" };
   if (S.date) payload.written_at = S.date;
   if (!S.guardOn) payload.guard = false; // only offered when the server has DEMO_TOGGLES on
-  const request = {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(payload),
-  };
   try {
     try {
-      S.receipt = await api("/api/check", request);
+      S.receipt = await api("/api/check", await checkRequest(payload));
     } catch (err) {
       if (err.status !== 401) throw err;
       await api("/api/session"); // the UI session expired or the server restarted: renew once
-      S.receipt = await api("/api/check", request);
+      S.receipt = await api("/api/check", await checkRequest(payload)); // a new token: single-use
     }
   } catch (err) {
     S.error = err.message;
@@ -51,6 +83,20 @@ async function runCheck() {
 }
 
 // ------------------------------------------------------------------ check view
+
+/** Google's required wording when its badge is hidden. */
+function recaptchaNote() {
+  const link = (href, text) => h("a", { href, target: "_blank", rel: "noopener noreferrer" }, text);
+  return h(
+    "p",
+    { class: "muted recaptcha-note" },
+    "This site is protected by reCAPTCHA and the Google ",
+    link("https://policies.google.com/privacy", "Privacy Policy"),
+    " and ",
+    link("https://policies.google.com/terms", "Terms of Service"),
+    " apply.",
+  );
+}
 
 function pickSample(s) {
   S.sample = s.id;
@@ -133,6 +179,7 @@ function renderCheck() {
             guard,
             h("button", { type: "button", class: "btn", id: "go", style: "margin-left:auto", onclick: runCheck }, "Check claims"),
           ),
+          recaptcha ? recaptchaNote() : null,
         ),
         h("div", { id: "out" }),
       ),
@@ -389,6 +436,7 @@ async function start() {
     const status = await api("/api/status");
     S.status = status;
     $("#mockbar").hidden = !status.mock_mode;
+    if (status.recaptcha_site_key) loadRecaptcha(status.recaptcha_site_key);
     const badge = statusBadge(status);
     const el = $("#statusBadge");
     el.textContent = badge.text;

@@ -118,6 +118,7 @@ def test_log_status_samples(client: TestClient) -> None:
         "last_plan_error": None,
         "snapshot_coverage": {"from": None, "to": None},
         "demo_toggles": False,
+        "recaptcha_site_key": None,
     }
     samples = client.get("/api/samples").json()
     assert [s["id"] for s in samples] == ["hype", "ai", "old", "rwa", "inj"]
