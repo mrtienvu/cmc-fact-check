@@ -29,7 +29,9 @@ nav.tabs a[aria-current="page"]{background:var(--accent-soft);color:var(--accent
 .seg button[aria-pressed="true"]{background:var(--ink);color:#fff}
 .toggle{display:inline-flex;align-items:center;gap:8px;font-size:13px;color:var(--ink2);min-height:32px}
 .toggle input{width:18px;height:18px;accent-color:var(--accent)}
-main{padding:24px 0 64px}
+/* space between the header and the page; `main.wrap` because `.wrap{padding:0 24px}` outranks a bare `main` */
+main.wrap{padding-top:28px;padding-bottom:64px}
+@media (max-width:760px){main.wrap{padding-top:20px}}
 .card{background:var(--card);border:1px solid var(--line);border-radius:16px}
 .pad{padding:18px 20px}
 .stack{display:flex;flex-direction:column;gap:16px}

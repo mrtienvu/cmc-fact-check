@@ -172,3 +172,10 @@ def test_phone_header_is_compact_and_not_sticky() -> None:
     assert "nav.tabs{" in phone
     assert "overflow-x:auto" in phone
     assert ".side{" in css[css.index("/* T3.13 sidebar") :]
+
+
+def test_main_keeps_its_space_under_the_header() -> None:
+    """`.wrap{padding:0 24px}` outranks `main{…}`; the top padding must use `main.wrap`."""
+    css = (WEB / "styles.css").read_text("utf-8")
+    assert "main.wrap{padding-top:28px;padding-bottom:64px}" in css
+    assert "\nmain{padding" not in css
