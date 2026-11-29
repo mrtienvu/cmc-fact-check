@@ -13,7 +13,26 @@ from html import escape
 from receipts.formatting import format_date
 from receipts.models import CheckResult, Evidence, Receipt
 
-CSP = "default-src 'none'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'"
+# No scripts; the self-hosted fonts and the favicon (T3.10) come from this origin only.
+CSP = (
+    "default-src 'none'; style-src 'unsafe-inline'; font-src 'self'; img-src 'self' data:; "
+    "base-uri 'none'"
+)
+ICON = '<link rel="icon" href="/favicon.svg" type="image/svg+xml">'
+_LATIN = (
+    "U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,"
+    "U+2000-206F,U+2074,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD"
+)
+# The same @font-face rules as web/styles.css (files in web/fonts/, OFL).
+FONT_FACES = "".join(
+    f"@font-face{{font-family:'{family}';font-style:normal;font-display:swap;"
+    f"font-weight:{weight};src:url('/fonts/{file}') format('woff2');unicode-range:{_LATIN}}}"
+    for family, file, weight in (
+        ("Inter", "inter.woff2", "100 900"),
+        ("Space Grotesk", "space-grotesk.woff2", "300 700"),
+        ("JetBrains Mono", "jetbrains-mono.woff2", "100 800"),
+    )
+)
 VERDICT_LABEL = {
     "correct": ("ok", "✓", "Correct"),
     "roughly_right": ("close", "≈", "Roughly right"),
@@ -36,14 +55,16 @@ TYPE_LABEL = {
     "forecast": "Forecast",
     "other": "Other claim",
 }
-STYLE = """
+STYLE = (
+    FONT_FACES
+    + """
 :root{--bg:#F3F4F1;--card:#fff;--line:#E1E3DE;--ink:#15171A;--ink2:#3A3F46;--muted:#5A616B;
 --accent:#0F6B5C;--ok:#166534;--ok-bg:#DCF3E3;--close:#1E4E8C;--close-bg:#E2ECF9;--old:#8A4B08;
 --old-bg:#FDF0D9;--bad:#991B1B;--bad-bg:#FDE4E4;--na:#4B5563;--na-bg:#ECEEF1;
---mono:ui-monospace,'JetBrains Mono',monospace}
+--mono:'JetBrains Mono',ui-monospace,monospace}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);
 font:15px/22px Inter,system-ui,sans-serif}main{max-width:820px;margin:0 auto;padding:24px 16px 64px}
-h1{font-size:22px;line-height:30px;margin:0 0 6px}
+h1{font-family:'Space Grotesk',Inter,sans-serif;font-size:22px;line-height:30px;margin:0 0 6px}
 .muted{color:var(--muted)}.mono{font-family:var(--mono)}
 .card{background:var(--card);border:1px solid var(--line);border-radius:16px;
 padding:16px 18px;margin:14px 0}
@@ -59,6 +80,7 @@ summary{cursor:pointer;display:flex;flex-wrap:wrap;gap:6px 10px;align-items:cent
 .cmp{display:flex;flex-wrap:wrap;gap:4px 16px;width:100%;font-size:13px;color:var(--ink2)}
 .call{font-size:12px;overflow-wrap:anywhere;margin:6px 0 0}ul{margin:6px 0 0;padding-left:20px}
 """
+)
 
 
 def _e(value: object) -> str:
@@ -125,6 +147,7 @@ def render_receipt(receipt: Receipt, base_url: str) -> str:
     return f"""<!doctype html>
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+{ICON}
 <title>Receipt: {_e(receipt.headline)}</title>
 <meta property="og:title" content="{_e(receipt.headline)}">
 <meta property="og:description" content="Crypto claims checked against CoinMarketCap data.">
@@ -149,8 +172,9 @@ computed by plain code from CoinMarketCap data.</p></section>
 def not_found_page() -> str:
     """The 404 page for an unknown receipt id."""
     return (
-        '<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Receipt not found'
-        f"</title><style>{STYLE}</style></head><body><main><h1>No receipt with this id.</h1>"
+        '<!doctype html><html lang="en"><head><meta charset="utf-8">'
+        f"{ICON}<title>Receipt not found</title><style>{STYLE}</style></head>"
+        "<body><main><h1>No receipt with this id.</h1>"
         '<p class="muted">The link may be mistyped, or the receipt was removed.</p></main>'
         "</body></html>"
     )

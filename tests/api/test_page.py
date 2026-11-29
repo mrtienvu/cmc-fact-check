@@ -118,3 +118,17 @@ def test_llm_extraction_and_dropped_claims_are_shown(client: TestClient) -> None
     assert "fell back" not in html
     assert "“&lt;i&gt;x&lt;/i&gt;”: duplicate" in html
     assert 'content="https://h/r/' in html
+
+
+def test_page_uses_the_self_hosted_fonts_and_favicon(client: TestClient) -> None:
+    """T3.10: same fonts and icon as the app; the CSP allows them but still no scripts."""
+    rid = check(client, "BTC at 97K.")["id"]
+    for path in (f"/r/{rid}", "/r/r_nope"):
+        resp = client.get(path)
+        csp = resp.headers["content-security-policy"]
+        assert "font-src 'self'" in csp
+        assert "img-src 'self' data:" in csp
+        assert "script-src" not in csp
+        assert "default-src 'none'" in csp
+        assert "url('/fonts/inter.woff2')" in resp.text
+        assert '<link rel="icon" href="/favicon.svg" type="image/svg+xml">' in resp.text

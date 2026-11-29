@@ -94,3 +94,44 @@ def test_ui_does_not_send_a_check_without_a_recaptcha_token() -> None:
     assert "RECAPTCHA_BLOCKED" in app_js
     assert "Allow google.com/recaptcha" in app_js
     assert app_js.count("clearTimeout(") >= 1  # one timer per wait, cleared
+
+
+# ------------------------------------------------------------------ T3.10 fonts + favicon
+
+WEB = Path(__file__).resolve().parents[2] / "web"
+FONTS = {
+    "Inter": "inter.woff2",
+    "Space Grotesk": "space-grotesk.woff2",
+    "JetBrains Mono": "jetbrains-mono.woff2",
+}
+
+
+def test_brand_fonts_are_self_hosted_with_their_licences() -> None:
+    css = (WEB / "styles.css").read_text("utf-8")
+    for family, file in FONTS.items():
+        assert (WEB / "fonts" / file).stat().st_size > 5000, file
+        assert f"font-family:'{family}'" in css, family
+        assert f"url('/fonts/{file}') format('woff2')" in css, file
+    assert css.count("font-display:swap") == len(FONTS)
+    licences = sorted(p.name for p in (WEB / "fonts").glob("*.txt"))
+    assert len(licences) == len(FONTS)
+    for name in licences:
+        assert "SIL Open Font License" in (WEB / "fonts" / name).read_text("utf-8")
+
+
+def test_no_external_font_or_asset_hosts_in_the_ui() -> None:
+    for path in [*WEB.glob("*.html"), *WEB.glob("*.css")]:
+        text = path.read_text("utf-8")
+        for host in ("fonts.googleapis.com", "fonts.gstatic.com", "cdn.jsdelivr.net"):
+            assert host not in text, (path.name, host)
+
+
+def test_fonts_and_favicon_are_served(client: TestClient) -> None:
+    for file in FONTS.values():
+        resp = client.get(f"/fonts/{file}")
+        assert resp.status_code == 200, file
+        assert resp.headers["content-type"] == "font/woff2", file
+    icon = client.get("/favicon.svg")
+    assert icon.status_code == 200
+    assert icon.headers["content-type"].startswith("image/svg+xml")
+    assert '<link rel="icon" href="/favicon.svg" type="image/svg+xml">' in client.get("/").text
