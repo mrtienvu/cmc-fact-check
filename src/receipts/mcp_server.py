@@ -104,12 +104,18 @@ def http_security(base_url: str) -> TransportSecuritySettings:
 RATE_LIMITED = "Too many checks; try again in a minute."
 
 
-def client_ip(ctx: Context[Any, Any]) -> str | None:
-    """The caller's IP when the tool is called over HTTP (None over stdio)."""
+def caller_key(ctx: Context[Any, Any]) -> str | None:
+    """The caller's rate-limit bucket over HTTP: `key:<label>` for an API key, else the IP.
+
+    None over stdio. The web app's /mcp middleware puts a valid key's label on request.state.
+    """
     try:
         request = ctx.request_context.request
     except ValueError:  # no request context (direct call)
         return None
+    label = getattr(getattr(request, "state", None), "api_key_label", None)
+    if isinstance(label, str):
+        return f"key:{label}"
     client = getattr(request, "client", None)
     host = getattr(client, "host", None)
     return host if isinstance(host, str) else None
@@ -118,8 +124,8 @@ def client_ip(ctx: Context[Any, Any]) -> str | None:
 def build_server(checker: Checker, allow: Callable[[str], bool] | None = None) -> MCPServer:
     """The MCP server with its one tool.
 
-    `allow(ip)` is the web app's per-IP rate limit; it applies to HTTP calls of the tool
-    (stdio is local and unlimited). Listing tools is free and never counted.
+    `allow(key)` is the web app's rate limit (per API key, else per IP); it applies to HTTP
+    calls of the tool (stdio is local and unlimited). Listing tools is free and never counted.
     """
     server = MCPServer(
         name="receipts",
@@ -130,8 +136,8 @@ def build_server(checker: Checker, allow: Callable[[str], bool] | None = None) -
     async def check_claims(
         text: str, ctx: Context[Any, Any], written_at: str | None = None
     ) -> dict[str, Any]:
-        ip = client_ip(ctx)
-        if allow is not None and ip is not None and not allow(ip):
+        key = caller_key(ctx)
+        if allow is not None and key is not None and not allow(key):
             raise ToolError(RATE_LIMITED)
         try:
             day = date.fromisoformat(written_at) if written_at else None

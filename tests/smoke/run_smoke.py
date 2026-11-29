@@ -4,6 +4,8 @@ No keys and no live calls: MOCK_MODE serves frozen CMC fixtures, and the LLM is 
 recordings (else rules). A temp DB is used so data/ is never touched. The MCP tool is called
 with the real SDK client over HTTP (/mcp) and over stdio (`receipts.mcp_server`). The bot's
 handler gets a fake private-chat update (a real python-telegram-bot object; nothing is sent).
+The app runs with REQUIRE_API_KEY=true and a throwaway key (T2.13): no key → 401, the UI session
+and the key both work, over REST and MCP.
 """
 
 from __future__ import annotations
@@ -20,6 +22,9 @@ from pathlib import Path
 
 import httpx
 from mcp import Client, StdioServerParameters
+from mcp.client.streamable_http import create_mcp_http_client, streamable_http_client
+
+from receipts import auth
 
 MCP_TEXT = "BTC at 97K and ETH at 3.4K."
 MCP_HEADLINE = "Holds up: 2 of 2 claims check out."
@@ -51,8 +56,12 @@ def check(cond: bool, what: str) -> None:
     print(f"smoke: ok  {what}")
 
 
-async def mcp_headline(server: str | StdioServerParameters) -> str:
-    async with Client(server) as client:
+async def mcp_headline(server: str | StdioServerParameters, key: str | None = None) -> str:
+    target: object = server
+    if isinstance(server, str) and key:
+        http = create_mcp_http_client(headers={"Authorization": f"Bearer {key}"})
+        target = streamable_http_client(server, http_client=http)
+    async with Client(target) as client:  # type: ignore[arg-type]
         result = await client.call_tool("check_claims", {"text": MCP_TEXT})
     headline: str = json.loads(result.content[0].text)["headline"]
     return headline
@@ -61,6 +70,7 @@ async def mcp_headline(server: str | StdioServerParameters) -> str:
 def main() -> int:
     port = free_port()
     base = f"http://127.0.0.1:{port}"
+    key = auth.new_key()  # throwaway, lives only in this process and the child's environment
     with tempfile.TemporaryDirectory() as tmp:
         child_vars = os.environ | {
             "MOCK_MODE": "true",
@@ -68,6 +78,10 @@ def main() -> int:
             "DB_PATH": str(Path(tmp) / "smoke.db"),
             "CMC_API_KEY": "",
             "LLM_API_KEY": "",
+            "BASE_URL": base,
+            "REQUIRE_API_KEY": "true",
+            "API_KEYS": f"smoke:{auth.hash_key(key)}",
+            "SESSION_SECRET": "",
         }
         cmd = [sys.executable, "-m", "uvicorn", "receipts.api.app:create_app", "--factory"]
         proc = subprocess.Popen(
@@ -82,8 +96,16 @@ def main() -> int:
             check(status["mock_mode"] is True, "/api/status says MOCK_MODE")
             samples = httpx.get(f"{base}/api/samples").json()
             check(len(samples) == 5, "/api/samples has the 5 demo samples")
-            resp = httpx.post(f"{base}/api/check", json={"text": samples[1]["text"]}, timeout=30)
-            check(resp.status_code == 200, "POST /api/check → 200")
+            body = {"text": samples[1]["text"]}
+            anon = httpx.post(f"{base}/api/check", json=body)
+            check(anon.status_code == 401, "POST /api/check without a key or session → 401")
+            with httpx.Client(base_url=base, timeout=30) as ui:  # the web page's path
+                check(ui.get("/api/session").status_code == 204, "/api/session sets the cookie")
+                resp = ui.post("/api/check", json=body, headers={"Origin": base})
+            check(resp.status_code == 200, "POST /api/check with the UI session → 200")
+            bearer = {"Authorization": f"Bearer {key}"}
+            keyed = httpx.post(f"{base}/api/check", json=body, headers=bearer, timeout=30)
+            check(keyed.status_code == 200, "POST /api/check with an API key → 200")
             receipt = resp.json()
             check(receipt["headline"] == "Mixed: 5 of 6 check out, 1 wrong.", "AI sample headline")
             rid = receipt["id"]
@@ -91,10 +113,11 @@ def main() -> int:
             page = httpx.get(f"{base}/r/{rid}")
             check(page.status_code == 200 and receipt["headline"] in page.text, "/r/{id} page")
             check(len(httpx.get(f"{base}/api/log?limit=5").json()) >= 1, "/api/log has calls")
-            bad = httpx.post(f"{base}/api/check", json={"text": ""})
+            bad = httpx.post(f"{base}/api/check", json={"text": ""}, headers={"X-API-Key": key})
             check(bad.status_code == 422, "empty text → 422")
-            over_http = asyncio.run(mcp_headline(f"{base}/mcp"))
-            check(over_http == MCP_HEADLINE, "MCP check_claims over HTTP (/mcp)")
+            check(httpx.post(f"{base}/mcp", json={}).status_code == 401, "/mcp without a key → 401")
+            over_http = asyncio.run(mcp_headline(f"{base}/mcp", key))
+            check(over_http == MCP_HEADLINE, "MCP check_claims over HTTP (/mcp, with a key)")
             stdio = StdioServerParameters(
                 command=sys.executable, args=["-m", "receipts.mcp_server"], env=child_vars
             )

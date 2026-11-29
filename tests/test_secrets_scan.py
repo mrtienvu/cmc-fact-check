@@ -12,6 +12,7 @@ FAKE_UUID = "12345678-abcd-4ef0-9abc-" + "0123456789ab"
 FAKE_SK = "sk-" + "A1b2" * 6
 FAKE_TG = "1234567890" + ":" + "A" * 35
 FAKE_BEARER = "Bearer " + "x" * 24
+FAKE_RK = "rk_" + "Ab9-" * 11
 
 
 def git_repo(tmp_path: Path) -> Path:
@@ -27,6 +28,8 @@ def git_repo(tmp_path: Path) -> Path:
         (f"token {FAKE_SK}", "openai_style_key"),
         (f"bot={FAKE_TG}", "telegram_bot_token"),
         (f"Authorization: {FAKE_BEARER}", "bearer_token"),
+        (f"X-API-Key: {FAKE_RK}", "receipts_api_key"),
+        ("SESSION_SECRET=" + "e" * 20, "secret_assignment"),
         ("CMC_API_KEY=" + "q" * 12, "secret_assignment"),
         ('"X-CMC_PRO_API_KEY": "' + "z" * 10 + '"', "secret_assignment"),
     ],
@@ -43,6 +46,8 @@ def test_each_pattern_detects(line: str, kind: str) -> None:
         "header X-CMC_PRO_API_KEY: <your key>",
         "sha256 " + "a" * 64,  # lockfile hash, longer than 32 hex
         "sk-short",
+        "prefix rk_ only and rk_short",
+        "SESSION_SECRET=",
         "Bearer ",
         "pattern \\d{8,10}:[A-Za-z0-9_-]{35}",
         "price 97000.12 at 2026-11-22",

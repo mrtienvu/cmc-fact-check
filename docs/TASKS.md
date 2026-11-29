@@ -129,6 +129,8 @@ Legend: `[ ]` todo · `[~]` in progress · `[x]` done · `[!]` blocked (say why)
   - [x] (a) `/mcp` `check_claims` shares the per-IP rate limit; X-Forwarded-For trusted only from private addresses; idle limiter keys pruned
   - [x] (b) Basic-window edges (#4), duplicate-span clause (#5), year rollover (#3), shared-ticker note (#7)
   - [x] (c) Telegram reply under 4096 characters (#6)
+- [x] **T2.13** Check that callers of /api/check and /mcp are allowed (Tien, 2026-11-29: "the api calls without apikey, it's not good in security"; plan approved: UI open with a signed session, REST + MCP keyed, hashed keys in `.env`) · owner: claude · V: L1 L2 L5
+  - ✔ 2026-11-29: `receipts/auth.py`, `REQUIRE_API_KEY` / `API_KEYS` / `SESSION_SECRET`, `GET /api/session`, `/mcp` 401 without a key, per-key rate limit, `make api-key`. **Tien:** create keys and set the three variables on the host (DEPLOY 3b).
 - [ ] **T2.9** Milestone review M2 · owner: tien
   - AC: real check from the web API, MCP (LibreChat) and Telegram; eval numbers approved.
 

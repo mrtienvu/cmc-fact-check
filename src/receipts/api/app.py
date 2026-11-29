@@ -1,13 +1,17 @@
 """FastAPI app (SPEC §8 REST): check a text, fetch receipts, the CMC call log, status, samples.
 
 One Pipeline per app (it shares the CMC cache); receipts are stored in SQLite by the pipeline.
-Bad input → 422, unknown receipt → 404, more than API_RATE_LIMIT_PER_MIN checks per IP → 429.
+Bad input → 422, unknown receipt → 404, more than API_RATE_LIMIT_PER_MIN checks per IP (or per
+API key) → 429. With REQUIRE_API_KEY=true, /api/check needs an API key or the UI session, and /mcp
+needs an API key; otherwise 401 (T2.13, see `receipts.auth`).
 Run with `make run` (respects MOCK_MODE).
 """
 
 from __future__ import annotations
 
 import json
+import secrets
+import time
 from collections.abc import AsyncIterator, Awaitable, Callable
 from contextlib import asynccontextmanager
 from datetime import date
@@ -16,11 +20,11 @@ from pathlib import Path
 from typing import Any
 
 from fastapi import FastAPI, HTTPException, Query, Request, Response
-from fastapi.responses import HTMLResponse
+from fastapi.responses import HTMLResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, ConfigDict, Field
 
-from receipts import mcp_server
+from receipts import auth, mcp_server
 from receipts.api.page import CSP, not_found_page, render_receipt
 from receipts.api.rules import rules_table
 from receipts.check.pipeline import DailyBudgetReached, Pipeline
@@ -36,6 +40,7 @@ UI_CSP = (
     "img-src 'self' data:; connect-src 'self'; base-uri 'none'; form-action 'self'; "
     "frame-ancestors 'none'"
 )
+NEED_KEY = "An API key is required: send Authorization: Bearer <key>."
 
 
 class CheckRequest(BaseModel):
@@ -60,6 +65,30 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     """Build the app; the DB, CMC client and pipeline live for the app's lifetime."""
     cfg = settings or Settings()
     limiter = RateLimiter(cfg.api_rate_limit_per_min)
+    keys = auth.parse_keys(cfg.api_keys.get_secret_value() if cfg.api_keys else "")
+    secret = cfg.session_secret.get_secret_value().encode() if cfg.session_secret else b""
+    secret = secret or secrets.token_bytes(32)  # unset: a restart only renews UI sessions
+    ttl_s = cfg.session_ttl_min * 60
+
+    def key_of(request: Request) -> str | None:
+        """The label of a valid API key sent with the request, if any."""
+        return auth.key_label(auth.presented_key(request.headers), keys)
+
+    def caller(request: Request) -> str:
+        """The rate-limit bucket of an allowed caller of /api/check; 401 if not allowed."""
+        label = key_of(request)
+        if label is not None:
+            return f"key:{label}"
+        ip = request.client.host if request.client else "unknown"
+        if not cfg.require_api_key:
+            return ip
+        cookie = request.cookies.get(auth.SESSION_COOKIE)
+        if auth.valid_session(cookie, secret, time.time(), ttl_s) and auth.same_origin(
+            request.headers, cfg.base_url
+        ):
+            return ip
+        raise HTTPException(401, NEED_KEY, headers={"WWW-Authenticate": "Bearer"})
+
     samples = load_samples()
     mcp = mcp_server.build_server(
         mcp_server.Checker(cfg, shared=lambda: app.state.pipeline), allow=limiter.allow
@@ -89,8 +118,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     @app.post("/api/check")
     async def check(body: CheckRequest, request: Request) -> Receipt:
-        ip = request.client.host if request.client else "unknown"
-        if not limiter.allow(ip):
+        if not limiter.allow(caller(request)):
             raise HTTPException(429, mcp_server.RATE_LIMITED)
         if not body.guard and not cfg.demo_toggles:
             raise HTTPException(422, "guard can only be switched off when DEMO_TOGGLES=true.")
@@ -101,6 +129,21 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             raise HTTPException(429, str(exc)) from exc
         except ValueError as exc:  # empty, too long, written_at in the future
             raise HTTPException(422, str(exc)) from exc
+
+    @app.get("/api/session", status_code=204)
+    async def session() -> Response:
+        """Give the web UI a short-lived signed session cookie (see `receipts.auth`)."""
+        resp = Response(status_code=204)
+        resp.set_cookie(
+            auth.SESSION_COOKIE,
+            auth.issue_session(secret, time.time()),
+            max_age=ttl_s,
+            path="/",
+            secure=cfg.base_url.startswith("https://"),
+            httponly=True,
+            samesite="strict",
+        )
+        return resp
 
     @app.get("/api/receipts/{receipt_id}")
     async def get_receipt(receipt_id: str, request: Request) -> Receipt:
@@ -149,6 +192,20 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         response.headers.setdefault("Content-Security-Policy", UI_CSP)  # /r/{id} sets its own
         response.headers.setdefault("X-Content-Type-Options", "nosniff")
         return response
+
+    @app.middleware("http")
+    async def mcp_access(
+        request: Request, call_next: Callable[[Request], Awaitable[Response]]
+    ) -> Response:
+        """/mcp: a valid API key's label goes to the tool (its rate-limit bucket); none → 401."""
+        if request.url.path == "/mcp" or request.url.path.startswith("/mcp/"):
+            label = key_of(request)
+            if label is not None:
+                request.state.api_key_label = label
+            elif cfg.require_api_key:
+                headers = {"WWW-Authenticate": "Bearer"}
+                return JSONResponse({"detail": NEED_KEY}, status_code=401, headers=headers)
+        return await call_next(request)
 
     if WEB_DIR.is_dir():  # mounted last, so every API route above wins
         app.mount("/", StaticFiles(directory=WEB_DIR, html=True), name="web")

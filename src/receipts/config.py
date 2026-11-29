@@ -51,6 +51,13 @@ class Settings(BaseSettings):
     daily_credit_budget: int = Field(default=450, ge=0)
     bot_rate_limit_per_min: int = Field(default=10, ge=1)
 
+    # Access (T2.13): with REQUIRE_API_KEY=true, POST /api/check and /mcp need an API key
+    # (Authorization: Bearer <key>) or, for /api/check only, the web UI's session cookie.
+    require_api_key: bool = False
+    api_keys: SecretStr | None = None  # label:sha256hex,...  (`make api-key LABEL=x`)
+    session_secret: SecretStr | None = None  # HMAC key for UI sessions; empty = random per start
+    session_ttl_min: int = Field(default=120, ge=1)
+
     def tracked_symbol_list(self) -> list[str]:
         """Return `tracked_symbols` as an upper-cased list with blanks removed."""
         return [s.strip().upper() for s in self.tracked_symbols.split(",") if s.strip()]

@@ -131,10 +131,10 @@ async def test_daily_budget_reached_is_a_tool_error(
     await checker.aclose()
 
 
-def test_client_ip_outside_a_request_is_none() -> None:
+def test_caller_key_outside_a_request_is_none() -> None:
     from mcp.server.mcpserver import Context
 
-    assert m.client_ip(Context()) is None
+    assert m.caller_key(Context()) is None
 
 
 async def test_rate_limit_applies_only_to_http_callers(tmp_path: Path) -> None:

@@ -161,6 +161,19 @@ curl -s localhost:8000/api/check -H 'content-type: application/json' \
   -d '{"text": "BTC at $97K and ETH at $3,450.", "written_at": "2026-11-22"}'
 ```
 
+**API keys.** The public deploy runs with `REQUIRE_API_KEY=true`. There, REST and `/mcp` callers
+send `Authorization: Bearer <key>` (or `X-API-Key: <key>`), and calls without a valid key get
+`401`. Ask the maintainer for a key (judges: see the submission form). The web page needs no key:
+it uses a short-lived signed session cookie that only works from the page's own origin. Locally,
+`REQUIRE_API_KEY=false` is the default, so the examples here work without a key. Operators create
+keys with `make api-key LABEL=<name>`; only their SHA-256 hashes go into `API_KEYS`
+([docs/DEPLOY.md](docs/DEPLOY.md), step 3b).
+
+```bash
+curl -s https://<your-receipts-host>/api/check -H "Authorization: Bearer $RECEIPTS_KEY" \
+  -H 'content-type: application/json' -d '{"text": "BTC at $97K."}'
+```
+
 `GET /api/receipts/{id}` returns a stored receipt; `/r/{id}` is its public page. Also
 `/api/log`, `/api/status` (plan, last plan error, snapshot coverage) and `/api/rules`.
 
@@ -177,7 +190,12 @@ mcpServers:
   receipts:
     type: streamable-http
     url: "https://<your-receipts-host>/mcp"
+    headers:
+      Authorization: "Bearer ${RECEIPTS_KEY}"   # needed when the server has REQUIRE_API_KEY=true
 ```
+
+Claude Code can use the hosted server too:
+`claude mcp add --transport http receipts https://<your-receipts-host>/mcp --header "Authorization: Bearer $RECEIPTS_KEY"`.
 
 Set `BASE_URL=https://<your-receipts-host>` on the server: `/mcp` only accepts requests whose
 Host header is localhost or the host in `BASE_URL` (DNS-rebinding protection).

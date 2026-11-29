@@ -25,14 +25,16 @@ export function pill(verdict) {
   return h("span", { class: `v ${v.cls}` }, h("i", { "aria-hidden": "true" }, v.icon), v.label);
 }
 
-/** GET/POST JSON; throws an Error with a readable message on a non-2xx answer. */
+/** GET/POST JSON; throws an Error (with `.status`) and a readable message on a non-2xx answer. */
 export async function api(path, options) {
   const resp = await fetch(path, options);
   const body = await resp.json().catch(() => ({}));
   if (!resp.ok) {
     // the server's own words when it gives them (rate limit, daily credit budget, bad input)
-    if (typeof body.detail === "string") throw new Error(body.detail);
-    throw new Error(resp.status === 429 ? "Too many checks; try again in a minute." : "The request was rejected.");
+    const fallback = resp.status === 429 ? "Too many checks; try again in a minute." : "The request was rejected.";
+    const err = new Error(typeof body.detail === "string" ? body.detail : fallback);
+    err.status = resp.status;
+    throw err;
   }
   return body;
 }

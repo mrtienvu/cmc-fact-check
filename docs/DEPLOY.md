@@ -91,9 +91,35 @@ Set these (leave the rest as in `.env.example`):
 | `DAILY_CREDIT_BUDGET` | `450` (**keep it at 450 or lower for all of December**, see step 9) |
 | `SNAPSHOT_INTERVAL_MIN` | `60` |
 | `DEMO_TOGGLES` | `false` |
+| `REQUIRE_API_KEY` | `true` (REST and `/mcp` callers need an API key; the web page needs none, see 3b) |
+| `API_KEYS` | the `label:hash` entries from 3b, comma-separated |
+| `SESSION_SECRET` | output of `openssl rand -hex 32` (signs the web page's session cookie) |
 
 Copy the values by hand from your local `.env`; don't send the file through chat or email.
 Check that nothing secret is printed: `grep -c "=" .env` shows only a count.
+
+### 3b. API keys (who may call the REST API and `/mcp`)
+
+With `REQUIRE_API_KEY=true`, `POST /api/check` and `/mcp` answer `401` unless the caller sends
+`Authorization: Bearer <key>` (or `X-API-Key: <key>`). The web page doesn't need a key: it gets a
+short-lived signed cookie from `/api/session`, which is accepted only on requests from the page's
+own origin. Read-only routes (`/r/{id}`, `/api/receipts/{id}`, `/api/status`, `/api/log`, …)
+stay open.
+
+Create one key per caller **on your own machine** (any clone of the repo works):
+
+```bash
+make api-key LABEL=judges
+#   API key (shown once; give it to the caller, keep it out of git): rk_…
+#   Add this entry to API_KEYS in the server's .env (comma-separate several):
+#   judges:3f9a…
+```
+
+- Give the `rk_…` key to that caller privately (for the judges: the submission form, never
+  the public README). It can't be shown again; if it's lost, make a new one.
+- Put only the `judges:3f9a…` line in the host's `API_KEYS`. The server stores hashes, not keys.
+- **Revoke** a key: remove its entry from `API_KEYS`, then `docker compose up -d web`.
+- Each key has its own rate limit (`API_RATE_LIMIT_PER_MIN`); the web page is limited per IP.
 
 ## 4. Build the image and run a mock-mode smoke test
 
@@ -255,7 +281,12 @@ curl -s $B/api/status
 #   "snapshot_coverage": {"from": "2013-04-28...", "to": "<today>..."}
 #   ("from" = the oldest saved data; it stays at today until step 5 is done)
 
-curl -s $B/api/check -H 'content-type: application/json' \
+curl -s -o /dev/null -w '%{http_code}\n' $B/api/check -H 'content-type: application/json' \
+  -d '{"text": "BTC at $90K."}'
+#   401 (no API key: REQUIRE_API_KEY works)
+
+read -rs RECEIPTS_KEY   # paste a key from step 3b; it isn't echoed or saved in the history
+curl -s $B/api/check -H "Authorization: Bearer $RECEIPTS_KEY" -H 'content-type: application/json' \
   -d '{"text": "BTC was at $73K on that day.", "written_at": "2024-03-14"}' | head -c 600
 #   answered from the saved 2024 history (evidence "served_from": "snapshot")
 
@@ -268,7 +299,8 @@ docker compose logs --tail 5 snapshot
 Then, by hand:
 - Open `$B` in a browser and check one of the samples.
 - Send `/start` and one claim to the Telegram bot.
-- MCP: point the MCP Inspector or LibreChat at `$B/mcp` (README, "From an AI agent").
+- MCP: point the MCP Inspector or LibreChat at `$B/mcp` with the header
+  `Authorization: Bearer <key>` (README, "From an AI agent"). Without it you get 401.
 - Send me the public URL: T3.6 (post-deploy smoke) and the README's demo link need it.
 
 ## 9. Credits until the plan ends
@@ -348,6 +380,8 @@ be fetched again on Basic.
 |---|---|
 | `web` never becomes healthy | `docker compose logs web`. Usually a typo in `.env`. |
 | `/mcp` rejects requests (a 4xx about the Host header) | `BASE_URL` doesn't match the domain you call (DNS-rebinding protection). Fix it in `.env`, `up -d`. |
+| `401 An API key is required` | REST or `/mcp` call without a valid key: send `Authorization: Bearer <key>`; check that its `label:hash` is in `API_KEYS` and that `web` was restarted after the edit (3b). |
+| the web page says "An API key is required" | the page's request didn't look same-origin: `BASE_URL` must be exactly the address in the browser (`https://…`, no path), and nginx must pass the `Origin` header unchanged. |
 | every check says "Can't check (plan)" | `CMC_API_KEY` wrong or missing; `/api/status` shows `last_plan_error`. |
 | checks are refused with "credit budget" | the day reached `DAILY_CREDIT_BUDGET`; it resets at 00:00 UTC (step 9). |
 | bot log: `Conflict: terminated by other getUpdates` | a second bot is polling the token; stop the local one. |

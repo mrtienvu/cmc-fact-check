@@ -5,7 +5,7 @@ UV ?= uv
 RUN := $(UV) run --quiet
 
 # Modules that must keep 100% branch coverage (CLAUDE.md §4.14). Checked only once they exist.
-GATED := src/receipts/formatting.py src/receipts/resolve/timing.py src/receipts/extract/validate.py
+GATED := src/receipts/auth.py src/receipts/formatting.py src/receipts/resolve/timing.py src/receipts/extract/validate.py
 GATED_DIRS := src/receipts/check
 COV_MIN := 85
 
@@ -15,7 +15,7 @@ define live_guard
 endef
 
 .PHONY: help install lint format test golden eval eval-report smoke verify-fast verify \
-        run bot mcp mcp-http snapshot probe harvest harvest-plan eval-live secrets-check install-hooks fixtures-freeze fixtures-freeze-real fixtures-freeze-real-daily fixtures-freeze-real-global \
+        run bot mcp mcp-http api-key snapshot probe harvest harvest-plan eval-live secrets-check install-hooks fixtures-freeze fixtures-freeze-real fixtures-freeze-real-daily fixtures-freeze-real-global \
         coverage-gates
 
 help: ## List targets
@@ -123,6 +123,10 @@ eval-live: ## LIVE: eval with the real LLM (SPLIT=dev, MAX_CALLS=70; CMC stays f
 	$(RUN) python eval/run_eval.py --live --split $(or $(SPLIT),dev) --max-calls $(or $(MAX_CALLS),70)
 
 # ------------------------------------------------------------------ safety
+api-key: ## Create an API key for REST/MCP callers: make api-key LABEL=judges (prints it once)
+	@test -n "$(LABEL)" || { echo 'usage: make api-key LABEL=<name>'; exit 2; }
+	@$(RUN) python -m receipts.auth new "$(LABEL)"
+
 secrets-check: ## Scan tracked + untracked (non-ignored) files for secrets (values never printed)
 	@$(RUN) python -m receipts.secrets_scan .
 

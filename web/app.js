@@ -29,12 +29,19 @@ async function runCheck() {
   const payload = { text: S.text, source: sample ? sample.author : "web" };
   if (S.date) payload.written_at = S.date;
   if (!S.guardOn) payload.guard = false; // only offered when the server has DEMO_TOGGLES on
+  const request = {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload),
+  };
   try {
-    S.receipt = await api("/api/check", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(payload),
-    });
+    try {
+      S.receipt = await api("/api/check", request);
+    } catch (err) {
+      if (err.status !== 401) throw err;
+      await api("/api/session"); // the UI session expired or the server restarted: renew once
+      S.receipt = await api("/api/check", request);
+    }
   } catch (err) {
     S.error = err.message;
   } finally {
@@ -376,6 +383,8 @@ function route() {
 }
 
 async function start() {
+  // the signed session cookie that lets this page call /api/check without an API key
+  api("/api/session").catch(() => {});
   try {
     const status = await api("/api/status");
     S.status = status;

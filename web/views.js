@@ -103,7 +103,9 @@ export async function renderRules() {
 
 export function snippets(origin) {
   return {
-    rest: `curl -s ${origin}/api/check -H 'content-type: application/json' -d '{
+    rest: `# RECEIPTS_KEY: an API key from the maintainer (this page itself needs none)
+curl -s ${origin}/api/check -H "Authorization: Bearer $RECEIPTS_KEY" \\
+  -H 'content-type: application/json' -d '{
   "text": "BTC is ripping! Up 15% this week and sitting at $97K.",
   "written_at": "2026-11-22",
   "source": "x.com/moonmaxi_/status/123"
@@ -127,6 +129,8 @@ mcpServers:
   receipts:
     type: streamable-http
     url: "${origin}/mcp"
+    headers:
+      Authorization: "Bearer \${RECEIPTS_KEY}"   # an API key from the maintainer
 
 # Tool: check_claims(text: string, written_at?: date) -> receipt
 # Use it to check an agent's own draft before it answers,

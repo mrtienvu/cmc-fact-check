@@ -18,7 +18,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 ALLOW_MARKER = "secrets-scan:allow"
-SECRET_ENV_VARS = ("CMC_API_KEY", "LLM_API_KEY", "TELEGRAM_BOT_TOKEN")
+SECRET_ENV_VARS = ("CMC_API_KEY", "LLM_API_KEY", "TELEGRAM_BOT_TOKEN", "SESSION_SECRET")
 MIN_KNOWN_SECRET_LEN = 8
 
 PATTERNS: dict[str, re.Pattern[str]] = {
@@ -29,9 +29,10 @@ PATTERNS: dict[str, re.Pattern[str]] = {
     ),
     "openai_style_key": re.compile(r"(?<![A-Za-z0-9])sk-[A-Za-z0-9_-]{20,}"),
     "telegram_bot_token": re.compile(r"(?<!\d)\d{8,10}:[A-Za-z0-9_-]{35}(?![A-Za-z0-9_-])"),
+    "receipts_api_key": re.compile(r"(?<![A-Za-z0-9])rk_[A-Za-z0-9_-]{40,}"),
     "bearer_token": re.compile(r"Bearer\s+[A-Za-z0-9._~+/=-]{16,}"),
     "secret_assignment": re.compile(
-        r"(?:CMC_API_KEY|LLM_API_KEY|TELEGRAM_BOT_TOKEN|X-CMC_PRO_API_KEY)"
+        r"(?:CMC_API_KEY|LLM_API_KEY|TELEGRAM_BOT_TOKEN|SESSION_SECRET|X-CMC_PRO_API_KEY)"
         # value must not be code reading the secret from an object (self.api_key, settings.x)
         r"[\"']?\s*[:=]\s*[\"']?(?!(?:self|settings)\.)[A-Za-z0-9_\-:.]{8,}"
     ),
