@@ -135,6 +135,9 @@ Legend: `[ ]` todo · `[~]` in progress · `[x]` done · `[!]` blocked (say why)
 - [x] **T2.14c** reCAPTCHA review fixes (Tien, 2026-11-29: "yes" to the /code-review fix plan): refusals logged with the reason + Google's answer; a missing token is refused before the rate limiter; a non-JSON answer at any status fails open (logged with the status); the UI doesn't send a check without a token and says why; one cleared timer per wait; docs: reCAPTCHA needs REQUIRE_API_KEY=true to cover /mcp · owner: claude · V: L1 L2 L5
   - ✔ 2026-11-29: `receipts/captcha.py` (100% branch gate), `RECAPTCHA_SITE_KEY` / `RECAPTCHA_SECRET_KEY` / `RECAPTCHA_MIN_SCORE`, header `X-Recaptcha-Token`, 403 for unkeyed checks without a good token, `/api/status.recaptcha_site_key`, CSP allows Google only when on.
 - [ ] **T2.14b** Create the reCAPTCHA v3 keys (domains `factcheck.appvibekit.com`, `localhost`) and set both on the host, then `docker compose up -d web` (DEPLOY 3c) · owner: tien · deps: T2.14
+- [x] **T2.15** LLM retry + fallback to a second provider (Tien, 2026-11-29: "retry and fallback to second llm provider if the first llm failed"; plan approved, second provider is OpenAI-compatible with json_schema) · owner: claude · deps: T2.1
+  - ✔ 2026-11-29: bounded `LLM_TIMEOUT_S`/`LLM_MAX_RETRIES` on the SDK; primary → `LLM_FALLBACK_*` provider → rules; receipt's `model` names the one that answered; no schema change. L1–L5 green.
+- [ ] **T2.15b** Put `LLM_FALLBACK_BASE_URL`, `LLM_FALLBACK_API_KEY`, `LLM_FALLBACK_MODEL` in the local `.env` and on the host, then `docker compose up -d web bot` (DEPLOY step 3 table) · owner: tien · deps: T2.15
 - [ ] **T2.9** Milestone review M2 · owner: tien
   - AC: real check from the web API, MCP (LibreChat) and Telegram; eval numbers approved.
 

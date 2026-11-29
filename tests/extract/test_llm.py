@@ -230,3 +230,128 @@ def test_live_chat_needs_a_key() -> None:
     assert llm.live_chat(Settings(llm_api_key=SecretStr(""))) is None
     chat = llm.live_chat(Settings(llm_api_key=SecretStr("k"), llm_model="m"))
     assert isinstance(chat, llm.OpenAIChat)
+
+
+# --- T2.15: retry and fallback to a second provider ---------------------------------------
+
+
+def with_secondary(primary: FakeChat, secondary: FakeChat) -> llm.LlmExtractor:
+    return llm.LlmExtractor(
+        primary, model="primary-m", secondary=llm.Provider(secondary, "second-m")
+    )
+
+
+async def test_primary_error_fails_over_to_the_secondary(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    primary = FakeChat(RuntimeError("503 for key sk-secret"))
+    secondary = FakeChat(json.dumps(GOOD))
+    with caplog.at_level("WARNING", logger="receipts.extract.llm"):
+        out = await with_secondary(primary, secondary).extract(TEXT, DAY)
+    assert (out.extractor, out.model, out.fallback_reason) == ("llm", "second-m", None)
+    assert [c["span"] for c in out.claims] == ["BTC at $97K"]
+    assert "RuntimeError" in caplog.text
+    assert "second-m" in caplog.text
+    assert "sk-secret" not in caplog.text
+    assert secondary.calls[0] == primary.calls[0]  # the same request
+
+
+async def test_primary_invalid_twice_fails_over() -> None:
+    primary = FakeChat("nope", "nope")
+    secondary = FakeChat("bad", json.dumps(GOOD))  # the secondary also gets one re-ask
+    out = await with_secondary(primary, secondary).extract(TEXT, DAY)
+    assert (out.extractor, out.model) == ("llm", "second-m")
+    assert len(primary.calls) == 2
+    assert len(secondary.calls) == 2
+
+
+async def test_primary_ok_never_calls_the_secondary() -> None:
+    secondary = FakeChat()
+    out = await with_secondary(FakeChat(json.dumps(GOOD)), secondary).extract(TEXT, DAY)
+    assert (out.extractor, out.model) == ("llm", "primary-m")
+    assert secondary.calls == []
+
+
+async def test_both_fail_falls_back_to_rules_with_both_reasons() -> None:
+    primary = FakeChat(TimeoutError("key sk-secret"))
+    secondary = FakeChat("x", "x")
+    out = await with_secondary(primary, secondary).extract(TEXT, DAY)
+    assert out.extractor == "rules"
+    assert out.fallback_reason == (
+        "the LLM call failed (TimeoutError); fallback: the LLM returned invalid JSON twice"
+    )
+    assert [c["span"] for c in out.claims] == ["BTC at $97K"]
+
+
+@pytest.mark.parametrize("exc", [llm.NoRecordingError(), llm.CallBudgetExhausted()])
+async def test_mock_and_budget_stops_do_not_fail_over(exc: Exception) -> None:
+    secondary = FakeChat(json.dumps(GOOD))
+    out = await with_secondary(FakeChat(exc), secondary).extract(TEXT, DAY)
+    assert out.extractor == "rules"
+    assert secondary.calls == []
+
+
+def test_live_chat_bounds_timeout_and_retries() -> None:
+    from pydantic import SecretStr
+
+    from receipts.config import Settings
+
+    s = Settings(llm_api_key=SecretStr("k"), llm_timeout_s=7.5, llm_max_retries=3)
+    chat = llm.live_chat(s)
+    assert chat is not None
+    assert chat.sdk.timeout == 7.5
+    assert chat.sdk.max_retries == 3
+
+
+def test_fallback_provider_from_settings() -> None:
+    from pydantic import SecretStr
+
+    from receipts.config import Settings
+
+    def s(**kw: Any) -> Settings:
+        kw.setdefault("llm_fallback_base_url", "")  # conftest points it at a dead address
+        return Settings(mock_mode=False, llm_base_url="http://primary.test/v1", **kw)
+
+    assert llm.fallback_provider(s()) is None
+    assert llm.fallback_provider(s(llm_fallback_api_key=SecretStr("k2"))) is None  # no model
+    assert llm.fallback_provider(s(llm_fallback_model="m2")) is None  # no key
+    p = llm.fallback_provider(s(llm_fallback_api_key=SecretStr("k2"), llm_fallback_model="m2"))
+    assert p is not None
+    assert p.model == "m2"
+    assert isinstance(p.chat, llm.OpenAIChat)
+    assert str(p.chat.sdk.base_url).startswith("http://primary.test/v1")  # blank URL → primary's
+    other = llm.fallback_provider(
+        s(
+            llm_fallback_api_key=SecretStr("k2"),
+            llm_fallback_model="m2",
+            llm_fallback_base_url="http://second.test/v1",
+        )
+    )
+    assert other is not None
+    assert isinstance(other.chat, llm.OpenAIChat)
+    assert str(other.chat.sdk.base_url).startswith("http://second.test/v1")
+
+
+def test_build_extractor_wires_the_fallback(tmp_path: Path) -> None:
+    from pydantic import SecretStr
+
+    from receipts.config import Settings
+
+    fb: dict[str, Any] = {"llm_fallback_api_key": SecretStr("k2"), "llm_fallback_model": "m2"}
+    both = llm.build_extractor(
+        Settings(mock_mode=False, llm_api_key=SecretStr("k"), llm_model="m", **fb)
+    )
+    assert both is not None
+    assert both.model == "m"
+    assert both.secondary is not None
+    assert both.secondary.model == "m2"
+    only = llm.build_extractor(Settings(mock_mode=False, llm_api_key=None, **fb))
+    assert only is not None
+    assert only.model == "m2"
+    assert only.secondary is None
+    mock = llm.build_extractor(Settings(mock_mode=True, llm_recorded_dir=tmp_path, **fb))
+    assert mock is not None
+    assert mock.secondary is None
+    plain = llm.build_extractor(Settings(mock_mode=False, llm_api_key=SecretStr("k")))
+    assert plain is not None
+    assert plain.secondary is None

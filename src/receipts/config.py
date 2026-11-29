@@ -27,6 +27,13 @@ class Settings(BaseSettings):
     llm_api_key: SecretStr | None = None
     llm_model: str = "gpt-4o-mini"
     llm_recorded_dir: Path = Path("eval/recorded")  # MOCK_MODE replays <dir>/<model>/
+    llm_timeout_s: float = Field(default=20.0, gt=0)  # per request, each provider
+    llm_max_retries: int = Field(default=1, ge=0)  # SDK retries on 429/5xx/network, with backoff
+    # T2.15: a second OpenAI-compatible provider, tried when the first fails (error or invalid
+    # JSON twice), before the rules. On when key and model are set; blank URL = LLM_BASE_URL.
+    llm_fallback_base_url: str = ""
+    llm_fallback_api_key: SecretStr | None = None
+    llm_fallback_model: str = ""
 
     # Telegram
     telegram_bot_token: SecretStr | None = None

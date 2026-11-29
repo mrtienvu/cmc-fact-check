@@ -21,6 +21,7 @@ ALLOW_MARKER = "secrets-scan:allow"
 SECRET_ENV_VARS = (
     "CMC_API_KEY",
     "LLM_API_KEY",
+    "LLM_FALLBACK_API_KEY",
     "TELEGRAM_BOT_TOKEN",
     "SESSION_SECRET",
     "RECAPTCHA_SECRET_KEY",
@@ -38,7 +39,8 @@ PATTERNS: dict[str, re.Pattern[str]] = {
     "receipts_api_key": re.compile(r"(?<![A-Za-z0-9])rk_[A-Za-z0-9_-]{40,}"),
     "bearer_token": re.compile(r"Bearer\s+[A-Za-z0-9._~+/=-]{16,}"),
     "secret_assignment": re.compile(
-        r"(?:CMC_API_KEY|LLM_API_KEY|TELEGRAM_BOT_TOKEN|SESSION_SECRET|RECAPTCHA_SECRET_KEY"
+        r"(?:CMC_API_KEY|LLM_(?:FALLBACK_)?API_KEY|TELEGRAM_BOT_TOKEN|SESSION_SECRET"
+        r"|RECAPTCHA_SECRET_KEY"
         r"|X-CMC_PRO_API_KEY)"
         # value must not be code reading the secret from an object (self.api_key, settings.x)
         r"[\"']?\s*[:=]\s*[\"']?(?!(?:self|settings)\.)[A-Za-z0-9_\-:.]{8,}"

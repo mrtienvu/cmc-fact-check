@@ -18,6 +18,9 @@ def _no_live_apis(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     monkeypatch.setenv("CMC_API_KEY", "")
     monkeypatch.setenv("LLM_BASE_URL", DEAD)
     monkeypatch.setenv("LLM_API_KEY", "")
+    monkeypatch.setenv("LLM_FALLBACK_API_KEY", "")  # T2.15: no live fallback LLM either
+    monkeypatch.setenv("LLM_FALLBACK_BASE_URL", DEAD)
+    monkeypatch.setenv("LLM_FALLBACK_MODEL", "")
     monkeypatch.setenv("TELEGRAM_BOT_TOKEN", "")
     monkeypatch.setenv("REQUIRE_API_KEY", "false")  # access rules are opted into per test
     monkeypatch.setenv("API_KEYS", "")

@@ -51,7 +51,7 @@ For live data, set `MOCK_MODE=false` and the keys in `.env` (see `.env.example`)
 ```mermaid
 flowchart LR
     IN["Text + date written<br/>(web, REST, MCP, Telegram)"] --> G["Guard<br/>untrusted-input scan,<br/>quarantine"]
-    G --> X["Extract<br/>LLM, strict JSON schema<br/>(rules fallback)"]
+    G --> X["Extract<br/>LLM, strict JSON schema<br/>(fallback LLM, then rules)"]
     X --> V["Validate<br/>span rule, consistency rule,<br/>deterministic reshape"]
     V --> R["Resolve<br/>coin / RWA ids,<br/>time windows"]
     R --> F["Fetch<br/>CMC client: cache,<br/>api_log, plan errors"]

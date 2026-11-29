@@ -32,6 +32,7 @@ def git_repo(tmp_path: Path) -> Path:
         ("SESSION_SECRET=" + "e" * 20, "secret_assignment"),
         ("CMC_API_KEY=" + "q" * 12, "secret_assignment"),
         ("RECAPTCHA_SECRET_KEY=" + "r" * 40, "secret_assignment"),
+        ("LLM_FALLBACK_API_KEY=" + "f" * 30, "secret_assignment"),
         ('"X-CMC_PRO_API_KEY": "' + "z" * 10 + '"', "secret_assignment"),
     ],
 )
@@ -50,6 +51,7 @@ def test_each_pattern_detects(line: str, kind: str) -> None:
         "prefix rk_ only and rk_short",
         "SESSION_SECRET=",
         "RECAPTCHA_SECRET_KEY=",
+        "LLM_FALLBACK_API_KEY=",
         "Bearer ",
         "pattern \\d{8,10}:[A-Za-z0-9_-]{35}",
         "price 97000.12 at 2026-11-22",

@@ -192,6 +192,27 @@ async def test_llm_extractor_is_awaited_and_reported() -> None:
     assert [x.verdict for x in r.results] == ["correct"]
 
 
+async def test_failover_receipt_names_the_secondary_model() -> None:
+    import json
+
+    from receipts.extract.llm import LlmExtractor, Provider
+
+    class Down:
+        async def complete(self, messages: Any, schema: Any) -> str:
+            raise ConnectionError("down")
+
+    class Up:
+        async def complete(self, messages: Any, schema: Any) -> str:
+            claim = {"span": "BTC at 97K", "type": "price", "subject": "BTC", "value": 97000}
+            return json.dumps({"claims": [claim | {"unit": "usd", "approx": False}]})
+
+    pipe = make()
+    pipe.extractor = LlmExtractor(Down(), model="m-1", secondary=Provider(Up(), "m-2"))
+    r = await pipe.check("BTC at 97K.")
+    assert (r.extraction.extractor, r.extraction.model) == ("llm", "m-2")
+    assert [x.verdict for x in r.results] == ["correct"]
+
+
 async def test_live_without_a_key_uses_rules_and_says_why() -> None:
     r = await make(mock=False).check("Stay humble.")
     assert r.extraction.extractor == "rules"

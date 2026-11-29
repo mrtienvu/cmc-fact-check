@@ -78,6 +78,7 @@ def main() -> int:
             "DB_PATH": str(Path(tmp) / "smoke.db"),
             "CMC_API_KEY": "",
             "LLM_API_KEY": "",
+            "LLM_FALLBACK_API_KEY": "",
             "BASE_URL": base,
             "REQUIRE_API_KEY": "true",
             "API_KEYS": f"smoke:{auth.hash_key(key)}",

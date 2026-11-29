@@ -1,15 +1,18 @@
 """LLM extractor (SPEC §7): the model only proposes claims as strict JSON; it never decides a
 verdict. Temperature 0, JSON-schema output, the cleaned text wrapped in `<post>` as data.
 
-Invalid JSON gets one retry; a second failure, an API error, or (in MOCK_MODE) a text with no
-recorded output falls back to the rule extractor, and the reason is kept for the
-ExtractionReport. Every claim still goes through `validate()` (span rule, sanity, dedupe).
+Invalid JSON gets one retry. A second failure or an API error (after the SDK's own bounded
+retries) moves to the fallback provider, if one is configured (T2.15), which gets the same
+request; when that fails too, or (in MOCK_MODE) a text has no recorded output, the rule
+extractor runs, and the reason is kept for the ExtractionReport. Every claim still goes
+through `validate()` (span rule, sanity, dedupe).
 """
 
 from __future__ import annotations
 
 import hashlib
 import json
+import logging
 import re
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
@@ -20,6 +23,8 @@ from typing import Any, Literal, Protocol, get_args
 from receipts.config import Settings
 from receipts.extract import rules
 from receipts.models import ClaimType, Unit, Window
+
+logger = logging.getLogger(__name__)
 
 SYSTEM_PROMPT = """\
 You extract number-based claims from a crypto post for a fact-checker.
@@ -108,6 +113,18 @@ class NoRecordingError(Exception):
     """MOCK_MODE: no recorded LLM output exists for this request."""
 
 
+class CallBudgetExhausted(Exception):
+    """`make eval-live` reached its maximum number of live LLM calls."""
+
+
+@dataclass(frozen=True)
+class Provider:
+    """One LLM to ask: its chat client and the model id reported on the receipt."""
+
+    chat: ChatClient
+    model: str
+
+
 @dataclass(frozen=True)
 class Extraction:
     """Raw claims plus what produced them (for the ExtractionReport)."""
@@ -136,8 +153,12 @@ def parse_output(text: str) -> list[dict[str, Any]] | None:
     return [{k: v for k, v in c.items() if v is not None} for c in claims]
 
 
+class _Stop(Exception):
+    """A failure that must not fail over to another provider (mock replay, eval-live budget)."""
+
+
 class LlmExtractor:
-    """Proposes claims with an LLM; falls back to the rule extractor (SPEC §7)."""
+    """Proposes claims with an LLM, then a fallback LLM, then the rule extractor (SPEC §7)."""
 
     def __init__(
         self,
@@ -145,37 +166,61 @@ class LlmExtractor:
         *,
         model: str,
         fallback: Callable[[str, date], Sequence[Mapping[str, Any]]] = rules.extract,
+        secondary: Provider | None = None,
     ) -> None:
         self.chat, self.model, self.fallback = chat, model, fallback
+        self.secondary = secondary
 
     def _rules(self, text: str, written_at: date, reason: str) -> Extraction:
         claims = [dict(c) for c in self.fallback(text, written_at)]
         return Extraction(claims, "rules", fallback_reason=reason)
 
-    async def extract(self, cleaned_text: str, written_at: date) -> Extraction:
-        """Claims from the LLM (one retry on invalid JSON), else from the rules."""
-        messages: Messages = [
-            {"role": "system", "content": SYSTEM_PROMPT},
-            {"role": "user", "content": user_message(cleaned_text, written_at)},
-        ]
+    async def _ask(self, chat: ChatClient, messages: Messages) -> list[dict[str, Any]] | str:
+        """Claims from one provider (one re-ask on invalid JSON), or why it failed."""
         for attempt in range(2):
             try:
-                reply = await self.chat.complete(messages, OUTPUT_SCHEMA)
-            except NoRecordingError:
-                return self._rules(cleaned_text, written_at, NO_RECORDING)
+                reply = await chat.complete(messages, OUTPUT_SCHEMA)
+            except NoRecordingError as exc:
+                raise _Stop(NO_RECORDING) from exc
+            except CallBudgetExhausted as exc:
+                raise _Stop("the LLM call failed (CallBudgetExhausted)") from exc
             except Exception as exc:  # any SDK/network error; the message may hold secrets
-                reason = f"the LLM call failed ({type(exc).__name__})"
-                return self._rules(cleaned_text, written_at, reason)
+                return f"the LLM call failed ({type(exc).__name__})"
             claims = parse_output(reply)
             if claims is not None:
-                return Extraction(claims, "llm", model=self.model)
+                return claims
             if attempt == 0:
                 messages = [
                     *messages,
                     {"role": "assistant", "content": reply},
                     {"role": "user", "content": RETRY_PROMPT},
                 ]
-        return self._rules(cleaned_text, written_at, INVALID_TWICE)
+        return INVALID_TWICE
+
+    async def extract(self, cleaned_text: str, written_at: date) -> Extraction:
+        """Claims from the LLM, else from the fallback LLM, else from the rules."""
+        messages: Messages = [
+            {"role": "system", "content": SYSTEM_PROMPT},
+            {"role": "user", "content": user_message(cleaned_text, written_at)},
+        ]
+        try:
+            got = await self._ask(self.chat, messages)
+            if not isinstance(got, str):
+                return Extraction(got, "llm", model=self.model)
+            reason = got
+            if self.secondary is not None:
+                logger.warning(
+                    "primary LLM failed (%s); trying fallback model %s",
+                    reason,
+                    self.secondary.model,
+                )
+                got = await self._ask(self.secondary.chat, messages)
+                if not isinstance(got, str):
+                    return Extraction(got, "llm", model=self.secondary.model)
+                reason = f"{reason}; fallback: {got}"
+        except _Stop as stop:
+            reason = str(stop)
+        return self._rules(cleaned_text, written_at, reason)
 
 
 class OpenAIChat:
@@ -227,10 +272,6 @@ def record(directory: Path, messages: Messages, output: str, *, model: str) -> P
     return path
 
 
-class CallBudgetExhausted(Exception):
-    """`make eval-live` reached its maximum number of live LLM calls."""
-
-
 class RecordingChat:
     """`make eval-live`: a live chat that saves every valid reply for offline replay, and
     stops calling once `max_calls` is reached (the extractor then falls back to rules)."""
@@ -250,23 +291,46 @@ class RecordingChat:
         return reply
 
 
+def _openai_chat(settings: Settings, base_url: str, key: str, model: str) -> OpenAIChat:
+    from openai import AsyncOpenAI
+
+    sdk = AsyncOpenAI(
+        base_url=base_url,
+        api_key=key,
+        timeout=settings.llm_timeout_s,
+        max_retries=settings.llm_max_retries,
+    )
+    return OpenAIChat(sdk, model=model)
+
+
 def live_chat(settings: Settings) -> OpenAIChat | None:
     """The configured OpenAI-compatible LLM, or None without a key."""
     key = settings.llm_api_key.get_secret_value() if settings.llm_api_key else ""
     if not key:
         return None
-    from openai import AsyncOpenAI
+    return _openai_chat(settings, settings.llm_base_url, key, settings.llm_model)
 
-    return OpenAIChat(
-        AsyncOpenAI(base_url=settings.llm_base_url, api_key=key), model=settings.llm_model
-    )
+
+def fallback_provider(settings: Settings) -> Provider | None:
+    """The second LLM (T2.15), or None unless its key and model are both set."""
+    secret = settings.llm_fallback_api_key
+    key = secret.get_secret_value() if secret else ""
+    model = settings.llm_fallback_model.strip()
+    if not key or not model:
+        return None
+    base_url = settings.llm_fallback_base_url.strip() or settings.llm_base_url
+    return Provider(_openai_chat(settings, base_url, key, model), model)
 
 
 def build_extractor(settings: Settings) -> LlmExtractor | None:
-    """MOCK_MODE: replay recordings (else rules). Live: the configured LLM, None without a key."""
-    chat: ChatClient | None
+    """MOCK_MODE: replay recordings (else rules). Live: the configured LLM with the fallback LLM
+    behind it; the fallback alone without a primary key; None with neither."""
     if settings.mock_mode:
         chat = RecordedChat(settings.llm_recorded_dir / settings.llm_model)
-    else:
-        chat = live_chat(settings)
-    return None if chat is None else LlmExtractor(chat, model=settings.llm_model)
+        return LlmExtractor(chat, model=settings.llm_model)
+    primary, secondary = live_chat(settings), fallback_provider(settings)
+    if primary is not None:
+        return LlmExtractor(primary, model=settings.llm_model, secondary=secondary)
+    if secondary is not None:
+        return LlmExtractor(secondary.chat, model=secondary.model)
+    return None
