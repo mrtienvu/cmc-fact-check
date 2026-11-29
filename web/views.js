@@ -1,5 +1,5 @@
 // The other tabs (T3.2): How claims are judged, API & MCP, API log. Wording from the prototype.
-import { $, api, copyTo, h, pill } from "./dom.js";
+import { $, LOG_LIMIT, api, copyTo, h, pill, setLogCount } from "./dom.js";
 import { VERDICT_ORDER } from "./lib.js";
 
 const VERDICT_TEXT = {
@@ -187,11 +187,12 @@ export async function renderLog() {
   v.replaceChildren(title("API log"), h("div", { class: "card empty" }, "Loading…"));
   let rows;
   try {
-    rows = await api("/api/log?limit=200");
+    rows = await api(`/api/log?limit=${LOG_LIMIT}`);
   } catch (err) {
     v.replaceChildren(title("API log"), errorCard(err));
     return;
   }
+  setLogCount(rows.length);
   const used = [...new Set(rows.map((r) => r.endpoint))];
   const credits = rows.reduce((n, r) => n + r.credits, 0);
   const errors = rows.filter((r) => r.http_status == null || r.http_status >= 400).length;

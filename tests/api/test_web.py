@@ -135,3 +135,20 @@ def test_fonts_and_favicon_are_served(client: TestClient) -> None:
     assert icon.status_code == 200
     assert icon.headers["content-type"].startswith("image/svg+xml")
     assert '<link rel="icon" href="/favicon.svg" type="image/svg+xml">' in client.get("/").text
+
+
+# ------------------------------------------------------------------ T3.11 check-flow feedback
+
+
+def test_ui_text_limit_matches_the_server_setting() -> None:
+    lib = (WEB / "lib.js").read_text("utf-8")
+    default = Settings.model_fields["max_text_chars"].default
+    assert f"export const MAX_TEXT_CHARS = {default};" in lib
+
+
+def test_ui_never_cuts_a_paste_and_stops_a_hung_check() -> None:
+    app_js = (WEB / "app.js").read_text("utf-8")
+    assert "maxlength" not in app_js  # an over-long paste is shown and refused, not truncated
+    assert "new AbortController()" in app_js
+    assert "CHECK_TIMEOUT_MS" in app_js
+    assert "signal" in (WEB / "dom.js").read_text("utf-8")

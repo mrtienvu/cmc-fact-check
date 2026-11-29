@@ -102,6 +102,10 @@ td{padding:10px 12px;border-bottom:1px solid var(--line2);vertical-align:top} td
 .calls{display:flex;flex-direction:column;gap:6px;font-size:12px}
 .calls .call{overflow-wrap:anywhere}
 .actions{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+/* T3.11: character counter under the text box */
+.counter{margin-top:-6px;font-size:12px;text-align:right;color:var(--muted)}
+.counter.warn{color:var(--old)} .counter.over{color:var(--bad);font-weight:600}
+nav.tabs a .chip{margin-left:4px;padding:1px 7px;font-size:11px}
 /* reCAPTCHA v3 (T2.14): the badge is hidden; Google's wording sits under the Check button */
 .grecaptcha-badge{visibility:hidden}
 .recaptcha-note{font-size:12px;margin:8px 0 0}

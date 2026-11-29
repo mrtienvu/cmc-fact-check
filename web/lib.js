@@ -14,6 +14,36 @@ export const GUARD_OFF_NOTE = "Demo: the guard layer was switched off for this c
 
 export const VERDICT_ORDER = ["correct", "roughly_right", "outdated", "wrong", "cant_check"];
 
+// Must match Settings.max_text_chars' default (a pytest checks this; the server enforces it).
+export const MAX_TEXT_CHARS = 4000;
+// A check that takes longer than this is aborted in the browser (T3.11).
+export const CHECK_TIMEOUT_MS = 60000;
+
+/** Characters as the server counts them (Python len(): code points, not UTF-16 units). */
+export function textLength(text) {
+  return [...text].length;
+}
+
+const num = (n) => n.toLocaleString("en-US");
+
+/** The counter under the text box: tone "" | "warn" (≥ 90 %) | "over" (refused). */
+export function charCounter(n, max) {
+  const text = `${num(n)} / ${num(max)}`;
+  if (n > max) return { text: `${text} · ${num(n - max)} too many: shorten the text to check it`, tone: "over" };
+  return { text, tone: n >= max * 0.9 ? "warn" : "" };
+}
+
+/** Today's date in UTC as YYYY-MM-DD (the server judges dates in UTC). */
+export function todayUTC(now = new Date()) {
+  return now.toISOString().slice(0, 10);
+}
+
+/** The API log tab's count chip ("" hides it; a full page shows "200+"). */
+export function logCountLabel(n, limit) {
+  if (!n) return "";
+  return n >= limit ? `${n}+` : String(n);
+}
+
 export const TYPE_LABEL = {
   price: "Price",
   change: "% change",
@@ -127,6 +157,32 @@ export function receiptMarkdown(receipt, origin) {
   ].join("\n");
 }
 
+export const STAGES = [
+  { label: "Clean the input", who: "guard" },
+  { label: "Extract claims", who: "AI" },
+  { label: "Resolve coins & dates", who: "code" },
+  { label: "Fetch CMC data", who: "CMC API" },
+  { label: "Compare with tolerances", who: "code" },
+  { label: "Verdicts + receipt", who: "code" },
+];
+// When each stage starts while a check runs (ms). The API answers in one call, so this is a
+// guide: the AI step takes most of the time, and the trace holds at "Fetch CMC data" until the
+// receipt arrives; it never shows compare or verdicts as done before that.
+const STAGE_STARTS = [0, 300, 8000, 8500];
+
+/** The trace while a check is running, `ms` after it started. */
+export function runningStages(ms) {
+  let current = 0;
+  STAGE_STARTS.forEach((start, i) => {
+    if (ms >= start) current = i;
+  });
+  return STAGES.map((s, i) => ({
+    ...s,
+    state: i < current ? "done" : i === current ? "run" : "",
+    note: i === current && ms >= 1000 ? `${Math.floor(ms / 1000)} s` : "",
+  }));
+}
+
 /** The six run-trace stages, filled in from the receipt (the API answers in one call). */
 export function traceStages(receipt) {
   const calls = receipt.results.flatMap((r) => r.evidence);
@@ -135,6 +191,10 @@ export function traceStages(receipt) {
   const ex = receipt.extraction;
   const n = receipt.results.length;
   const guardOff = (receipt.notes || []).includes(GUARD_OFF_NOTE);
+  const coins = new Set(receipt.results.map((r) => r.claim.subject).filter(Boolean)).size;
+  const compared = receipt.results.filter((r) => r.verdict !== "cant_check").length;
+  const day = fmtDate(receipt.written_at);
+  const resolved = coins ? `${coins} coin${coins === 1 ? "" : "s"} · ${day}` : day;
   return [
     {
       label: "Clean the input",
@@ -148,15 +208,15 @@ export function traceStages(receipt) {
       state: receipt.withheld ? "fail" : "done",
       note: receipt.withheld ? "withheld" : `${n} claim${n === 1 ? "" : "s"}`,
     },
-    { label: "Resolve coins & dates", who: "code", state: "done", note: "" },
+    { label: "Resolve coins & dates", who: "code", state: "done", note: receipt.withheld ? "" : resolved },
     {
       label: "Fetch CMC data",
       who: "CMC API",
       state: "done",
       note: `${calls.length} call${calls.length === 1 ? "" : "s"}, ${credits} credit${credits === 1 ? "" : "s"}`,
     },
-    { label: "Compare with tolerances", who: "code", state: "done", note: "" },
-    { label: "Verdicts + receipt", who: "code", state: "done", note: "" },
+    { label: "Compare with tolerances", who: "code", state: "done", note: receipt.withheld ? "" : `${compared} compared` },
+    { label: "Verdicts + receipt", who: "code", state: "done", note: receipt.id },
   ];
 }
 

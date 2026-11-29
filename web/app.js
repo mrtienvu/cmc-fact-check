@@ -2,8 +2,15 @@
 // Every string from the user or the API is set with textContent (h() never parses HTML).
 
 import {
+  CHECK_TIMEOUT_MS,
+  MAX_TEXT_CHARS,
+  STAGES,
   VERDICTS,
+  charCounter,
   dataNotices,
+  runningStages,
+  textLength,
+  todayUTC,
   statusBadge,
   VERDICT_ORDER,
   TYPE_LABEL,
@@ -14,10 +21,29 @@ import {
   segments,
   traceStages,
 } from "./lib.js";
-import { $, api, copyTo, h, pill } from "./dom.js";
+import { $, LOG_LIMIT, api, copyTo, h, pill, setLogCount } from "./dom.js";
 import { renderConnect, renderLog, renderRules } from "./views.js";
 
-const S = { samples: [], sample: null, text: "", date: "", running: false, receipt: null, error: null, sel: null, status: null, guardOn: true };
+const S = {
+  samples: [],
+  sample: null,
+  text: "",
+  date: "",
+  running: false,
+  startedAt: 0,
+  receipt: null,
+  error: null,
+  notice: null, // a hint before sending (empty or too-long text), shown in blue
+  sel: null,
+  open: new Set(), // claim cards the user opened; kept open across repaints
+  status: null,
+  guardOn: true,
+};
+
+const TIMEOUT_MSG =
+  `This check took longer than ${CHECK_TIMEOUT_MS / 1000} seconds, so it was stopped. ` +
+  "CoinMarketCap or the AI model may be slow right now; try again in a minute.";
+const fmtN = (n) => n.toLocaleString("en-US");
 
 // ------------------------------------------------------------------ reCAPTCHA v3 (T2.14)
 // On only when /api/status gives a site key. One fresh token per check (tokens are single-use).
@@ -72,31 +98,74 @@ async function checkRequest(payload) {
   return { method: "POST", headers, body: JSON.stringify(payload) };
 }
 
-async function runCheck() {
-  if (S.running || !S.text.trim()) return;
-  S.running = true;
+/** Clear the last result; `notice` explains why nothing was sent. */
+function resetResult(notice = null) {
   S.receipt = null;
   S.error = null;
+  S.notice = notice;
   S.sel = null;
+  S.open = new Set();
+}
+
+async function runCheck() {
+  if (S.running) return;
+  const n = textLength(S.text);
+  if (!S.text.trim()) {
+    resetResult("Paste a post, an AI answer or an article first, or pick a sample above.");
+    paintCheck();
+    return;
+  }
+  if (n > MAX_TEXT_CHARS) {
+    resetResult(`This text has ${fmtN(n)} characters; Receipts checks up to ${fmtN(MAX_TEXT_CHARS)} at a time. Shorten it, or check it in parts.`);
+    paintCheck();
+    return;
+  }
+  resetResult();
+  S.running = true;
+  S.startedAt = Date.now();
   paintCheck();
+  const tick = setInterval(paintProgress, 250);
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), CHECK_TIMEOUT_MS);
   const sample = S.samples.find((s) => s.id === S.sample && s.text === S.text);
   const payload = { text: S.text, source: sample ? sample.author : "web" };
   if (S.date) payload.written_at = S.date;
   if (!S.guardOn) payload.guard = false; // only offered when the server has DEMO_TOGGLES on
+  const signal = ctrl.signal;
   try {
     try {
-      S.receipt = await api("/api/check", await checkRequest(payload));
+      S.receipt = await api("/api/check", { ...(await checkRequest(payload)), signal });
     } catch (err) {
       if (err.status !== 401) throw err;
-      await api("/api/session"); // the UI session expired or the server restarted: renew once
-      S.receipt = await api("/api/check", await checkRequest(payload)); // a new token: single-use
+      await api("/api/session", { signal }); // the UI session expired or the server restarted: renew once
+      S.receipt = await api("/api/check", { ...(await checkRequest(payload)), signal }); // a new token: single-use
     }
   } catch (err) {
-    S.error = err.message;
+    S.error = signal.aborted ? TIMEOUT_MSG : err.message;
   } finally {
+    clearTimeout(timer);
+    clearInterval(tick);
     S.running = false;
     paintCheck();
   }
+  if (S.receipt) {
+    refreshLogCount();
+    scrollToResults();
+  }
+}
+
+/** On a phone the results start below the fold: bring them up under the sticky header. */
+function scrollToResults() {
+  if (!window.matchMedia("(max-width: 760px)").matches) return;
+  const header = document.querySelector("header.top");
+  const top = $("#out").getBoundingClientRect().top + window.scrollY - (header ? header.offsetHeight : 0) - 8;
+  window.scrollTo({ top, behavior: "smooth" });
+}
+
+function refreshLogCount() {
+  api(`/api/log?limit=${LOG_LIMIT}`)
+    .then((rows) => setLogCount(rows.length))
+    .catch(() => {});
 }
 
 // ------------------------------------------------------------------ check view
@@ -116,12 +185,20 @@ function recaptchaNote() {
 }
 
 function pickSample(s) {
+  if (S.running) return;
   S.sample = s.id;
   S.text = s.text;
   S.date = s.written_at || "";
-  S.receipt = null;
-  S.error = null;
+  resetResult();
   renderCheck();
+}
+
+function paintCounter() {
+  const el = $("#counter");
+  if (!el) return;
+  const c = charCounter(textLength(S.text), MAX_TEXT_CHARS);
+  el.textContent = c.text;
+  el.className = `counter ${c.tone}`;
 }
 
 function renderCheck() {
@@ -138,10 +215,21 @@ function renderCheck() {
       ),
     ),
   );
-  const txt = h("textarea", { id: "txt", rows: 4, maxlength: 4000 });
+  const txt = h("textarea", { id: "txt", rows: 4, "aria-describedby": "counter" });
   txt.value = S.text;
+  txt.addEventListener("keydown", (e) => {
+    if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) {
+      e.preventDefault();
+      runCheck();
+    }
+  });
   txt.addEventListener("input", () => {
     S.text = txt.value;
+    paintCounter();
+    if (S.notice) {
+      S.notice = null; // the hint was about the old text
+      paintCheck();
+    }
     const s = S.samples.find((x) => x.id === S.sample);
     if (!s || s.text !== S.text) {
       S.sample = null;
@@ -157,7 +245,7 @@ function renderCheck() {
         h("span", { class: "muted" }, "(demo switch)"),
       )
     : null;
-  const dt = h("input", { type: "date", id: "dt", class: "input" });
+  const dt = h("input", { type: "date", id: "dt", class: "input", max: todayUTC() });
   dt.value = S.date;
   dt.addEventListener("change", () => (S.date = dt.value));
   v.replaceChildren(
@@ -183,6 +271,7 @@ function renderCheck() {
           samples,
           h("label", { for: "txt", class: "sr" }, "Text to check"),
           txt,
+          h("div", { id: "counter", class: "counter" }),
           h(
             "div",
             { style: "display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center" },
@@ -194,7 +283,7 @@ function renderCheck() {
               h("span", { class: "muted" }, "(empty = today)"),
             ),
             guard,
-            h("button", { type: "button", class: "btn", id: "go", style: "margin-left:auto", onclick: runCheck }, "Check claims"),
+            h("button", { type: "button", class: "btn", id: "go", style: "margin-left:auto", title: "Ctrl/⌘ + Enter", onclick: runCheck }, "Check claims"),
           ),
           recaptcha ? recaptchaNote() : null,
         ),
@@ -219,11 +308,9 @@ function renderCheck() {
 
 function paintStages() {
   const R = S.receipt;
-  const names = ["Clean the input", "Extract claims", "Resolve coins & dates", "Fetch CMC data", "Compare with tolerances", "Verdicts + receipt"];
-  const who = ["guard", "AI", "code", "CMC API", "code", "code"];
-  const stages = R
-    ? traceStages(R)
-    : names.map((label, i) => ({ label, who: who[i], state: S.running ? "run" : "", note: "" }));
+  let stages = STAGES.map((s) => ({ ...s, state: "", note: "" }));
+  if (R) stages = traceStages(R);
+  else if (S.running) stages = runningStages(Date.now() - S.startedAt);
   $("#stages").replaceChildren(
     ...stages.map((s, i) =>
       h(
@@ -261,6 +348,7 @@ function annotatedPost(R) {
 
 function selectClaim(i) {
   S.sel = i;
+  S.open.add(i);
   paintCheck();
   const el = document.getElementById(`claim-${i}`);
   if (el) {
@@ -290,7 +378,7 @@ function claimCard(r, i, R) {
     : h("span", { class: "muted", style: "font-size:13px" }, "No API call needed.");
   const details = h(
     "details",
-    { class: `claim${S.sel === i ? " sel" : ""}`, id: `claim-${i}`, open: S.sel === i },
+    { class: `claim${S.sel === i ? " sel" : ""}`, id: `claim-${i}`, open: S.open.has(i) },
     h(
       "summary",
       {},
@@ -322,6 +410,8 @@ function claimCard(r, i, R) {
     ),
   );
   details.addEventListener("toggle", () => {
+    if (details.open) S.open.add(i);
+    else S.open.delete(i);
     if (details.open && S.sel !== i) {
       S.sel = i;
       document.querySelectorAll("mark.c").forEach((m) => m.classList.toggle("sel", m.querySelector("button")?.getAttribute("aria-label") === `Show claim ${i + 1}`));
@@ -351,16 +441,31 @@ function notes(R) {
   return out;
 }
 
+function paintButton() {
+  const secs = Math.floor((Date.now() - S.startedAt) / 1000);
+  $("#go").disabled = S.running;
+  $("#go").textContent = !S.running ? "Check claims" : secs >= 1 ? `Checking… ${secs} s` : "Checking…";
+}
+
+/** The parts that change every tick while a check runs. */
+function paintProgress() {
+  if (!$("#stages")) return;
+  paintStages();
+  paintButton();
+}
+
 function paintCheck() {
   if (!$("#stages")) return;
   paintStages();
-  $("#go").disabled = S.running;
-  $("#go").textContent = S.running ? "Checking…" : "Check claims";
+  paintButton();
+  paintCounter();
   const out = $("#out");
   const sc = $("#scoreCard");
   const R = S.receipt;
   if (S.error) {
     out.replaceChildren(banner("red", h("b", {}, "Couldn't check this text. "), S.error));
+  } else if (S.notice) {
+    out.replaceChildren(banner("blue", S.notice));
   } else if (!R) {
     out.replaceChildren(
       h("div", { class: "card empty" }, S.running ? "Checking against CoinMarketCap…" : "Pick a sample above and press ", S.running ? null : h("b", {}, "Check claims"), S.running ? null : ". Then click any highlighted claim."),
@@ -462,7 +567,7 @@ async function start() {
       el.textContent += " · ⚠ plan limits hit";
     }
   } catch {
-    /* the check still works without the status line */
+    $("#statusBadge").textContent = "CMC status unavailable"; // the check still works without it
   }
   try {
     S.samples = await api("/api/samples");
@@ -474,6 +579,7 @@ async function start() {
     S.text = S.samples[0].text;
     S.date = S.samples[0].written_at || "";
   }
+  refreshLogCount();
   window.addEventListener("hashchange", () => {
     route();
     window.scrollTo(0, 0);

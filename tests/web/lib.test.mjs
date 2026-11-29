@@ -179,3 +179,73 @@ test("trace says when the guard was switched off", () => {
   const st = traceStages({ ...RECEIPT, notes: [GUARD_OFF_NOTE], guard: { quarantined: [] } });
   assert.deepEqual([st[0].state, st[0].note], ["fail", "off (demo)"]);
 });
+
+// ------------------------------------------------------------------ T3.11 check-flow feedback
+import {
+  CHECK_TIMEOUT_MS,
+  MAX_TEXT_CHARS,
+  charCounter,
+  logCountLabel,
+  runningStages,
+  textLength,
+  todayUTC,
+} from "../../web/lib.js";
+
+test("text length counts code points, like the server's len()", () => {
+  assert.equal(textLength(""), 0);
+  assert.equal(textLength("BTC 🚀"), 5); // the emoji is 2 UTF-16 units but 1 character
+  assert.equal(MAX_TEXT_CHARS, 4000);
+  assert.equal(CHECK_TIMEOUT_MS, 60000);
+});
+
+test("character counter: plain, near the limit, over the limit", () => {
+  assert.deepEqual(charCounter(12, 4000), { text: "12 / 4,000", tone: "" });
+  assert.deepEqual(charCounter(3700, 4000), { text: "3,700 / 4,000", tone: "warn" });
+  assert.deepEqual(charCounter(4000, 4000), { text: "4,000 / 4,000", tone: "warn" });
+  assert.deepEqual(charCounter(4213, 4000), {
+    text: "4,213 / 4,000 · 213 too many: shorten the text to check it",
+    tone: "over",
+  });
+});
+
+test("while a check runs, the trace lights one step at a time and holds at the fetch", () => {
+  const states = (ms) => runningStages(ms).map((s) => s.state).join(",");
+  assert.equal(runningStages(0).length, 6);
+  assert.equal(states(0), "run,,,,,");
+  assert.equal(states(400), "done,run,,,,");
+  assert.equal(states(7999), "done,run,,,,");
+  assert.equal(states(8000), "done,done,run,,,");
+  assert.equal(states(9000), "done,done,done,run,,");
+  assert.equal(states(55000), "done,done,done,run,,"); // never claims compare/verdicts early
+  assert.deepEqual(
+    runningStages(0).map((s) => s.who),
+    ["guard", "AI", "code", "CMC API", "code", "code"],
+  );
+  assert.equal(runningStages(12400).find((s) => s.state === "run").note, "12 s");
+  assert.equal(runningStages(300).find((s) => s.state === "run").note, "");
+});
+
+test("trace notes for resolve, compare and receipt", () => {
+  const st = traceStages(RECEIPT);
+  assert.equal(st[2].note, "1 coin · 22 Nov 2026");
+  assert.equal(st[4].note, "1 compared");
+  assert.equal(st[5].note, "r_abc123");
+  const two = traceStages({
+    ...RECEIPT,
+    results: [RECEIPT.results[0], { ...RECEIPT.results[0], claim: { ...RECEIPT.results[0].claim, subject: "ETH" } }],
+  });
+  assert.equal(two[2].note, "2 coins · 22 Nov 2026");
+  assert.equal(two[4].note, "2 compared");
+  const none = traceStages({ ...RECEIPT, results: [{ ...RECEIPT.results[1], claim: { ...RECEIPT.results[1].claim, subject: null } }] });
+  assert.equal(none[2].note, "22 Nov 2026");
+  assert.equal(none[4].note, "0 compared");
+  const withheld = traceStages({ ...RECEIPT, withheld: true, results: [] });
+  assert.deepEqual([withheld[2].note, withheld[4].note, withheld[5].note], ["", "", "r_abc123"]);
+});
+
+test("API log chip label and today's UTC date", () => {
+  assert.equal(logCountLabel(0, 200), "");
+  assert.equal(logCountLabel(7, 200), "7");
+  assert.equal(logCountLabel(200, 200), "200+");
+  assert.equal(todayUTC(new Date("2026-11-29T23:30:00-05:00")), "2026-11-30");
+});
