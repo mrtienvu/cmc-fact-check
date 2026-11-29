@@ -143,9 +143,10 @@ Legend: `[ ]` todo · `[~]` in progress · `[x]` done · `[!]` blocked (say why)
   - ✔ 2026-11-27: status badge, data-source banners, real guard switch (`guard:false` + `demo_toggles`, Tien OK); checked in headless Chromium with DEMO_TOGGLES=true.
 - [x] **T3.4** Dockerfile + compose (web, bot, snapshot job) + health checks · owner: claude · deps: T2.8 · V: L5 — `bot` service added (profiles live/bot), 2026-11-27
   - 2026-11-27 (started before T2.8, Tien: "yes, start T3.4"): image + `web` + `snapshot` (profile `live`) + health check + `make docker-smoke` done; **left: the `bot` service** once T2.8 exists, then tick.
-- [ ] **T3.5** Choose a deploy target and create the account; set secrets on the platform · owner: tien
-  - 2026-11-28: step-by-step guide in `docs/DEPLOY.md` (VPS + Docker + Caddy, `.env`, moving `data/receipts.db` into the volume, the `harvest` service for ATH sweeps until 10 Dec 03:22 UTC, daily checks, credits). Ideal: done by 30 Nov.
+- [x] **T3.5** Choose a deploy target and create the account; set secrets on the platform · owner: tien — live at https://factcheck.appvibekit.com (2026-11-29; fresh database, nginx, Cloudflare)
+  - 2026-11-28: step-by-step guide in `docs/DEPLOY.md` (VPS + Docker + nginx (was Caddy until 29 Nov), `.env`, moving `data/receipts.db` into the volume, the `harvest` service for ATH sweeps until 10 Dec 03:22 UTC, daily checks, credits). Ideal: done by 30 Nov.
 - [ ] **T3.6** Deploy + post-deploy smoke against the public URL · owner: claude · deps: T3.4 T3.5 · live · V: L5 L6
+  - 2026-11-29 public smoke green: status (startup, live), TLS, http→https, UI, /docs, /api/log (no secrets), MCP initialize + tools/list, one live check (2 claims, receipt page 200). **Left:** a 2024 claim answered from snapshots, after Tien runs `harvest history` on the host (DEPLOY step 5A).
 - [ ] **T3.7** Bug bash on desktop + phone + Telegram; file bugs as T3.x-bug · owner: tien
 - [ ] **T3.8** Fix bugs found in T3.7 · owner: claude
 - [ ] **T3.9** Milestone review M3 = **feature freeze** · owner: tien

@@ -7,7 +7,7 @@ For Tien. Follow the steps in order; every command is copy-paste, with placehold
 
 | When | What must be true |
 |---|---|
-| **30 Nov 23:59 UTC** (ideal) | The host runs web, snapshot job, bot and the ATH sweep, with your local database copied in. November's credits are free; December's are budgeted (step 9). |
+| **30 Nov 23:59 UTC** | The host runs web, snapshot job, bot and the ATH sweep, **and the 2013–2025 history is filled** (step 5, ~1,100–2,500 credits). November's credits are free; December's are budgeted (step 9), so don't backfill in December. |
 | **10 Dec 03:22 UTC** (10:22 Bangkok) | **Hard deadline.** The Startup plan ends; the same key goes back to Basic. The ATH sweep must have been running on the host until this moment. |
 | 10 – 25 Dec | Judging. The demo must stay up. |
 
@@ -106,27 +106,63 @@ bash tests/smoke/docker_smoke.sh
 Every line should say `ok`. It builds the image and runs it in mock mode on port 18000: no keys,
 no credits. (The host needs only Docker and curl; no Python, uv or make.)
 
-## 5. Move your local database to the host (the snapshots and the 2013–2025 history)
+## 5. Fill the history (2013–2025) and the all-time highs
 
-Your local `data/receipts.db` holds what the app falls back on during judging: ~100,000 days of
-coin history, global history, and the all-time highs. **The deployed app has none of it until you
-copy it.** Do the switchover in one sitting:
+The app falls back on its own database for anything Basic can't fetch: daily history older than a
+year, and all-time highs after 10 Dec. A fresh host has none of it. Pick **one** way to fill it,
+**before 1 Dec 00:00 UTC** (November's credits; December's are tight, step 9).
 
-**5a. On your machine: stop the local jobs.** Stop the local ATH sweep (ask Claude to stop it,
-or Ctrl-C the terminal that runs `make harvest ARGS="ath"`), any local `make snapshot`, and any
-local `make bot`. Then make a clean single-file copy (safe even with WAL files around):
+**All-time highs need nothing extra:** the `harvest` service (step 7) saves the top 1,000 every
+hour, and the app always uses the newest sweep.
+
+### 5A. Fetch it again on the host (the way to go with a fresh database)
+
+Run these after step 7, while everything is up (the jobs share the database safely). The history
+job skips coins it already has, so you can run it again if the SSH session drops.
+
+```bash
+cd ~/receipts
+
+# 1. Dry run: prints the estimate and fetches nothing (the coin list costs 0 credits)
+docker compose exec web python -m receipts.harvest history --top 100 --max-credits 0
+#   history: 100 coins; estimate: <N> + 47 (global) = <total> credits
+#   history: estimate <total> credits > --max-credits 0; nothing fetched
+
+# 2. The real run (a few minutes; one call per coin, then one for global metrics)
+docker compose exec web python -m receipts.harvest history --top 100 --max-credits 3000
+#   history: saved <rows>, credits <total>
+```
+
+| `--top` | Coins | Credits (about) | Database |
+|---|---|---|---|
+| 50 | what the local run did on 28 Nov | 1,076 | ~85 MB |
+| **100 (suggested)** | + the next 50 (most are younger, so cheaper) | ~1,800 | ~120 MB |
+| 200 | wider; rarely needed for claims | ~3,000 (raise `--max-credits`) | ~180 MB |
+
+The numbers for 100 and 200 are estimates; the dry run prints the exact figure for today's list.
+Exit code 1 with `history <SYMBOL>: ...` lines means some coins failed (e.g. a rate limit): run the
+same command again; it fetches only what's missing.
+
+### 5B. Or copy your local database (if you can move an 85 MB file to the host)
+
+Do it before step 7, in one sitting:
+
+**On your machine: stop the local jobs** (the local ATH sweep, any `make snapshot`, any
+`make bot`), then make a clean single-file copy (safe even with WAL files around):
 
 ```bash
 cd <your local repo>
 uv run python -c "import sqlite3; s=sqlite3.connect('data/receipts.db'); d=sqlite3.connect('data/receipts-deploy.db'); s.backup(d); d.close(); print('ok')"
-ls -la data/receipts-deploy.db                # ~85 MB
-scp data/receipts-deploy.db <user>@<host>:~/receipts/
+gzip -k data/receipts-deploy.db               # ~9 MB
+scp data/receipts-deploy.db.gz <user>@<host>:~/receipts/
 ```
 
-**5b. On the host: put it into the Docker volume** (before the app starts writing its own):
+**On the host: put it into the Docker volume** (stop the services first if they already run):
 
 ```bash
 cd ~/receipts
+docker compose --profile live --profile harvest down          # never with -v
+gunzip receipts-deploy.db.gz
 docker compose --profile live --profile harvest create --build   # image + volume, starts nothing
 docker volume ls | grep receipts-data                        # → receipts_receipts-data
 docker run --rm -v receipts_receipts-data:/data -v "$PWD":/src alpine sh -c \
@@ -135,22 +171,64 @@ rm receipts-deploy.db
 ```
 
 The `chown 10001` matters: the app runs as the non-root user `receipts` (uid 10001) and must be
-able to write the file.
+able to write the file. If the volume has another name, the code folder isn't `~/receipts`.
 
-## 6. HTTPS in front of the app (Caddy)
+## 6. HTTPS in front of the app (nginx)
+
+The app listens on `127.0.0.1:8000` only; nginx serves the public HTTPS and passes requests on.
+Replace `<domain>` with your public name (e.g. `factcheck.<your-domain>`).
 
 ```bash
-sudo apt install -y caddy
-sudo tee /etc/caddy/Caddyfile >/dev/null <<'EOF'
-receipts.<your-domain> {
-    reverse_proxy 127.0.0.1:8000
+sudo apt install -y nginx certbot python3-certbot-nginx
+sudo tee /etc/nginx/sites-available/receipts >/dev/null <<'EOF'
+server {
+    listen 80;
+    listen [::]:80;
+    server_name <domain>;
+
+    location / {
+        proxy_pass http://127.0.0.1:8000;
+        proxy_http_version 1.1;
+        proxy_set_header Connection "";
+        proxy_set_header Host $host;                    # /mcp only accepts the BASE_URL host
+        proxy_set_header X-Forwarded-For $remote_addr;  # one value: the per-IP rate limit
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_buffering off;                            # /mcp streams (text/event-stream)
+        proxy_read_timeout 120s;                        # a check can take ~30 s (the LLM)
+    }
 }
 EOF
-sudo systemctl reload caddy
+sudo ln -sf /etc/nginx/sites-available/receipts /etc/nginx/sites-enabled/receipts
+sudo nginx -t && sudo systemctl reload nginx
+sudo certbot --nginx -d <domain> --redirect             # certificate + http → https, renews itself
 ```
 
-Caddy gets the certificate by itself. Open ports 80 and 443 in the host's firewall; port 8000
-stays private because `.env` binds it to `127.0.0.1`.
+Open ports 80 and 443 in the host's firewall; port 8000 stays private because `.env` binds it to
+`127.0.0.1`. Use `$remote_addr`, not `$proxy_add_x_forwarded_for`: the latter keeps whatever
+`X-Forwarded-For` the visitor sent.
+
+### 6b. If Cloudflare is in front (DNS record with the orange cloud)
+
+Pick one:
+
+- **DNS only (grey cloud), simplest.** nginx sees each visitor's real IP; nothing else to do.
+- **Keep the proxy (orange cloud).** Then nginx sees Cloudflare's IPs, and every visitor behind
+  the same Cloudflare location shares one rate limit. Tell nginx to trust Cloudflare's header,
+  only when the request really comes from Cloudflare:
+
+  ```bash
+  { for ip in $(curl -fsS https://www.cloudflare.com/ips-v4) $(curl -fsS https://www.cloudflare.com/ips-v6); do
+      echo "set_real_ip_from $ip;"; done
+    echo "real_ip_header CF-Connecting-IP;"; } | sudo tee /etc/nginx/conf.d/cloudflare-realip.conf
+  sudo nginx -t && sudo systemctl reload nginx
+  ```
+
+  In Cloudflare → SSL/TLS, set the mode to **Full (strict)** (with "Flexible", nginx's
+  http → https redirect loops). Cloudflare's own timeout (100 s) is above a check's ~30 s.
+
+Check: send two checks from your phone on mobile data, then
+`docker compose logs --tail 20 web`: the client address must be your phone's IP, not a
+Cloudflare one (`104.`, `172.64–71.`, `162.158.` …).
 
 ## 7. Start everything
 
@@ -160,7 +238,8 @@ docker compose --profile live --profile harvest up -d --build
 docker compose --profile live --profile harvest ps
 ```
 
-Expect `web` (healthy), `snapshot`, `bot`, `harvest`, all `Up`. All four restart by themselves
+Expect `web` (healthy), `snapshot`, `bot`, `harvest`, all `Up`. With a fresh database, now
+run step 5A. All four restart by themselves
 after a crash or a host reboot (`restart: unless-stopped`).
 
 **Only one bot may poll the token**: if the `bot` log says `Conflict`, a local `make bot` is
@@ -174,6 +253,7 @@ B=https://receipts.<your-domain>
 curl -s $B/api/status
 #   "plan": "startup" (read from CMC; "basic" after 10 Dec), "mock_mode": false,
 #   "snapshot_coverage": {"from": "2013-04-28...", "to": "<today>..."}
+#   ("from" = the oldest saved data; it stays at today until step 5 is done)
 
 curl -s $B/api/check -H 'content-type: application/json' \
   -d '{"text": "BTC was at $73K on that day.", "written_at": "2024-03-14"}' | head -c 600
@@ -271,8 +351,12 @@ be fetched again on Basic.
 | every check says "Can't check (plan)" | `CMC_API_KEY` wrong or missing; `/api/status` shows `last_plan_error`. |
 | checks are refused with "credit budget" | the day reached `DAILY_CREDIT_BUDGET`; it resets at 00:00 UTC (step 9). |
 | bot log: `Conflict: terminated by other getUpdates` | a second bot is polling the token; stop the local one. |
-| `sqlite3.OperationalError: attempt to write a readonly database` | the copied DB isn't owned by uid 10001; redo the `chown` in step 5b. |
-| `/api/status` `snapshot_coverage.from` is today, not 2013 | the local DB wasn't copied into the volume; redo step 5 (stop the services first). |
+| `sqlite3.OperationalError: attempt to write a readonly database` | the copied DB isn't owned by uid 10001; redo the `chown` in step 5B. |
+| `/api/status` `snapshot_coverage.from` is today, not 2013 | the history isn't filled: run step 5A (or 5B). |
+| `502 Bad Gateway` | `web` isn't up: `docker compose ps`, `docker compose logs --tail 30 web`. |
+| `504 Gateway Time-out` on a check | `proxy_read_timeout` missing in the nginx site (step 6); a check can take ~30 s. |
+| "too many redirects" behind Cloudflare | Cloudflare SSL/TLS mode is "Flexible"; set **Full (strict)** (step 6b). |
+| every visitor gets "too many checks" at once | Cloudflare proxies and nginx doesn't trust its header: step 6b. |
 | disk full | `df -h`; `docker system prune` (without `--volumes`). |
 
 When it's all green, reply to Claude with: "T3.5 done, URL: https://receipts.<your-domain>".

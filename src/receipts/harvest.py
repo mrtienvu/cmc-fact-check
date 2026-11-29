@@ -302,12 +302,15 @@ def main(argv: list[str] | None = None) -> int:
     conn = db.connect(settings.db_path)
     client = build_client(settings, conn)
 
+    errors: list[str] = []
+
     async def go() -> None:
         try:
             if args.job == "history":
-                await backfill_history(
+                report = await backfill_history(
                     client, conn, top=args.top, max_credits=args.max_credits, now=datetime.now(UTC)
                 )
+                errors.extend(report.errors)
             else:
                 await ath_until(client, conn, top=args.top, until=args.until, every_min=args.every)
         finally:
@@ -317,7 +320,9 @@ def main(argv: list[str] | None = None) -> int:
             await idle_forever()
 
     asyncio.run(go())
-    return 0
+    for error in errors:  # e.g. the estimate is above --max-credits, so nothing was fetched
+        print(error, flush=True)
+    return 1 if errors else 0
 
 
 if __name__ == "__main__":  # pragma: no cover

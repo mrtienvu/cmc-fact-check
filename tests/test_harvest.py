@@ -376,10 +376,26 @@ def test_cli_history(monkeypatch: pytest.MonkeyPatch, tmp_path: Any) -> None:
 
     async def fake(cl: Any, conn: Any, **kw: Any) -> Any:
         seen.update(kw)
+        return h.RunReport(taken_at="t")
 
     monkeypatch.setattr(h, "backfill_history", fake)
     assert h.main(["history", "--top", "20", "--max-credits", "500"]) == 0
     assert (seen["top"], seen["max_credits"]) == (20, 500)
+
+
+def test_cli_history_prints_errors_and_fails(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Any, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """A refused estimate (--max-credits 0: a dry run) is printed, not swallowed."""
+    monkeypatch.setenv("MOCK_MODE", "false")
+    monkeypatch.setenv("DB_PATH", str(tmp_path / "r.db"))
+
+    async def fake(cl: Any, conn: Any, **kw: Any) -> Any:
+        return h.RunReport(taken_at="t", errors=["history: estimate 9 credits > --max-credits 0"])
+
+    monkeypatch.setattr(h, "backfill_history", fake)
+    assert h.main(["history", "--max-credits", "0"]) == 1
+    assert "estimate 9 credits > --max-credits 0" in capsys.readouterr().out
 
 
 # ------------------------------------------------------------------ T3.5 deploy: harvest service
