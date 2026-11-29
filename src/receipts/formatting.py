@@ -11,7 +11,7 @@ Parse helpers invert the formatters (for round-trip tests).
 from __future__ import annotations
 
 import re
-from datetime import date
+from datetime import UTC, date, datetime
 from decimal import ROUND_HALF_UP, Decimal
 
 Number = Decimal | int | float
@@ -111,6 +111,12 @@ def format_places(value: Number) -> str:
 def format_date(value: date) -> str:
     """22 Nov 2026 (UTC calendar date, en-GB order, no leading zero)."""
     return f"{value.day} {value.strftime('%b %Y')}"
+
+
+def format_datetime(value: datetime) -> str:
+    """25 Nov 2026 09:30 UTC (converted to UTC; a naive value is taken as UTC)."""
+    utc = value.astimezone(UTC) if value.tzinfo else value
+    return f"{format_date(utc.date())} {utc.strftime('%H:%M')} UTC"
 
 
 # ---------------------------------------------------------------- parse helpers (tests)

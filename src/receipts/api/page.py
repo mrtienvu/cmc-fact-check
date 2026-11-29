@@ -8,9 +8,10 @@ follow the prototype (`docs/prototype/index.html`).
 from __future__ import annotations
 
 import json
+from datetime import datetime
 from html import escape
 
-from receipts.formatting import format_date
+from receipts.formatting import format_date, format_datetime
 from receipts.models import CheckResult, Evidence, Receipt
 
 # No scripts; the self-hosted fonts and the favicon (T3.10) come from this origin only.
@@ -79,8 +80,25 @@ details{border-top:1px solid var(--line);padding:12px 0}details:first-of-type{bo
 summary{cursor:pointer;display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center}
 .cmp{display:flex;flex-wrap:wrap;gap:4px 16px;width:100%;font-size:13px;color:var(--ink2)}
 .call{font-size:12px;overflow-wrap:anywhere;margin:6px 0 0}ul{margin:6px 0 0;padding-left:20px}
+.score{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;margin:12px 0 4px}
+.tile{border-radius:10px;padding:8px 6px;text-align:center;display:flex;flex-direction:column}
+.tile b{font-family:'Space Grotesk',Inter,sans-serif;font-size:22px;line-height:26px}
+.tile span{font-size:11px;line-height:15px}
+.tile.ok{color:var(--ok);background:var(--ok-bg)}.tile.close{color:var(--close);background:var(--close-bg)}
+.tile.old{color:var(--old);background:var(--old-bg)}.tile.bad{color:var(--bad);background:var(--bad-bg)}
+.tile.na{color:var(--na);background:var(--na-bg)}
+@media (max-width:520px){.score{grid-template-columns:repeat(3,minmax(0,1fr))}}
 """
 )
+# The link preview image for X, Telegram, Slack… (web/og.png, 1200x630).
+OG_IMAGE = "/og.png"
+SHARE_WORD = {
+    "correct": "correct",
+    "roughly_right": "roughly right",
+    "outdated": "outdated",
+    "wrong": "wrong",
+    "cant_check": "can't check",
+}
 
 
 def _e(value: object) -> str:
@@ -123,14 +141,38 @@ def _section(title: str, items: list[str]) -> str:
     return f'<section class="card"><b>{_e(title)}</b><ul>{lis}</ul></section>'
 
 
+def share_description(receipt: Receipt) -> str:
+    """The link-preview text: the verdict counts (T3.14), e.g. '1 correct · 4 wrong · …'."""
+    if receipt.withheld:
+        return f"Result withheld: {receipt.withheld_reason or ''}".rstrip()
+    parts = [f"{n} {SHARE_WORD[v]}" for v, n in receipt.summary.items() if n]
+    lead = " · ".join(parts) if receipt.results and parts else "No checkable claims found"
+    return f"{lead} · checked against CoinMarketCap data"
+
+
+def _score_row(receipt: Receipt) -> str:
+    """The five verdict tiles under the headline (same as the app's scorecard)."""
+    if receipt.withheld or not receipt.results:
+        return ""
+    tiles = "".join(
+        f'<div class="tile {cls}"><b>{receipt.summary.get(verdict, 0)}</b>'  # type: ignore[call-overload]
+        f"<span>{_e(label)}</span></div>"
+        for verdict, (cls, _icon, label) in VERDICT_LABEL.items()
+    )
+    return f'<div class="score">{tiles}</div>'
+
+
 def render_receipt(receipt: Receipt, base_url: str) -> str:
     """The full HTML page for one receipt."""
-    url = f"{base_url.rstrip('/')}/r/{receipt.id}"
+    root = base_url.rstrip("/")
+    url = f"{root}/r/{receipt.id}"
     source = f"{_e(receipt.source)} · " if receipt.source else ""
+    checked = format_datetime(datetime.fromisoformat(receipt.checked_at))
     meta = (
         f"{source}written {_e(format_date(receipt.written_at))} · checked "
-        f"{_e(receipt.checked_at)} · plan {_e(receipt.plan)}"
+        f"{_e(checked)} · plan {_e(receipt.plan)}"
     )
+    desc = _e(share_description(receipt))
     if receipt.withheld:
         body = f"<p><b>Result withheld.</b> {_e(receipt.withheld_reason)}</p>"
     else:
@@ -149,13 +191,23 @@ def render_receipt(receipt: Receipt, base_url: str) -> str:
 <meta name="viewport" content="width=device-width, initial-scale=1">
 {ICON}
 <title>Receipt: {_e(receipt.headline)}</title>
+<meta name="description" content="{desc}">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="Receipts">
 <meta property="og:title" content="{_e(receipt.headline)}">
-<meta property="og:description" content="Crypto claims checked against CoinMarketCap data.">
+<meta property="og:description" content="{desc}">
 <meta property="og:url" content="{_e(url)}">
+<meta property="og:image" content="{_e(root + OG_IMAGE)}">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Receipts: crypto claims checked against CoinMarketCap data">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="{_e(receipt.headline)}">
+<meta name="twitter:description" content="{desc}">
 <style>{STYLE}</style></head>
 <body><main>
 <p class="muted">🧾 <a href="/">Receipts</a> · checked against CoinMarketCap data</p>
-<h1>{_e(receipt.headline)}</h1><p class="muted">{meta}</p>
+<h1>{_e(receipt.headline)}</h1>{_score_row(receipt)}<p class="muted">{meta}</p>
 {_section("Notes", [_e(n) for n in receipt.notes])}
 <section class="card"><blockquote>{_e(receipt.text)}</blockquote></section>
 {_section("Removed before checking (possible manipulation)", quarantined)}

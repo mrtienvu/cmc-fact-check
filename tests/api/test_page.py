@@ -1,6 +1,8 @@
 """T2.5b: the public receipt page /r/{id} (server-rendered, every text escaped)."""
 
+import re
 from collections.abc import Iterator
+from html import escape
 from pathlib import Path
 
 import pytest
@@ -132,3 +134,79 @@ def test_page_uses_the_self_hosted_fonts_and_favicon(client: TestClient) -> None
         assert "default-src 'none'" in csp
         assert "url('/fonts/inter.woff2')" in resp.text
         assert '<link rel="icon" href="/favicon.svg" type="image/svg+xml">' in resp.text
+
+
+# ------------------------------------------------------------------ T3.14 share polish
+
+
+def test_page_formats_the_time_and_shows_the_score_row(client: TestClient) -> None:
+    body = check(client, "BTC at 97K. Next stop BTC $150K by March!")
+    html = client.get(f"/r/{body['id']}").text
+    # the meta line is formatted; evidence keeps its exact ISO fetched_at (the audit record)
+    assert f"checked {body['checked_at']}" not in html
+    assert re.search(r"checked \d{1,2} [A-Z][a-z]{2} \d{4} \d{2}:\d{2} UTC", html)
+    row = html[html.index('<div class="score">') :]
+    tiles = re.findall(r'<div class="tile (\w+)"><b>(\d+)</b><span>([^<]+)</span></div>', row)
+    assert [t[0] for t in tiles] == ["ok", "close", "old", "bad", "na"]
+    summary = body["summary"]
+    assert isinstance(summary, dict)
+    assert [int(t[1]) for t in tiles] == [summary[k] for k in page.VERDICT_LABEL]
+    assert tiles[2][2] == "True then, outdated now"
+
+
+def test_share_tags_carry_the_counts_and_an_image(client: TestClient) -> None:
+    body = check(client, "BTC at 97K. Next stop BTC $150K by March!")
+    html = client.get(f"/r/{body['id']}").text
+    summary = body["summary"]
+    assert isinstance(summary, dict)
+    words = {
+        "correct": "correct",
+        "roughly_right": "roughly right",
+        "outdated": "outdated",
+        "wrong": "wrong",
+        "cant_check": "can't check",
+    }
+    parts = [f"{summary[k]} {w}" for k, w in words.items() if summary[k]]
+    expected = " · ".join([*parts, "checked against CoinMarketCap data"])
+    assert f'<meta property="og:description" content="{escape(expected)}">' in html
+    assert '<meta property="og:image" content="https://receipts.test/og.png">' in html
+    assert '<meta property="og:image:width" content="1200">' in html
+    assert '<meta name="twitter:card" content="summary_large_image">' in html
+    assert '<meta name="twitter:title"' in html
+
+
+def test_share_description() -> None:
+    from receipts.models import Receipt
+
+    def receipt(**kw: object) -> Receipt:
+        base = Receipt.model_construct(results=[], withheld=False, withheld_reason=None)
+        return base.model_copy(update=kw)
+
+    counts = {"correct": 1, "roughly_right": 0, "outdated": 0, "wrong": 4, "cant_check": 1}
+    r = receipt(summary=counts, results=[object()] * 6)
+    assert page.share_description(r) == (
+        "1 correct · 4 wrong · 1 can't check · checked against CoinMarketCap data"
+    )
+    assert page.share_description(receipt(withheld=True, withheld_reason="tampered")) == (
+        "Result withheld: tampered"
+    )
+    assert page.share_description(receipt(summary={})) == (
+        "No checkable claims found · checked against CoinMarketCap data"
+    )
+
+
+def test_withheld_page_has_no_score_row(client: TestClient) -> None:
+    withheld = check(client, "BTC is ripping lol 🚀 97")
+    html = client.get(f"/r/{withheld['id']}").text
+    assert '<div class="score">' not in html
+    assert "Result withheld" in html
+
+
+def test_og_image_is_served(client: TestClient) -> None:
+    resp = client.get("/og.png")
+    assert resp.status_code == 200
+    assert resp.headers["content-type"] == "image/png"
+    png = resp.content
+    assert png[:8] == b"\x89PNG\r\n\x1a\n"
+    width, height = int.from_bytes(png[16:20], "big"), int.from_bytes(png[20:24], "big")
+    assert (width, height) == (1200, 630)

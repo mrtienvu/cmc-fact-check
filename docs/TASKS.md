@@ -171,8 +171,9 @@ Legend: `[ ]` todo · `[~]` in progress · `[x]` done · `[!]` blocked (say why)
 - [x] **T3.13** Mobile header + keyboard focus (UI design review 2026-11-29, Tien: add) · owner: claude · deps: T3.2 · V: L1 L2 L5
   - AC: at ≤760 px the tagline is hidden and the header isn't sticky (or the badge is compact), so it takes ≤ 2 rows at 390 px; `:focus-visible` rings on highlighted claims, samples, tabs and buttons; the sticky sidebar gets a max height with its own scroll, so the scorecard bottom is reachable on a 768 px tall screen.
   - ✔ 2026-11-29: phone header = 2 rows (89 px at 390 and 320 px; was 3+), static; tabs scroll sideways with a fade; badge cut with … (full text in its title); `:focus-visible` rings incl. the highlights; sidebar scrolls on its own at ≥761 px. Checked in headless Chromium.
-- [ ] **T3.14** Receipt page share polish (UI design review 2026-11-29, Tien: add) · owner: claude · deps: T3.2 · V: L1 L2 L5
+- [x] **T3.14** Receipt page share polish (UI design review 2026-11-29, Tien: add) · owner: claude · deps: T3.2 · V: L1 L2 L5
   - AC: `checked_at` formatted through `formatting.py` (same style as the app); a 5-count verdict row under the headline; `og:description` carries the counts; a static `og:image` PNG + `twitter:card`; tests check the formatted time, the score row and the og tags.
+  - ✔ 2026-11-29: `formatting.format_datetime` ("29 Nov 2026 12:19 UTC"); 5-tile row under the headline (none when withheld or no claims); `share_description` ("1 correct · 4 wrong · 1 can't check · checked against CoinMarketCap data") in description/og/twitter tags; `web/og.png` 1200x630 (source `docs/og-image.html`) + `summary_large_image`. Checked in headless Chromium.
 - [ ] **T3.9** Milestone review M3 = **feature freeze** · owner: tien
 
 ## M4 · Submission — Sun 6 → Tue 8 Dec (hard deadline 10 Dec 06:59 Bangkok)

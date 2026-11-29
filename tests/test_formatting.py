@@ -143,3 +143,12 @@ def test_sub_cent_prices_keep_four_significant_digits(value: str, text: str) -> 
 )
 def test_format_places(value: int, text: str) -> None:
     assert f.format_places(value) == text
+
+
+def test_format_datetime_is_utc_with_the_date_style() -> None:
+    """T3.14: '25 Nov 2026 09:30 UTC', like the web UI's reply text."""
+    from datetime import datetime, timedelta, timezone
+
+    aware = datetime(2026, 11, 25, 16, 30, 59, tzinfo=timezone(timedelta(hours=7)))
+    assert f.format_datetime(aware) == "25 Nov 2026 09:30 UTC"
+    assert f.format_datetime(datetime(2026, 11, 1, 0, 5)) == "1 Nov 2026 00:05 UTC"  # naive = UTC
