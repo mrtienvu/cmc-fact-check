@@ -44,15 +44,17 @@ log = logging.getLogger("receipts.api")
 
 RECAPTCHA_SCRIPTS = "https://www.google.com/recaptcha/ https://www.gstatic.com/recaptcha/"
 RECAPTCHA_FRAMES = "https://www.google.com/recaptcha/ https://recaptcha.google.com/recaptcha/"
+RECAPTCHA_CONNECT = "https://www.google.com/recaptcha/"  # its script fetches api2/clr
 
 
 def ui_csp(recaptcha: bool) -> str:
-    """The web UI's CSP; Google's reCAPTCHA script and frame hosts only when it is on."""
+    """The web UI's CSP; Google's reCAPTCHA script, frame and fetch hosts only when it is on."""
     scripts = f"'self' {RECAPTCHA_SCRIPTS}" if recaptcha else "'self'"
+    connect = f"'self' {RECAPTCHA_CONNECT}" if recaptcha else "'self'"
     frames = f"frame-src {RECAPTCHA_FRAMES}; " if recaptcha else ""
     return (
         f"default-src 'self'; script-src {scripts}; style-src 'self' 'unsafe-inline'; "
-        f"img-src 'self' data:; connect-src 'self'; {frames}base-uri 'none'; "
+        f"img-src 'self' data:; connect-src {connect}; {frames}base-uri 'none'; "
         "form-action 'self'; frame-ancestors 'none'"
     )
 
