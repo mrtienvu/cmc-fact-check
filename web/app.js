@@ -127,19 +127,22 @@ async function runCheck() {
   paintCheck();
   const tick = setInterval(paintProgress, 250);
   const ctrl = new AbortController();
-  const timer = setTimeout(() => ctrl.abort(), CHECK_TIMEOUT_MS);
+  const signal = ctrl.signal;
+  let timer; // started only once the request is ready: a slow reCAPTCHA must not eat the budget
   const sample = S.samples.find((s) => s.id === S.sample && s.text === S.text);
   const payload = { text: S.text, source: sample ? sample.author : "web" };
   if (S.date) payload.written_at = S.date;
   if (!S.guardOn) payload.guard = false; // only offered when the server has DEMO_TOGGLES on
-  const signal = ctrl.signal;
   try {
     try {
-      S.receipt = await api("/api/check", { ...(await checkRequest(payload)), signal });
+      const req = await checkRequest(payload); // a fresh token; Google can take a few seconds
+      timer = setTimeout(() => ctrl.abort(), CHECK_TIMEOUT_MS);
+      S.receipt = await api("/api/check", { ...req, signal });
     } catch (err) {
       if (err.status !== 401) throw err;
       await api("/api/session", { signal }); // the UI session expired or the server restarted: renew once
-      S.receipt = await api("/api/check", { ...(await checkRequest(payload)), signal }); // a new token: single-use
+      const req = await checkRequest(payload); // a new token: single-use
+      S.receipt = await api("/api/check", { ...req, signal });
     }
   } catch (err) {
     S.error = signal.aborted ? TIMEOUT_MSG : err.message;

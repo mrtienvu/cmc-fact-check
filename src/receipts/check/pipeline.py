@@ -6,6 +6,7 @@ pure checkers decide every verdict. In MOCK_MODE "today" is the fixture set's da
 
 from __future__ import annotations
 
+import asyncio
 import secrets
 import sqlite3
 from collections.abc import Callable, Mapping, Sequence
@@ -46,6 +47,16 @@ class DailyBudgetReached(Exception):
         super().__init__(
             f"Receipts has used today's CoinMarketCap credit budget ({budget} credits), so it "
             "can't run new checks right now. Checks resume at 00:00 UTC."
+        )
+
+
+class CheckTimedOut(Exception):
+    """The whole check exceeded CHECK_TIMEOUT_S: answer now instead of leaving the UI hanging."""
+
+    def __init__(self, seconds: float) -> None:
+        super().__init__(
+            f"This check took longer than {seconds:g} seconds, so it was stopped. "
+            "CoinMarketCap or the AI model may be slow right now; try again in a minute."
         )
 
 
@@ -117,9 +128,19 @@ class Pipeline:
         self.tolerances = load_tolerances(settings.tolerance_overrides)
 
     async def extract(self, cleaned_text: str, written: date) -> Extraction:
-        """Raw claims from the LLM extractor (it falls back itself) or a plain rule function."""
+        """Raw claims from the LLM extractor (it falls back itself) or a plain rule function.
+
+        The whole LLM chain gets LLM_BUDGET_S. A slower model is abandoned for the rule
+        extractor, so a check still finishes before the browser's timeout.
+        """
         if isinstance(self.extractor, LlmExtractor):
-            return await self.extractor.extract(cleaned_text, written)
+            try:
+                async with asyncio.timeout(self.settings.llm_budget_s):
+                    return await self.extractor.extract(cleaned_text, written)
+            except TimeoutError:
+                claims = [dict(c) for c in self.extractor.fallback(cleaned_text, written)]
+                slow = f"the LLM took longer than {self.settings.llm_budget_s:g} seconds"
+                return Extraction(claims, "rules", fallback_reason=slow)
         raw = [dict(c) for c in self.extractor(cleaned_text, written)]
         reason = None if self.settings.mock_mode else NO_LLM_KEY
         return Extraction(raw, "rules", fallback_reason=reason)
@@ -165,9 +186,26 @@ class Pipeline:
     ) -> Receipt:
         """Check one text and return (and store, if a DB is attached) its Receipt.
 
-        `guard=False` (the demo switch; the API allows it only with DEMO_TOGGLES) skips the
-        guard. Verdicts are still computed by code, and the consistency rule still applies.
+        The whole pipeline is bounded by CHECK_TIMEOUT_S: past it `CheckTimedOut` is raised so
+        the API can answer before the web UI's 60 s abort. `guard=False` (the demo switch; the
+        API allows it only with DEMO_TOGGLES) skips the guard. Verdicts are still computed by
+        code, and the consistency rule still applies.
         """
+        try:
+            async with asyncio.timeout(self.settings.check_timeout_s):
+                return await self._check(text, written_at, source, guard=guard)
+        except TimeoutError as exc:
+            raise CheckTimedOut(self.settings.check_timeout_s) from exc
+
+    async def _check(
+        self,
+        text: str,
+        written_at: date | None,
+        source: str | None,
+        *,
+        guard: bool,
+    ) -> Receipt:
+        """The work of one check (see `check`, which adds the deadline)."""
         if not text.strip():
             raise ValueError("text is empty")
         if len(text) > self.settings.max_text_chars:

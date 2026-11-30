@@ -22,7 +22,7 @@ from telegram import Update
 from telegram.constants import ChatAction
 from telegram.ext import Application, CommandHandler, ContextTypes, MessageHandler, filters
 
-from receipts.check.pipeline import DailyBudgetReached, Pipeline
+from receipts.check.pipeline import CheckTimedOut, DailyBudgetReached, Pipeline
 from receipts.cmc.client import build_client
 from receipts.config import Settings
 from receipts.formatting import format_date
@@ -133,6 +133,8 @@ class BotCore:
         try:
             receipt = await self.pipeline.check(text, msg.forwarded_on, "telegram")
         except DailyBudgetReached as exc:
+            return str(exc)
+        except CheckTimedOut as exc:  # the model or CMC was too slow; it is not a crash
             return str(exc)
         except ValueError as exc:  # empty, longer than 4000 characters
             return f"Can't check that: {exc}"

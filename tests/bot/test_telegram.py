@@ -11,7 +11,7 @@ from telegram import Chat, Message, MessageOriginUser, Update, User
 from telegram.ext import Application
 
 from receipts.bot import telegram as t
-from receipts.check.pipeline import DailyBudgetReached, Pipeline
+from receipts.check.pipeline import CheckTimedOut, DailyBudgetReached, Pipeline
 from receipts.cmc.client import build_client
 from receipts.config import Settings
 from receipts.store import db
@@ -139,6 +139,12 @@ async def test_answer_daily_budget_and_failures(
 
     monkeypatch.setattr(bot.pipeline, "check", over)
     assert "Checks resume at 00:00 UTC" in await bot.answer(t.Incoming("BTC at 97K", 1))
+
+    async def slow(*a: Any, **k: Any) -> Any:
+        raise CheckTimedOut(50)
+
+    monkeypatch.setattr(bot.pipeline, "check", slow)
+    assert "took longer than 50 seconds" in await bot.answer(t.Incoming("BTC at 97K", 1))
 
     async def boom(*a: Any, **k: Any) -> Any:
         raise RuntimeError("db gone")

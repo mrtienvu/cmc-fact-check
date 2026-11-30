@@ -7,5 +7,7 @@
   "r-015": "\"Bitcoin closed the week at $65,300 (−12.6%)\": the weekly change in brackets has no verb or window; the model skipped it. Labelled can't-check, so the reader loses nothing but a \"Can't check\" line.",
   "r-027": "\"…its lowest level in 12 weeks\": the model took \"12 weeks\" as a claim (a duration, not a number to check). It ends as can't-check, but the card shows the claimed value as \"+12.00%\". Costs precision, not correctness.",
   "r-038": "\"after a drop to roughly $61,947–$62,080\": the label keeps the first number of the range as one can't-check claim; the model returned both ends. Extra can't-check line, no wrong verdict.",
-  "s-014": "\"50% of holders are in profit\": the model extracted a non-claim statistic as type other. It is shown as can't-check, so it is harmless, but it is a false positive."
+  "s-014": "\"50% of holders are in profit\": the model extracted a non-claim statistic as type other. It is shown as can't-check, so it is harmless, but it is a false positive.",
+  "s-003": "\"down 3% over the last 24 hours\" (SOL): the extractor found the nearby \"trades near $225\" price but skipped the percentage move, so one checkable claim is missed. The reader loses one line; no wrong verdict is shown.",
+  "r-037": "\"down about 23% over the last 30 days\": a percentage change of total crypto market cap, labelled type other (can't-check in v1). The extractor kept the $2.07 trillion level but skipped the 23% move, so the post is one \"Can't check\" line short. No verdict is wrong."
 }

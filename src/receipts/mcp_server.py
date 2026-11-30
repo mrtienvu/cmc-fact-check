@@ -20,7 +20,7 @@ from mcp.server.mcpserver import Context, MCPServer
 from mcp.server.mcpserver.exceptions import ToolError
 from mcp.server.transport_security import TransportSecuritySettings
 
-from receipts.check.pipeline import DailyBudgetReached, Pipeline
+from receipts.check.pipeline import CheckTimedOut, DailyBudgetReached, Pipeline
 from receipts.cmc.client import CmcClient, build_client
 from receipts.config import Settings
 from receipts.models import Receipt
@@ -145,7 +145,7 @@ def build_server(checker: Checker, allow: Callable[[str], bool] | None = None) -
             raise ToolError("written_at must be a date like 2026-11-01") from exc
         try:
             receipt = await checker.pipeline().check(text, day, source="mcp")
-        except (ValueError, DailyBudgetReached) as exc:  # bad input, or today's budget used
+        except (ValueError, DailyBudgetReached, CheckTimedOut) as exc:
             raise ToolError(str(exc)) from exc
         return tool_result(receipt, checker.settings.base_url)
 

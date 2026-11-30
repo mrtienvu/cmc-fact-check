@@ -53,6 +53,12 @@ class Settings(BaseSettings):
     # Limits
     max_text_chars: int = Field(default=4000, ge=1)
     api_rate_limit_per_min: int = Field(default=20, ge=1)
+    # A check must answer before the web UI's 60 s timeout (web/lib.js). The LLM chain (primary +
+    # fallback, each with LLM_TIMEOUT_S and LLM_MAX_RETRIES) gets LLM_BUDGET_S; when it runs out,
+    # the rule extractor answers instead. CHECK_TIMEOUT_S is the hard cap for the whole pipeline
+    # (guard, LLM, CMC, receipt); the REST API replies 504 instead of leaving the browser hanging.
+    llm_budget_s: float = Field(default=35.0, gt=0)
+    check_timeout_s: float = Field(default=50.0, gt=0)
     # live CMC credits per UTC day (checks + snapshot job); new checks stop when reached.
     # Basic = 15,000/month ≈ 500/day, so 450 leaves a margin. 0 = no cap.
     daily_credit_budget: int = Field(default=450, ge=0)
