@@ -126,6 +126,22 @@ def test_log_status_samples(client: TestClient) -> None:
     assert all(s["text"] for s in samples)
 
 
+def test_log_filtered_to_one_check(client: TestClient) -> None:
+    client.post("/api/check", json={"text": "ETH at 3.4K"})
+    body = client.post("/api/check", json={"text": "BTC at 97K and ETH at 3.4K."}).json()
+    ids = {e["call_id"] for r in body["results"] for e in r["evidence"]}
+    rows = client.get("/api/log", params={"ids": ",".join(map(str, ids))}).json()
+    assert {r["id"] for r in rows} == ids
+    assert [r["id"] for r in rows] == sorted(ids, reverse=True)
+    assert len(client.get("/api/log").json()) > len(ids)  # unfiltered: every call
+    assert client.get("/api/log", params={"ids": " 1 , 2 "}).status_code == 200
+
+
+@pytest.mark.parametrize("ids", ["", "abc", "1,,2", "0", "-1", "1.5", ",".join(["1"] * 501)])
+def test_log_ids_must_be_positive_ints(client: TestClient, ids: str) -> None:
+    assert client.get("/api/log", params={"ids": ids}).status_code == 422
+
+
 def test_samples_match_the_golden_dataset() -> None:
     import json
 
@@ -140,9 +156,9 @@ def test_samples_match_the_golden_dataset() -> None:
 
 def test_api_log_never_shows_a_key(client: TestClient) -> None:
     client.post("/api/check", json={"text": "BTC at 97K"})
-    raw = client.get("/api/log").text
-    assert "X-CMC_PRO_API_KEY" not in raw
-    assert "api_key" not in raw.lower()
+    for raw in (client.get("/api/log").text, client.get("/api/log", params={"ids": "1,2"}).text):
+        assert "X-CMC_PRO_API_KEY" not in raw
+        assert "api_key" not in raw.lower()
 
 
 INJECTION = (

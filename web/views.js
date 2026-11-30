@@ -1,6 +1,6 @@
 // The other tabs (T3.2): How claims are judged, API & MCP, API log. Wording from the prototype.
 import { $, LOG_LIMIT, api, copyTo, h, pill, setLogCount } from "./dom.js";
-import { VERDICT_ORDER } from "./lib.js";
+import { VERDICT_ORDER, cachedCallIds, checkCallIds } from "./lib.js";
 
 const VERDICT_TEXT = {
   correct: "Within the tight tolerance for its type at the claim's date.",
@@ -182,17 +182,29 @@ export function renderConnect() {
 
 // ------------------------------------------------------------------ API log
 
-export async function renderLog() {
+/**
+ * The API log tab. `filter` = {check, receipt?} shows only the calls behind one check's numbers
+ * (T3.15, the run trace's "View calls" link); the receipt is fetched when the page doesn't have it.
+ */
+export async function renderLog(filter = null) {
   const v = $("#view-api-log");
   v.replaceChildren(title("API log"), h("div", { class: "card empty" }, "Loading…"));
   let rows;
+  let cached = 0; // filtered view: calls this check got from the cache (their rows are the original fetch)
   try {
-    rows = await api(`/api/log?limit=${LOG_LIMIT}`);
+    if (filter) {
+      const receipt = filter.receipt || (await api(`/api/receipts/${encodeURIComponent(filter.check)}`));
+      const ids = checkCallIds(receipt);
+      cached = cachedCallIds(receipt).length;
+      rows = ids.length ? await api(`/api/log?ids=${ids.join(",")}`) : [];
+    } else {
+      rows = await api(`/api/log?limit=${LOG_LIMIT}`);
+      setLogCount(rows.length);
+    }
   } catch (err) {
     v.replaceChildren(title("API log"), errorCard(err));
     return;
   }
-  setLogCount(rows.length);
   const used = [...new Set(rows.map((r) => r.endpoint))];
   const credits = rows.reduce((n, r) => n + r.credits, 0);
   const errors = rows.filter((r) => r.http_status == null || r.http_status >= 400).length;
@@ -205,8 +217,20 @@ export async function renderLog() {
       h(
         "div",
         { style: "display:flex;flex-wrap:wrap;gap:12px;justify-content:space-between;align-items:flex-end" },
-        title("API log", ["The latest CoinMarketCap requests made by this server, newest first, with the key stripped. Repeat requests are served from cache and cost nothing."]),
-        h("div", { class: "actions" }, msg, h("button", { type: "button", class: "btn ghost small", onclick: () => copyTo(list, msg) }, "Copy endpoints used")),
+        title(
+          "API log",
+          filter
+            ? ["The CoinMarketCap requests behind the numbers in check ", h("span", { class: "mono" }, filter.check), ", newest first, with the key stripped. A call that backs several claims is listed once.", cached ? ` ${cached} of them came from the cache for this check and cost it nothing; their rows show the original request, with its time and credits.` : null]
+            : ["The latest CoinMarketCap requests made by this server, newest first, with the key stripped. Repeat requests are served from cache and cost nothing."],
+        ),
+        h(
+          "div",
+          { class: "actions" },
+          msg,
+          filter ? h("a", { href: `/r/${encodeURIComponent(filter.check)}`, target: "_blank", rel: "noopener" }, "Open receipt") : null,
+          filter ? h("a", { class: "btn ghost small", href: "#api-log" }, "Show all calls") : null,
+          h("button", { type: "button", class: "btn ghost small", onclick: () => copyTo(list, msg) }, "Copy endpoints used"),
+        ),
       ),
       h(
         "div",
@@ -242,7 +266,7 @@ export async function renderLog() {
                 ),
               ),
             )
-          : h("div", { class: "empty" }, "No calls yet. Check a post first."),
+          : h("div", { class: "empty" }, filter ? "This check made no CoinMarketCap calls." : "No calls yet. Check a post first."),
       ),
     ),
   );

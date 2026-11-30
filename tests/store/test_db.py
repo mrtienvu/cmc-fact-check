@@ -80,6 +80,17 @@ def test_log_api_call_strips_and_lists_newest_first(conn: sqlite3.Connection) ->
     assert len(db.recent_api_log(conn, limit=1)) == 1
 
 
+def test_api_log_by_ids(conn: sqlite3.Connection) -> None:
+    ids = [
+        db.log_api_call(conn, ts="t", endpoint=f"/e{i}", params={}, served_from="fixture")
+        for i in range(4)
+    ]
+    rows = db.api_log_by_ids(conn, [ids[0], ids[2], ids[2], 999])
+    assert [r["endpoint"] for r in rows] == ["/e2", "/e0"]  # newest first, no repeats
+    assert rows[0]["params"] == {}
+    assert db.api_log_by_ids(conn, []) == []
+
+
 def test_key_never_reaches_the_table(conn: sqlite3.Connection) -> None:
     db.log_api_call(
         conn,

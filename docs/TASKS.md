@@ -175,6 +175,9 @@ Legend: `[ ]` todo · `[~]` in progress · `[x]` done · `[!]` blocked (say why)
 - [x] **T3.14** Receipt page share polish (UI design review 2026-11-29, Tien: add) · owner: claude · deps: T3.2 · V: L1 L2 L5
   - AC: `checked_at` formatted through `formatting.py` (same style as the app); a 5-count verdict row under the headline; `og:description` carries the counts; a static `og:image` PNG + `twitter:card`; tests check the formatted time, the score row and the og tags.
   - ✔ 2026-11-29: `formatting.format_datetime` ("29 Nov 2026 12:19 UTC"); 5-tile row under the headline (none when withheld or no claims); `share_description` ("1 correct · 4 wrong · 1 can't check · checked against CoinMarketCap data") in description/og/twitter tags; `web/og.png` 1200x630 (source `docs/og-image.html`) + `summary_large_image`. Checked in headless Chromium.
+- [x] **T3.15** "View calls" from the run trace (Tien, 2026-11-30: a link in step 4 to this check's API log; chose the filtered-log option, REST change OK) · owner: claude · deps: T3.2 · V: L1 L2 L5
+  - AC: step 4 of the trace links to `#api-log?check=<id>` after a check; the API log tab then lists only the rows behind that receipt's evidence (`call_id`s, unique), with "Show all calls" and "Open receipt"; works after a reload; `GET /api/log?ids=` (positive ints, ≤500, else 422); the trace's call/credit counts don't double-count a call shared by claims.
+  - ✔ 2026-11-30: `db.api_log_by_ids`, `GET /api/log?ids=` (SPEC §8); `lib.checkCallIds` / `cachedCallIds` / `parseRoute`; "View calls →" in step 4; filtered API log with a note when calls came from the cache. Checked in headless Chromium at 1280 and 390 px.
 - [ ] **T3.9** Milestone review M3 = **feature freeze** · owner: tien
 
 ## M4 · Submission — Sun 6 → Tue 8 Dec (hard deadline 10 Dec 06:59 Bangkok)

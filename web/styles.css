@@ -38,6 +38,7 @@ main.wrap{padding-top:28px;padding-bottom:64px}
 .chip{padding:3px 9px;border-radius:999px;background:#ECEEEA;color:var(--ink2);font-size:12px}
 .btn{min-height:44px;padding:0 18px;border:0;border-radius:10px;background:var(--accent);color:#fff;font-weight:600}
 .btn.dark{background:var(--ink)} .btn.ghost{background:#fff;color:var(--ink);border:1px solid var(--line)} .btn.small{min-height:34px;padding:0 12px;font-size:13px}
+a.btn{display:inline-flex;align-items:center;text-decoration:none} /* a link that looks like a button (T3.15 "Show all calls") */
 .input,textarea{font:inherit;border:1px solid #C7CBC4;border-radius:10px;background:#fff;color:var(--ink);padding:8px 12px;min-height:40px}
 textarea{resize:vertical;width:100%}
 pre.json{margin:0;padding:12px 14px;background:#101314;color:#D5DCDA;font:12px/18px var(--mono);overflow:auto;max-height:280px;border-radius:10px;white-space:pre-wrap}
@@ -85,6 +86,7 @@ mark.inj.off{text-decoration:none}
 .stage .dot{width:10px;height:10px;border-radius:50%;background:#C7CBC4;flex:none}
 .stage .who{margin-left:auto;font-size:11px;font-family:var(--mono)}
 .stage .lbl{min-width:0} .stage .note{display:block;font-size:12px;line-height:16px}
+.stage .calls-link{display:inline-block;margin-top:2px;font-size:12px;line-height:16px;color:var(--accent-ink);text-decoration:none;border-radius:4px} .stage .calls-link:hover{text-decoration:underline}
 .stage.run{color:var(--accent-ink);background:var(--accent-soft)} .stage.run .dot{background:var(--accent);animation:pulse 1s infinite}
 .stage.done{color:var(--ink2)} .stage.done .dot{background:#16A34A}
 .stage.fail{color:var(--bad);background:var(--bad-bg)} .stage.fail .dot{background:#DC2626}
