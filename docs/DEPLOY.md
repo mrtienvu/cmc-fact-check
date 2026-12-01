@@ -86,8 +86,8 @@ Set these (leave the rest as in `.env.example`):
 | `CMC_PLAN` | `basic` (only a fallback label; the app reads the real plan from CMC hourly) |
 | `LLM_BASE_URL`, `LLM_API_KEY`, `LLM_MODEL` | as in your local `.env` |
 | `LLM_FALLBACK_BASE_URL`, `LLM_FALLBACK_API_KEY`, `LLM_FALLBACK_MODEL` | optional second LLM provider, tried when the first fails (leave empty to skip) |
-| `LLM_BUDGET_S` | `35` (total LLM time; past it the rule extractor answers; keep it below `CHECK_TIMEOUT_S`) |
-| `CHECK_TIMEOUT_S` | `50` (hard cap per check; the API answers 504; keep it below the UI's 60 s abort) |
+| `LLM_BUDGET_S` | `35` (total LLM time; the primary gets half when a fallback LLM is set; past it the rule extractor answers; must be below `CHECK_TIMEOUT_S`, or the app refuses to start) |
+| `CHECK_TIMEOUT_S` | `50` (per check: CMC claims not fetched shortly before it become "can't check"; a hang elsewhere answers 504; `CHECK_TIMEOUT_S + RECAPTCHA_TIMEOUT_S` must be ≤ 57, under the UI's 60 s abort) |
 | `TELEGRAM_BOT_TOKEN` | the BotFather token |
 | `BASE_URL` | `https://receipts.<your-domain>` (receipt links, and `/mcp` only accepts this host) |
 | `PORT` | `127.0.0.1:8000` (only the HTTPS proxy on this host can reach the app) |

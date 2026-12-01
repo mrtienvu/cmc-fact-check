@@ -80,3 +80,37 @@ def test_get_settings_is_cached() -> None:
     get_settings.cache_clear()
     assert get_settings() is get_settings()
     get_settings.cache_clear()
+
+
+def test_timeout_defaults_fit_under_the_ui_abort() -> None:
+    from receipts.config import UI_TIMEOUT_S
+
+    s = Settings()
+    assert s.llm_budget_s < s.check_timeout_s
+    assert s.check_timeout_s + s.recaptcha_timeout_s <= UI_TIMEOUT_S - 3
+
+
+@pytest.mark.parametrize(
+    ("kw", "names"),
+    [
+        ({"llm_budget_s": 50, "check_timeout_s": 50}, "LLM_BUDGET_S"),
+        ({"llm_budget_s": 55, "check_timeout_s": 50}, "CHECK_TIMEOUT_S"),
+        ({"check_timeout_s": 55, "recaptcha_timeout_s": 5}, "RECAPTCHA_TIMEOUT_S"),
+    ],
+)
+def test_inconsistent_timeouts_are_rejected(kw: dict[str, float], names: str) -> None:
+    from pydantic import ValidationError
+
+    with pytest.raises(ValidationError, match=names):
+        Settings(**kw)  # type: ignore[arg-type]
+
+
+def test_ui_timeout_matches_the_web_constant() -> None:
+    import re
+
+    from receipts.config import UI_TIMEOUT_S
+
+    lib = (Path(__file__).resolve().parents[1] / "web" / "lib.js").read_text("utf-8")
+    found = re.search(r"CHECK_TIMEOUT_MS\s*=\s*(\d+)", lib)
+    assert found is not None
+    assert int(found.group(1)) == UI_TIMEOUT_S * 1000

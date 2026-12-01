@@ -8,6 +8,7 @@ gets an api_log row whose id becomes the Evidence `call_id`. Plan errors (CLAUDE
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import sqlite3
 import time
 from collections.abc import Awaitable, Callable
@@ -165,6 +166,7 @@ class CmcClient:
         self.last_plan_error: str | None = None
         self._plan: str | None = None
         self._plan_at = 0.0
+        self._inflight: set[asyncio.Future[CmcResponse]] = set()  # shielded calls (see `get`)
 
     async def plan(self) -> str:
         """The key's plan: read from /v1/key/info at most hourly (live), else CMC_PLAN.
@@ -201,6 +203,23 @@ class CmcClient:
             return CmcResponse(
                 hit[1], original.model_copy(update={"served_from": "cache", "credits": 0})
             )
+        # Shielded: if the check's deadline cancels us mid-request, the request still finishes,
+        # so its credits reach api_log (the daily cap reads it) and a retry hits the cache.
+        task = asyncio.ensure_future(self._fetch_and_log(path, params, key))
+        self._inflight.add(task)
+        task.add_done_callback(self._settle)
+        return await asyncio.shield(task)
+
+    def _settle(self, task: asyncio.Future[CmcResponse]) -> None:
+        """Forget a finished call; read its error so an abandoned one isn't reported unseen."""
+        self._inflight.discard(task)
+        with contextlib.suppress(asyncio.CancelledError):
+            task.exception()
+
+    async def _fetch_and_log(
+        self, path: str, params: dict[str, str], key: tuple[str, tuple[tuple[str, str], ...]]
+    ) -> CmcResponse:
+        """One uncached call: fetch, write its api_log row, classify, fill the cache."""
         served: ServedFrom = "fixture" if self.settings.mock_mode else "live"
         try:
             status, body = await self._fetch(path, params)
