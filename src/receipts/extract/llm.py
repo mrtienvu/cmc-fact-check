@@ -10,6 +10,7 @@ through `validate()` (span rule, sanity, dedupe).
 
 from __future__ import annotations
 
+import asyncio
 import hashlib
 import json
 import logging
@@ -167,9 +168,11 @@ class LlmExtractor:
         model: str,
         fallback: Callable[[str, date], Sequence[Mapping[str, Any]]] = rules.extract,
         secondary: Provider | None = None,
+        budget_s: float | None = None,
     ) -> None:
         self.chat, self.model, self.fallback = chat, model, fallback
         self.secondary = secondary
+        self.budget_s = budget_s  # LLM_BUDGET_S for the whole chain; None = no deadline
 
     def _rules(self, text: str, written_at: date, reason: str) -> Extraction:
         claims = [dict(c) for c in self.fallback(text, written_at)]
@@ -197,14 +200,44 @@ class LlmExtractor:
                 ]
         return INVALID_TWICE
 
+    async def _ask_within(
+        self, chat: ChatClient, messages: Messages, deadline: float | None, slow: str
+    ) -> list[dict[str, Any]] | str:
+        """`_ask` with a deadline (loop time); past it, the reason `slow`.
+
+        Only our own deadline lands here: `_ask` turns any error the SDK raises (a TimeoutError
+        too) into "the LLM call failed (…)".
+        """
+        if deadline is None:
+            return await self._ask(chat, messages)
+        try:
+            async with asyncio.timeout_at(deadline):
+                return await self._ask(chat, messages)
+        except TimeoutError:
+            return slow
+
     async def extract(self, cleaned_text: str, written_at: date) -> Extraction:
-        """Claims from the LLM, else from the fallback LLM, else from the rules."""
+        """Claims from the LLM, else from the fallback LLM, else from the rules.
+
+        With `budget_s`, the whole chain answers within it: the primary gets half of it when a
+        fallback LLM is set (all of it otherwise), and the fallback gets what is left. A slow
+        provider is treated like a failed one.
+        """
         messages: Messages = [
             {"role": "system", "content": SYSTEM_PROMPT},
             {"role": "user", "content": user_message(cleaned_text, written_at)},
         ]
+        end = first = None
+        slow_first = slow_second = ""
+        if self.budget_s is not None:
+            budget = self.budget_s
+            first_s = budget / 2 if self.secondary is not None else budget
+            now = asyncio.get_running_loop().time()
+            end, first = now + budget, now + first_s
+            slow_first = f"the LLM took longer than {first_s:g} seconds"
+            slow_second = f"the LLM budget of {budget:g} seconds ran out"
         try:
-            got = await self._ask(self.chat, messages)
+            got = await self._ask_within(self.chat, messages, first, slow_first)
             if not isinstance(got, str):
                 return Extraction(got, "llm", model=self.model)
             reason = got
@@ -214,7 +247,7 @@ class LlmExtractor:
                     reason,
                     self.secondary.model,
                 )
-                got = await self._ask(self.secondary.chat, messages)
+                got = await self._ask_within(self.secondary.chat, messages, end, slow_second)
                 if not isinstance(got, str):
                     return Extraction(got, "llm", model=self.secondary.model)
                 reason = f"{reason}; fallback: {got}"
@@ -327,10 +360,12 @@ def build_extractor(settings: Settings) -> LlmExtractor | None:
     behind it; the fallback alone without a primary key; None with neither."""
     if settings.mock_mode:
         chat = RecordedChat(settings.llm_recorded_dir / settings.llm_model)
-        return LlmExtractor(chat, model=settings.llm_model)
+        return LlmExtractor(chat, model=settings.llm_model, budget_s=settings.llm_budget_s)
     primary, secondary = live_chat(settings), fallback_provider(settings)
     if primary is not None:
-        return LlmExtractor(primary, model=settings.llm_model, secondary=secondary)
+        return LlmExtractor(
+            primary, model=settings.llm_model, secondary=secondary, budget_s=settings.llm_budget_s
+        )
     if secondary is not None:
-        return LlmExtractor(secondary.chat, model=secondary.model)
+        return LlmExtractor(secondary.chat, model=secondary.model, budget_s=settings.llm_budget_s)
     return None

@@ -79,6 +79,9 @@ def main() -> int:
             "CMC_API_KEY": "",
             "LLM_API_KEY": "",
             "LLM_FALLBACK_API_KEY": "",
+            # a developer's .env must not make the UI session path require a captcha token
+            "RECAPTCHA_SITE_KEY": "",
+            "RECAPTCHA_SECRET_KEY": "",
             "BASE_URL": base,
             "REQUIRE_API_KEY": "true",
             "API_KEYS": f"smoke:{auth.hash_key(key)}",

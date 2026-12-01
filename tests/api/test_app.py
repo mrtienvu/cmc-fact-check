@@ -194,3 +194,15 @@ def test_daily_budget_reached_is_429(client: TestClient, monkeypatch: pytest.Mon
     resp = client.post("/api/check", json={"text": "BTC at 97K"})
     assert resp.status_code == 429
     assert "00:00 UTC" in resp.json()["detail"]
+
+
+def test_check_timeout_is_504(client: TestClient, monkeypatch: pytest.MonkeyPatch) -> None:
+    from receipts.check import pipeline as p
+
+    async def slow(*args: Any, **kwargs: Any) -> Any:
+        raise p.CheckTimedOut(50)
+
+    monkeypatch.setattr(client.app.state.pipeline, "check", slow)  # type: ignore[attr-defined]
+    resp = client.post("/api/check", json={"text": "BTC at 97K"})
+    assert resp.status_code == 504
+    assert "took longer than 50 seconds" in resp.json()["detail"]

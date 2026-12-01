@@ -46,6 +46,8 @@ const S = {
 const TIMEOUT_MSG =
   `This check took longer than ${CHECK_TIMEOUT_MS / 1000} seconds, so it was stopped. ` +
   "CoinMarketCap or the AI model may be slow right now; try again in a minute.";
+const SESSION_TIMEOUT_MS = 10000;
+const SESSION_TIMEOUT_MSG = "Couldn't reach the Receipts server. Check your connection and try again.";
 const fmtN = (n) => n.toLocaleString("en-US");
 
 // ------------------------------------------------------------------ reCAPTCHA v3 (T2.14)
@@ -128,23 +130,39 @@ async function runCheck() {
   S.startedAt = Date.now();
   paintCheck();
   const tick = setInterval(paintProgress, 250);
-  const ctrl = new AbortController();
-  const timer = setTimeout(() => ctrl.abort(), CHECK_TIMEOUT_MS);
+  let timer;
+  let aborted = false; // the current attempt ran out of time
   const sample = S.samples.find((s) => s.id === S.sample && s.text === S.text);
   const payload = { text: S.text, source: sample ? sample.author : "web" };
   if (S.date) payload.written_at = S.date;
   if (!S.guardOn) payload.guard = false; // only offered when the server has DEMO_TOGGLES on
-  const signal = ctrl.signal;
+  // One attempt: a fresh token first (Google can take a few seconds, and tokens are single-use),
+  // then the 60 s clock starts, so a slow reCAPTCHA never eats the server's time.
+  const send = async () => {
+    const req = await checkRequest(payload);
+    const ctrl = new AbortController();
+    clearTimeout(timer);
+    aborted = false;
+    timer = setTimeout(() => {
+      aborted = true;
+      ctrl.abort();
+    }, CHECK_TIMEOUT_MS);
+    return api("/api/check", { ...req, signal: ctrl.signal });
+  };
   try {
     try {
-      S.receipt = await api("/api/check", { ...(await checkRequest(payload)), signal });
+      S.receipt = await send();
     } catch (err) {
       if (err.status !== 401) throw err;
-      await api("/api/session", { signal }); // the UI session expired or the server restarted: renew once
-      S.receipt = await api("/api/check", { ...(await checkRequest(payload)), signal }); // a new token: single-use
+      clearTimeout(timer); // the renewal is not part of the check's 60 s
+      // the UI session expired or the server restarted: renew once, then a new attempt
+      await api("/api/session", { signal: AbortSignal.timeout(SESSION_TIMEOUT_MS) });
+      S.receipt = await send();
     }
   } catch (err) {
-    S.error = signal.aborted ? TIMEOUT_MSG : err.message;
+    if (aborted) S.error = TIMEOUT_MSG;
+    else if (err.name === "TimeoutError") S.error = SESSION_TIMEOUT_MSG; // the renewal hung
+    else S.error = err.message;
   } finally {
     clearTimeout(timer);
     clearInterval(tick);

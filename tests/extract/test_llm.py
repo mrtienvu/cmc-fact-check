@@ -355,3 +355,73 @@ def test_build_extractor_wires_the_fallback(tmp_path: Path) -> None:
     plain = llm.build_extractor(Settings(mock_mode=False, llm_api_key=SecretStr("k")))
     assert plain is not None
     assert plain.secondary is None
+
+
+class SlowChat:
+    """Never answers within a test's budget; counts how often it was asked."""
+
+    def __init__(self) -> None:
+        self.calls = 0
+
+    async def complete(self, messages: Any, schema: Any) -> str:
+        import asyncio
+
+        self.calls += 1
+        await asyncio.sleep(10)
+        return json.dumps(GOOD)
+
+
+async def test_slow_primary_leaves_the_secondary_its_share_of_the_budget() -> None:
+    primary, secondary = SlowChat(), FakeChat(json.dumps(GOOD))
+    ex = llm.LlmExtractor(
+        primary, model="primary-m", secondary=llm.Provider(secondary, "second-m"), budget_s=0.2
+    )
+    out = await ex.extract(TEXT, DAY)
+    assert (out.extractor, out.model, out.fallback_reason) == ("llm", "second-m", None)
+    assert primary.calls == 1
+    assert len(secondary.calls) == 1
+
+
+async def test_both_slow_fall_back_to_rules_with_both_reasons() -> None:
+    ex = llm.LlmExtractor(
+        SlowChat(), model="primary-m", secondary=llm.Provider(SlowChat(), "second-m"), budget_s=0.1
+    )
+    out = await ex.extract(TEXT, DAY)
+    assert out.extractor == "rules"
+    assert out.fallback_reason == (
+        "the LLM took longer than 0.05 seconds; fallback: the LLM budget of 0.1 seconds ran out"
+    )
+    assert [c["span"] for c in out.claims] == ["BTC at $97K"]
+
+
+async def test_without_a_secondary_the_primary_gets_the_whole_budget() -> None:
+    import asyncio
+
+    class Takes:
+        async def complete(self, messages: Any, schema: Any) -> str:
+            await asyncio.sleep(0.06)  # more than half the budget, less than all of it
+            return json.dumps(GOOD)
+
+    out = await llm.LlmExtractor(Takes(), model="m", budget_s=0.5).extract(TEXT, DAY)
+    assert (out.extractor, out.model) == ("llm", "m")
+
+
+async def test_slow_single_provider_falls_back_to_rules() -> None:
+    out = await llm.LlmExtractor(SlowChat(), model="m", budget_s=0.01).extract(TEXT, DAY)
+    assert out.extractor == "rules"
+    assert out.fallback_reason == "the LLM took longer than 0.01 seconds"
+
+
+async def test_no_budget_means_no_deadline() -> None:
+    out = await llm.LlmExtractor(FakeChat(json.dumps(GOOD)), model="m").extract(TEXT, DAY)
+    assert out.extractor == "llm"
+
+
+def test_build_extractor_passes_the_budget() -> None:
+    from pydantic import SecretStr
+
+    from receipts.config import Settings
+
+    live = llm.build_extractor(Settings(mock_mode=False, llm_api_key=SecretStr("k")))
+    assert live is not None
+    assert live.budget_s == 35.0

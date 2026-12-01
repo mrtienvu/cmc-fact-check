@@ -84,7 +84,8 @@ def test_ui_sends_a_fresh_recaptcha_token_per_check() -> None:
     assert captcha.HEADER in app_js.lower()
     assert f'action: "{captcha.ACTION}"' in app_js
     assert "https://www.google.com/recaptcha/api.js?render=" in app_js
-    assert app_js.count("await checkRequest(") == 2  # first try and the 401 retry
+    assert app_js.count("await checkRequest(") == 1  # inside send(): a new token per attempt
+    assert app_js.count("await send()") == 2  # first try and the 401 retry
     assert ".grecaptcha-badge" in (root / "styles.css").read_text("utf-8")  # hidden; note shown
 
 

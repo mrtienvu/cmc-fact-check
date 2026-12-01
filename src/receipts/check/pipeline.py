@@ -6,13 +6,15 @@ pure checkers decide every verdict. In MOCK_MODE "today" is the fixture set's da
 
 from __future__ import annotations
 
+import asyncio
+import logging
 import secrets
 import sqlite3
 from collections.abc import Callable, Mapping, Sequence
 from datetime import UTC, date, datetime
 from typing import Any
 
-from receipts.check.checkers import DASH, check_claim, claimed_display
+from receipts.check.checkers import DASH, Observation, check_claim, claimed_display
 from receipts.check.fetch import Fetcher
 from receipts.check.tolerances import load_tolerances
 from receipts.cmc.client import CmcClient
@@ -34,7 +36,12 @@ from receipts.models import (
 from receipts.resolve.timing import effective_date
 from receipts.store import db
 
+logger = logging.getLogger(__name__)
+
 Extractor = Callable[[str, date], Sequence[Mapping[str, Any]]]
+# The CMC stage stops this long before CHECK_TIMEOUT_S (at most a tenth of it), leaving time to
+# read the plan and save the receipt.
+RECEIPT_MARGIN_S = 3.0
 NO_LLM_KEY = "no LLM key configured"
 GUARD_OFF_NOTE = "Demo: the guard layer was switched off for this check."
 
@@ -49,10 +56,29 @@ class DailyBudgetReached(Exception):
         )
 
 
+class CheckTimedOut(Exception):
+    """The whole check exceeded CHECK_TIMEOUT_S: answer now instead of leaving the UI hanging."""
+
+    def __init__(self, seconds: float) -> None:
+        super().__init__(
+            f"This check took longer than {seconds:g} seconds, so it was stopped. "
+            "CoinMarketCap or the AI model may be slow right now; try again in a minute."
+        )
+
+
 FAILED_RULE = (
     "This claim couldn't be checked because of an unexpected problem with the data; "
     "the other claims are not affected."
 )
+
+
+def cmc_slow_note(n: int) -> str:
+    """The receipt note when the CMC stage ran out of time with `n` claims left."""
+    claims = "claim was" if n == 1 else "claims were"
+    return (
+        f"CoinMarketCap was too slow to answer in time, so {n} {claims} not checked. "
+        "Try again in a minute."
+    )
 
 
 def failed_result(claim: Claim) -> CheckResult:
@@ -117,7 +143,10 @@ class Pipeline:
         self.tolerances = load_tolerances(settings.tolerance_overrides)
 
     async def extract(self, cleaned_text: str, written: date) -> Extraction:
-        """Raw claims from the LLM extractor (it falls back itself) or a plain rule function."""
+        """Raw claims from the LLM extractor (it falls back itself) or a plain rule function.
+
+        The LLM extractor keeps its own time budget (LLM_BUDGET_S), then the rules answer.
+        """
         if isinstance(self.extractor, LlmExtractor):
             return await self.extractor.extract(cleaned_text, written)
         raw = [dict(c) for c in self.extractor(cleaned_text, written)]
@@ -165,9 +194,65 @@ class Pipeline:
     ) -> Receipt:
         """Check one text and return (and store, if a DB is attached) its Receipt.
 
+        The whole pipeline is bounded by CHECK_TIMEOUT_S. The CMC stage stops a little before
+        it, and the claims it didn't reach become "can't check" (cmc_unavailable); only a hang
+        elsewhere raises `CheckTimedOut`, so the API can answer before the web UI's 60 s abort.
         `guard=False` (the demo switch; the API allows it only with DEMO_TOGGLES) skips the
         guard. Verdicts are still computed by code, and the consistency rule still applies.
         """
+        limit = self.settings.check_timeout_s
+        deadline = asyncio.get_running_loop().time() + limit
+        try:
+            async with asyncio.timeout_at(deadline) as cm:
+                return await self._check(text, written_at, source, guard=guard, deadline=deadline)
+        except TimeoutError:
+            if not cm.expired():  # raised inside, not our deadline
+                raise
+            logger.warning("check timed out after %g s (CHECK_TIMEOUT_S)", limit)
+            raise CheckTimedOut(limit) from None
+
+    async def _observe_all(
+        self, claims: Sequence[Claim], written: date, today: date, deadline: float
+    ) -> tuple[list[CheckResult], list[str]]:
+        """Check each claim against CMC until `deadline`; the rest are cmc_unavailable."""
+        results: list[CheckResult] = []
+        notes: list[str] = []
+        for i, claim in enumerate(claims):
+            day = effective_date(written, claim.as_of)
+            try:
+                async with asyncio.timeout_at(deadline) as cm:
+                    obs = await self.fetcher.observe(claim, day, today)
+                result = check_claim(claim, obs, self.tolerances, day=day, today=today)
+                if obs.note and obs.note not in notes:  # e.g. which coin a ticker means
+                    notes.append(obs.note)
+            except TimeoutError:
+                if not cm.expired():  # raised inside the fetch, not our deadline
+                    result = failed_result(claim)
+                else:
+                    left = claims[i:]
+                    logger.warning(
+                        "CoinMarketCap stage ran out of time; %d claim(s) not checked", len(left)
+                    )
+                    slow = Observation(unavailable="cmc_unavailable")
+                    for rest in left:
+                        d = effective_date(written, rest.as_of)
+                        results.append(check_claim(rest, slow, self.tolerances, day=d, today=today))
+                    return results, [*notes, cmc_slow_note(len(left))]
+            except Exception:  # one bad claim must not fail the receipt (review B2)
+                result = failed_result(claim)
+            results.append(result)
+        return results, notes
+
+    async def _check(
+        self,
+        text: str,
+        written_at: date | None,
+        source: str | None,
+        *,
+        guard: bool,
+        deadline: float,
+    ) -> Receipt:
+        """The work of one check (see `check`, which adds the deadline)."""
         if not text.strip():
             raise ValueError("text is empty")
         if len(text) > self.settings.max_text_chars:
@@ -182,16 +267,11 @@ class Pipeline:
         validated = validate(extraction.claims, guarded.cleaned_text, guarded.report)
         results: list[CheckResult] = []
         if not validated.withheld:
-            for claim in validated.claims:
-                day = effective_date(written, claim.as_of)
-                try:
-                    obs = await self.fetcher.observe(claim, day, today)
-                    result = check_claim(claim, obs, self.tolerances, day=day, today=today)
-                    if obs.note and obs.note not in notes:  # e.g. which coin a ticker means
-                        notes = [*notes, obs.note]
-                except Exception:  # one bad claim must not fail the receipt (review B2)
-                    result = failed_result(claim)
-                results.append(result)
+            margin = min(RECEIPT_MARGIN_S, self.settings.check_timeout_s / 10)
+            results, found = await self._observe_all(
+                validated.claims, written, today, deadline - margin
+            )
+            notes = [*notes, *(n for n in found if n not in notes)]
         summary = summarize(results)
         title = (
             f"Result withheld: {validated.withheld_reason}"

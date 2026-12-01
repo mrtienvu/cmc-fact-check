@@ -347,3 +347,44 @@ async def test_plan_falls_back_when_key_info_fails(conn: sqlite3.Connection) -> 
 async def test_plan_in_mock_mode_is_the_setting() -> None:
     client = cc.build_client(Settings(mock_mode=True, cmc_fixture_set="demo", cmc_plan="basic"))
     assert await client.plan() == "basic"
+
+
+class GatedTransport(httpx.AsyncBaseTransport):
+    """Answers only once `gate` is set, so a caller can be cancelled mid-request."""
+
+    def __init__(self) -> None:
+        import asyncio
+
+        self.gate = asyncio.Event()
+        self.calls = 0
+
+    async def handle_async_request(self, request: httpx.Request) -> httpx.Response:
+        self.calls += 1
+        await self.gate.wait()
+        return ok([1], credits=3)
+
+
+async def test_cancelled_call_still_logs_its_credits_and_fills_the_cache(
+    conn: sqlite3.Connection,
+) -> None:
+    import asyncio
+
+    transport = GatedTransport()
+    s = Settings(mock_mode=False, cmc_api_key=KEY, cmc_base_url=BASE)
+    client = cc.CmcClient(
+        s, conn=conn, http=httpx.AsyncClient(base_url=BASE, transport=transport), clock=Clock()
+    )
+    caller = asyncio.create_task(client.get(PATH))
+    while transport.calls == 0:
+        await asyncio.sleep(0)
+    caller.cancel()  # the check's deadline fired while CMC was answering
+    with pytest.raises(asyncio.CancelledError):
+        await caller
+    transport.gate.set()
+    for _ in range(50):  # let the shielded request finish
+        await asyncio.sleep(0)
+    rows = conn.execute("SELECT credits, served_from FROM api_log").fetchall()
+    assert [tuple(r) for r in rows] == [(3, "live")]
+    again = await client.get(PATH)  # a retry is a free cache hit
+    assert again.evidence.served_from == "cache"
+    assert transport.calls == 1

@@ -30,7 +30,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from receipts import auth, captcha, mcp_server
 from receipts.api.page import CSP, not_found_page, render_receipt
 from receipts.api.rules import rules_table
-from receipts.check.pipeline import DailyBudgetReached, Pipeline
+from receipts.check.pipeline import CheckTimedOut, DailyBudgetReached, Pipeline
 from receipts.cmc.client import build_client
 from receipts.config import Settings
 from receipts.models import Receipt
@@ -182,6 +182,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             return await pipeline.check(body.text, body.written_at, body.source, guard=body.guard)
         except DailyBudgetReached as exc:
             raise HTTPException(429, str(exc)) from exc
+        except CheckTimedOut as exc:
+            raise HTTPException(504, str(exc)) from exc
         except ValueError as exc:  # empty, too long, written_at in the future
             raise HTTPException(422, str(exc)) from exc
 

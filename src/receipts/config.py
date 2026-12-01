@@ -3,8 +3,13 @@
 from functools import lru_cache
 from pathlib import Path
 
-from pydantic import Field, SecretStr
+from pydantic import Field, SecretStr, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
+
+# The web UI aborts a check after this many seconds (CHECK_TIMEOUT_MS in web/lib.js; a test keeps
+# the two equal). The server must answer first, with time left for the network.
+UI_TIMEOUT_S = 60
+UI_NETWORK_MARGIN_S = 3
 
 
 class Settings(BaseSettings):
@@ -53,6 +58,14 @@ class Settings(BaseSettings):
     # Limits
     max_text_chars: int = Field(default=4000, ge=1)
     api_rate_limit_per_min: int = Field(default=20, ge=1)
+    # A check must answer before the web UI's 60 s timeout (UI_TIMEOUT_S). The LLM chain gets
+    # LLM_BUDGET_S: the primary half of it when a fallback LLM is set, the fallback the rest; when
+    # it runs out, the rule extractor answers. The CMC stage runs until shortly before
+    # CHECK_TIMEOUT_S; claims not fetched by then are "can't check" (cmc_unavailable).
+    # CHECK_TIMEOUT_S is the hard cap for the whole pipeline (REST 504). The validator below keeps
+    # LLM_BUDGET_S < CHECK_TIMEOUT_S and CHECK_TIMEOUT_S + RECAPTCHA_TIMEOUT_S <= 57.
+    llm_budget_s: float = Field(default=35.0, gt=0)
+    check_timeout_s: float = Field(default=50.0, gt=0)
     # live CMC credits per UTC day (checks + snapshot job); new checks stop when reached.
     # Basic = 15,000/month ≈ 500/day, so 450 leaves a margin. 0 = no cap.
     daily_credit_budget: int = Field(default=450, ge=0)
@@ -71,6 +84,23 @@ class Settings(BaseSettings):
     recaptcha_secret_key: SecretStr | None = None
     recaptcha_min_score: float = Field(default=0.5, ge=0, le=1)
     recaptcha_timeout_s: float = Field(default=5.0, gt=0)
+
+    @model_validator(mode="after")
+    def _timeouts_fit_under_the_ui_abort(self) -> "Settings":
+        if self.llm_budget_s >= self.check_timeout_s:
+            raise ValueError(
+                f"LLM_BUDGET_S ({self.llm_budget_s:g}) must be below CHECK_TIMEOUT_S "
+                f"({self.check_timeout_s:g}), or a slow LLM ends the check instead of the rules "
+                "answering; leave a few seconds for CoinMarketCap."
+            )
+        limit = UI_TIMEOUT_S - UI_NETWORK_MARGIN_S
+        if self.check_timeout_s + self.recaptcha_timeout_s > limit:
+            raise ValueError(
+                f"CHECK_TIMEOUT_S + RECAPTCHA_TIMEOUT_S ({self.check_timeout_s:g} + "
+                f"{self.recaptcha_timeout_s:g}) must be at most {limit} seconds, so the server "
+                f"answers before the web UI gives up at {UI_TIMEOUT_S} seconds."
+            )
+        return self
 
     @property
     def recaptcha_enabled(self) -> bool:
