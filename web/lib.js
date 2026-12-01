@@ -197,8 +197,44 @@ export function runningStages(ms) {
 }
 
 /** The six run-trace stages, filled in from the receipt (the API answers in one call). */
+/** The receipt's evidence, one entry per CMC call (a call that backs several claims counts once). */
+function uniqueCalls(receipt) {
+  const byId = new Map();
+  const out = [];
+  for (const e of receipt.results.flatMap((r) => r.evidence)) {
+    if (!e.call_id) out.push(e); // 0 = not logged (no database): can't tell repeats apart
+    else if (!byId.has(e.call_id)) {
+      byId.set(e.call_id, out.length);
+      out.push(e);
+    } else if (out[byId.get(e.call_id)].served_from === "cache") out[byId.get(e.call_id)] = e; // the fetch, with its credits, wins over a cache hit
+  }
+  return out;
+}
+
+/** Call ids this check only got from the cache: their api_log rows are an earlier request. */
+export function cachedCallIds(receipt) {
+  return uniqueCalls(receipt)
+    .filter((e) => e.call_id && e.served_from === "cache")
+    .map((e) => e.call_id);
+}
+
+/** The api_log ids behind a receipt's numbers, unique, in evidence order (T3.15). */
+export function checkCallIds(receipt) {
+  return uniqueCalls(receipt).map((e) => e.call_id).filter(Boolean);
+}
+
+export const ROUTE_NAMES = ["check", "rules", "connect", "api-log"];
+
+/** "#api-log?check=r_x" → {route: "api-log", check: "r_x"}; unknown views → the check view. */
+export function parseRoute(hash) {
+  const [name, query = ""] = hash.replace(/^#/, "").split("?", 2);
+  const route = ROUTE_NAMES.includes(name) ? name : "check";
+  const check = route === "api-log" ? new URLSearchParams(query).get("check") || null : null;
+  return { route, check };
+}
+
 export function traceStages(receipt) {
-  const calls = receipt.results.flatMap((r) => r.evidence);
+  const calls = uniqueCalls(receipt);
   const credits = calls.reduce((n, e) => n + e.credits, 0);
   const q = receipt.guard.quarantined.length;
   const ex = receipt.extraction;

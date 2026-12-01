@@ -150,7 +150,24 @@ def live_credits_on(conn: sqlite3.Connection, day: date) -> int:
 def recent_api_log(conn: sqlite3.Connection, limit: int = 50) -> list[dict[str, Any]]:
     """Newest api_log rows first, with params decoded."""
     rows = conn.execute("SELECT * FROM api_log ORDER BY id DESC LIMIT ?", (limit,)).fetchall()
-    return [dict(row) | {"params": json.loads(row["params"])} for row in rows]
+    return [_log_row(row) for row in rows]
+
+
+def api_log_by_ids(conn: sqlite3.Connection, ids: list[int]) -> list[dict[str, Any]]:
+    """The api_log rows with these ids (e.g. one receipt's Evidence call_ids), newest first."""
+    wanted = sorted(set(ids))
+    if not wanted:
+        return []
+    marks = ",".join("?" * len(wanted))
+    rows = conn.execute(
+        f"SELECT * FROM api_log WHERE id IN ({marks}) ORDER BY id DESC",  # noqa: S608 (only ?s)
+        wanted,
+    ).fetchall()
+    return [_log_row(row) for row in rows]
+
+
+def _log_row(row: sqlite3.Row) -> dict[str, Any]:
+    return dict(row) | {"params": json.loads(row["params"])}
 
 
 # ---------------------------------------------------------------- snapshots

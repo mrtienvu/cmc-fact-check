@@ -109,6 +109,8 @@ def test_status_and_csp_when_enabled(client: TestClient) -> None:
     assert "script-src 'self' https://www.google.com/recaptcha/" in csp
     assert "https://www.gstatic.com/recaptcha/" in csp
     assert "frame-src https://www.google.com/recaptcha/" in csp
+    # reCAPTCHA's script fetches www.google.com/recaptcha/api2/clr (seen live, 2026-11-30)
+    assert "connect-src 'self' https://www.google.com/recaptcha/;" in csp
 
 
 def test_disabled_without_both_keys(tmp_path: Path) -> None:
@@ -118,6 +120,7 @@ def test_disabled_without_both_keys(tmp_path: Path) -> None:
         csp = c.get("/").headers["content-security-policy"]
         assert "google" not in csp
         assert "frame-src" not in csp
+        assert "connect-src 'self';" in csp
 
 
 def test_a_refusal_is_logged_without_token_or_secret(

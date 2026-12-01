@@ -21,6 +21,8 @@ import {
   scoreTiles,
   segments,
   traceStages,
+  checkCallIds,
+  parseRoute,
 } from "./lib.js";
 import { $, LOG_LIMIT, api, copyTo, h, pill, setLogCount } from "./dom.js";
 import { renderConnect, renderLog, renderRules } from "./views.js";
@@ -337,7 +339,14 @@ function paintStages() {
         "div",
         { class: `stage ${s.state}` },
         h("span", { class: "dot" }),
-        h("span", { class: "lbl" }, `${i + 1}. ${s.label}`, s.note ? h("span", { class: "note muted" }, s.note) : null),
+        h(
+          "span",
+          { class: "lbl" },
+          `${i + 1}. ${s.label}`,
+          s.note ? h("span", { class: "note muted" }, s.note) : null,
+          // T3.15: step 4 links to this check's rows in the API log
+          i === 3 && R && checkCallIds(R).length ? h("a", { class: "calls-link", href: `#api-log?check=${encodeURIComponent(R.id)}` }, "View calls →") : null,
+        ),
         h("span", { class: "who" }, s.who),
       ),
     ),
@@ -569,13 +578,14 @@ const ROUTES = {
 };
 
 function route() {
-  const r = location.hash.slice(1) in ROUTES ? location.hash.slice(1) : "check";
+  const { route: r, check } = parseRoute(location.hash);
   for (const id of Object.keys(ROUTES)) $(`#view-${id}`).hidden = id !== r;
   document.querySelectorAll("nav.tabs a").forEach((a) => {
     if (a.dataset.route === r) a.setAttribute("aria-current", "page");
     else a.removeAttribute("aria-current");
   });
-  ROUTES[r]();
+  if (r === "api-log") renderLog(check && { check, receipt: S.receipt?.id === check ? S.receipt : null });
+  else ROUTES[r]();
 }
 
 async function start() {

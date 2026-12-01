@@ -13,13 +13,13 @@ import {
   traceStages,
 } from "../../web/lib.js";
 
-const ev = (credits, served = "fixture") => ({
+const ev = (credits, served = "fixture", call_id = 1) => ({
   endpoint: "/v3/cryptocurrency/quotes/latest",
   params: { id: "1" },
   fetched_at: "2026-11-22T12:00:00Z",
   served_from: served,
   credits,
-  call_id: 1,
+  call_id,
 });
 
 const RECEIPT = {
@@ -40,7 +40,7 @@ const RECEIPT = {
       actual_display: "$97,412.50",
       diff_display: "−0.42%",
       rule: "Price within ±0.5% is correct.",
-      evidence: [ev(1), ev(0, "cache")],
+      evidence: [ev(1), ev(0, "cache", 2)],
     },
     {
       claim: { span: "BTC $150K", type: "forecast", subject: "BTC" },
@@ -139,6 +139,40 @@ test("trace stages come from the receipt", () => {
   assert.equal(llm[3].note, "1 call, 2 credits");
   const one = traceStages({ ...RECEIPT, results: [RECEIPT.results[1]] });
   assert.equal(one[1].note, "1 claim");
+  // the same call backing two claims is counted (and billed) once
+  const shared = traceStages({ ...RECEIPT, results: [RECEIPT.results[0], RECEIPT.results[0]] });
+  assert.equal(shared[3].note, "2 calls, 1 credit");
+  // fetched for one claim, served from cache for the next: the fetch (and its credit) counts
+  const reused = traceStages({ ...RECEIPT, results: [{ ...RECEIPT.results[0], evidence: [ev(0, "cache", 7)] }, { ...RECEIPT.results[0], evidence: [ev(3, "live", 7)] }] });
+  assert.equal(reused[3].note, "1 call, 3 credits");
+});
+
+import { cachedCallIds } from "../../web/lib.js";
+
+test("cachedCallIds: calls a check only got from the cache", () => {
+  const r = { results: [{ evidence: [ev(0, "cache", 7), ev(0, "cache", 8)] }, { evidence: [ev(3, "live", 7), ev(0, "cache", 0)] }] };
+  assert.deepEqual(cachedCallIds(r), [8]);
+  assert.deepEqual(cachedCallIds(RECEIPT), [2]);
+});
+
+import { checkCallIds, parseRoute } from "../../web/lib.js";
+
+test("checkCallIds: unique api_log ids behind a receipt, newest call first order kept, 0 dropped", () => {
+  assert.deepEqual(checkCallIds(RECEIPT), [1, 2]);
+  const r = { results: [{ evidence: [ev(1, "live", 5), ev(0, "cache", 0)] }, { evidence: [ev(1, "live", 5), ev(1, "live", 3)] }, { evidence: [] }] };
+  assert.deepEqual(checkCallIds(r), [5, 3]);
+  assert.deepEqual(checkCallIds({ results: [] }), []);
+});
+
+test("parseRoute: the view and an optional check id", () => {
+  assert.deepEqual(parseRoute(""), { route: "check", check: null });
+  assert.deepEqual(parseRoute("#check"), { route: "check", check: null });
+  assert.deepEqual(parseRoute("#api-log"), { route: "api-log", check: null });
+  assert.deepEqual(parseRoute("#api-log?check=r_eO1hY-pH"), { route: "api-log", check: "r_eO1hY-pH" });
+  assert.deepEqual(parseRoute("#api-log?check="), { route: "api-log", check: null });
+  assert.deepEqual(parseRoute("#api-log?other=1"), { route: "api-log", check: null });
+  assert.deepEqual(parseRoute("#nope?check=r_x"), { route: "check", check: null });
+  assert.deepEqual(parseRoute("#rules"), { route: "rules", check: null });
 });
 
 import { dataNotices, statusBadge } from "../../web/lib.js";

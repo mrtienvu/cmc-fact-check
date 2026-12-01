@@ -44,15 +44,17 @@ log = logging.getLogger("receipts.api")
 
 RECAPTCHA_SCRIPTS = "https://www.google.com/recaptcha/ https://www.gstatic.com/recaptcha/"
 RECAPTCHA_FRAMES = "https://www.google.com/recaptcha/ https://recaptcha.google.com/recaptcha/"
+RECAPTCHA_CONNECT = "https://www.google.com/recaptcha/"  # its script fetches api2/clr
 
 
 def ui_csp(recaptcha: bool) -> str:
-    """The web UI's CSP; Google's reCAPTCHA script and frame hosts only when it is on."""
+    """The web UI's CSP; Google's reCAPTCHA script, frame and fetch hosts only when it is on."""
     scripts = f"'self' {RECAPTCHA_SCRIPTS}" if recaptcha else "'self'"
+    connect = f"'self' {RECAPTCHA_CONNECT}" if recaptcha else "'self'"
     frames = f"frame-src {RECAPTCHA_FRAMES}; " if recaptcha else ""
     return (
         f"default-src 'self'; script-src {scripts}; style-src 'self' 'unsafe-inline'; "
-        f"img-src 'self' data:; connect-src 'self'; {frames}base-uri 'none'; "
+        f"img-src 'self' data:; connect-src {connect}; {frames}base-uri 'none'; "
         "form-action 'self'; frame-ancestors 'none'"
     )
 
@@ -66,6 +68,20 @@ class CheckRequest(BaseModel):
     written_at: date | None = None
     source: str | None = Field(default=None, max_length=100)
     guard: bool = True  # False only with DEMO_TOGGLES=true (the demo video's switch)
+
+
+MAX_LOG_IDS = 500
+
+
+def parse_log_ids(raw: str) -> list[int]:
+    """`ids=1,2,3` for GET /api/log: positive integers, at most MAX_LOG_IDS, else 422."""
+    parts = [p.strip() for p in raw.split(",")]
+    if len(parts) > MAX_LOG_IDS or not all(p.isascii() and p.isdigit() for p in parts):
+        raise HTTPException(422, f"ids must be up to {MAX_LOG_IDS} comma-separated call ids.")
+    ids = [int(p) for p in parts]
+    if 0 in ids:
+        raise HTTPException(422, "Call ids start at 1.")
+    return ids
 
 
 def load_samples() -> list[dict[str, Any]]:
@@ -203,9 +219,14 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     @app.get("/api/log")
     async def api_log(
-        request: Request, limit: int = Query(default=50, ge=1, le=500)
+        request: Request,
+        limit: int = Query(default=50, ge=1, le=500),
+        ids: str | None = Query(default=None, max_length=4000),
     ) -> list[dict[str, Any]]:
-        return db.recent_api_log(request.app.state.conn, limit)
+        """Newest calls first; `ids=1,2,3` instead gives just those rows (one check's calls)."""
+        if ids is None:
+            return db.recent_api_log(request.app.state.conn, limit)
+        return db.api_log_by_ids(request.app.state.conn, parse_log_ids(ids))
 
     @app.get("/api/status")
     async def status(request: Request) -> dict[str, Any]:
