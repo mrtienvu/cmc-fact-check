@@ -15,8 +15,9 @@ Built for the CoinMarketCap API Hackathon (AI Agents and Automation track).
 
 <!-- Demo GIF goes here (recorded from the deployed app, T4.7): ![Receipts demo](docs/demo.gif) -->
 
-**Live demo:** the public URL is added at deploy (T3.6). Web app, REST API, MCP endpoint (`/mcp`)
-and Telegram bot all run from one Docker image.
+**Live demo:** <https://factcheck.appvibekit.com>. Web app, REST API, MCP endpoint (`/mcp`)
+and Telegram bot all run from one Docker image. The web app is open to everyone; REST and MCP
+callers need an API key there (see [API keys](#rest-api)).
 
 ## The problem
 

@@ -136,7 +136,7 @@ Legend: `[ ]` todo · `[~]` in progress · `[x]` done · `[!]` blocked (say why)
 - [x] **T2.14d** Security-review follow-ups (Tien, 2026-11-29: "do items 2, 3 and 4"): a 4xx siteverify answer that isn't JSON is refused (`bad_answer`) instead of failing open (overrides the T2.14c rule); UI session timestamps must be ASCII digits; DEPLOY 3b says the session cookie stops sites, not scripts, so the web path needs reCAPTCHA too · owner: claude · V: L1–L5
   - ✔ 2026-11-29: `receipts/captcha.py` (100% branch gate), `RECAPTCHA_SITE_KEY` / `RECAPTCHA_SECRET_KEY` / `RECAPTCHA_MIN_SCORE`, header `X-Recaptcha-Token`, 403 for unkeyed checks without a good token, `/api/status.recaptcha_site_key`, CSP allows Google only when on.
 - [x] **T2.14e** CSP `connect-src` for reCAPTCHA (Tien, 2026-11-30: "yes, fix the CSP and commit"; found in the live check: the CSP blocked reCAPTCHA's fetch of `www.google.com/recaptcha/api2/clr`) · owner: claude · V: L1 L2 L5
-- [ ] **T2.14b** Create the reCAPTCHA v3 keys (domains `factcheck.appvibekit.com`, `localhost`) and set both on the host, then `docker compose up -d web` (DEPLOY 3c) · owner: tien · deps: T2.14
+- [x] **T2.14b** Create the reCAPTCHA v3 keys (domains `factcheck.appvibekit.com`, `localhost`) and set both on the host, then `docker compose up -d web` (DEPLOY 3c) · owner: tien · deps: T2.14 — live 2026-12-03: `/api/status` has the site key; a headless browser gets 403, Tien's browser passes
 - [x] **T2.15** LLM retry + fallback to a second provider (Tien, 2026-11-29: "retry and fallback to second llm provider if the first llm failed"; plan approved, second provider is OpenAI-compatible with json_schema) · owner: claude · deps: T2.1
   - ✔ 2026-11-29: bounded `LLM_TIMEOUT_S`/`LLM_MAX_RETRIES` on the SDK; primary → `LLM_FALLBACK_*` provider → rules; receipt's `model` names the one that answered; no schema change. L1–L5 green.
 - [ ] **T2.15b** Put `LLM_FALLBACK_BASE_URL`, `LLM_FALLBACK_API_KEY`, `LLM_FALLBACK_MODEL` in the local `.env` and on the host, then `docker compose up -d web bot` (DEPLOY step 3 table) · owner: tien · deps: T2.15
@@ -156,8 +156,9 @@ Legend: `[ ]` todo · `[~]` in progress · `[x]` done · `[!]` blocked (say why)
   - 2026-11-27 (started before T2.8, Tien: "yes, start T3.4"): image + `web` + `snapshot` (profile `live`) + health check + `make docker-smoke` done; **left: the `bot` service** once T2.8 exists, then tick.
 - [x] **T3.5** Choose a deploy target and create the account; set secrets on the platform · owner: tien — live at https://factcheck.appvibekit.com (2026-11-29; fresh database, nginx, Cloudflare)
   - 2026-11-28: step-by-step guide in `docs/DEPLOY.md` (VPS + Docker + nginx (was Caddy until 29 Nov), `.env`, moving `data/receipts.db` into the volume, the `harvest` service for ATH sweeps until 10 Dec 03:22 UTC, daily checks, credits). Ideal: done by 30 Nov.
-- [ ] **T3.6** Deploy + post-deploy smoke against the public URL · owner: claude · deps: T3.4 T3.5 · live · V: L5 L6
+- [x] **T3.6** Deploy + post-deploy smoke against the public URL · owner: claude · deps: T3.4 T3.5 · live · V: L5 L6
   - 2026-11-29 public smoke green: status (startup, live), TLS, http→https, UI, /docs, /api/log (no secrets), MCP initialize + tools/list, one live check (2 claims, receipt page 200). **Left:** a 2024 claim answered from snapshots, after Tien runs `harvest history` on the host (DEPLOY step 5A).
+  - ✔ 2026-12-03: snapshot coverage from 28 Apr 2013 on the host; a 2024 check from Tien's browser (`r_imfvfNjU`): BTC $73,103.58 and $1.44T on 14 Mar 2024 from `snapshot`, both "outdated", 0 credits; README has the live URL.
 - [ ] **T3.7** Bug bash on desktop + phone + Telegram; file bugs as T3.x-bug · owner: tien
 - [ ] **T3.8** Fix bugs found in T3.7 · owner: claude
 - [x] **T3.10** Self-hosted fonts + favicon (UI design review 2026-11-29, Tien: add) · owner: claude · deps: T3.2 · V: L1 L2 L5
