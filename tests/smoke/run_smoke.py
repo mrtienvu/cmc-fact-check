@@ -86,7 +86,6 @@ def main() -> int:
             "REQUIRE_API_KEY": "true",
             "API_KEYS": f"smoke:{auth.hash_key(key)}",
             "SESSION_SECRET": "",
-            "RECAPTCHA_SITE_KEY": "",  # a local .env with reCAPTCHA keys would 403 the UI check
         }
         cmd = [sys.executable, "-m", "uvicorn", "receipts.api.app:create_app", "--factory"]
         proc = subprocess.Popen(
