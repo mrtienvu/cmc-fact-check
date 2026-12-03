@@ -12,6 +12,9 @@ export const VERDICTS = {
 // Must match receipts.check.pipeline.GUARD_OFF_NOTE (a pytest checks this).
 export const GUARD_OFF_NOTE = "Demo: the guard layer was switched off for this check.";
 
+// The public Telegram bot (also hard-coded in index.html; a pytest ties the two).
+export const TELEGRAM_BOT_URL = "https://t.me/FactorChecker_bot";
+
 export const VERDICT_ORDER = ["correct", "roughly_right", "outdated", "wrong", "cant_check"];
 
 // Verdict -> the colour tokens in styles.css (--ok / --ok-bg, …).

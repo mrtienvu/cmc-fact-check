@@ -180,3 +180,39 @@ def test_main_keeps_its_space_under_the_header() -> None:
     css = (WEB / "styles.css").read_text("utf-8")
     assert "main.wrap{padding-top:28px;padding-bottom:64px}" in css
     assert "\nmain{padding" not in css
+
+
+TELEGRAM_BOT_URL = "https://t.me/FactorChecker_bot"
+
+
+def test_header_links_to_the_telegram_bot() -> None:
+    """T3.16: a Telegram icon in the header opens the bot; works without JS."""
+    html = (WEB / "index.html").read_text("utf-8")
+    header = html[html.index('<header class="top">') : html.index("</header>")]
+    link = header[header.index('<a class="tg"') :]
+    link = link[: link.index("</a>")]
+    assert f'href="{TELEGRAM_BOT_URL}"' in link
+    assert 'target="_blank"' in link
+    assert 'rel="noopener noreferrer"' in link
+    assert "aria-label=" in link
+    assert "<svg" in link  # inline icon, no external asset
+
+
+def test_connect_tab_has_the_telegram_card() -> None:
+    lib = (WEB / "lib.js").read_text("utf-8")
+    assert f'export const TELEGRAM_BOT_URL = "{TELEGRAM_BOT_URL}";' in lib
+    views = (WEB / "views.js").read_text("utf-8")
+    start, end = views.index("function telegramCard"), views.index("export function renderConnect")
+    card = views[start:end]
+    assert "href: TELEGRAM_BOT_URL" in card
+    assert "Telegram bot" in card
+    assert 'rel: "noopener noreferrer"' in card
+    connect = views[views.index("export function renderConnect") :]
+    assert "telegramCard()" in connect
+
+
+def test_phone_header_keeps_the_telegram_icon_only() -> None:
+    css = (WEB / "styles.css").read_text("utf-8")
+    assert ".tg{" in css
+    phone = css[css.index("/* T3.13 phone header") :]
+    assert ".tg span{display:none}" in phone

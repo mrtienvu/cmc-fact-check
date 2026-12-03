@@ -179,6 +179,9 @@ Legend: `[ ]` todo · `[~]` in progress · `[x]` done · `[!]` blocked (say why)
 - [x] **T3.15** "View calls" from the run trace (Tien, 2026-11-30: a link in step 4 to this check's API log; chose the filtered-log option, REST change OK) · owner: claude · deps: T3.2 · V: L1 L2 L5
   - AC: step 4 of the trace links to `#api-log?check=<id>` after a check; the API log tab then lists only the rows behind that receipt's evidence (`call_id`s, unique), with "Show all calls" and "Open receipt"; works after a reload; `GET /api/log?ids=` (positive ints, ≤500, else 422); the trace's call/credit counts don't double-count a call shared by claims.
   - ✔ 2026-11-30: `db.api_log_by_ids`, `GET /api/log?ids=` (SPEC §8); `lib.checkCallIds` / `cachedCallIds` / `parseRoute`; "View calls →" in step 4; filtered API log with a note when calls came from the cache. Checked in headless Chromium at 1280 and 390 px.
+- [x] **T3.16** Telegram bot link in the UI (Tien, 2026-12-03: users should find and add @FactorChecker_bot easily; plan approved) · owner: claude · deps: T3.7 · V: L1 L2 L5
+  - AC: a Telegram icon link to https://t.me/FactorChecker_bot in the header (new tab, works without JS, 44 px tap target on phones); a "Telegram bot" how-to card in the API & MCP tab.
+  - ✔ 2026-12-03: inline-SVG pill in `.ctl` (icon only at ≤760 px, same row as the badge); `TELEGRAM_BOT_URL` in lib.js; card with 3 steps; intro now "four ways"; 3 tests in tests/api/test_web.py.
 - [ ] **T3.9** Milestone review M3 = **feature freeze** · owner: tien
 
 ## M4 · Submission — Sun 6 → Tue 8 Dec (hard deadline 10 Dec 06:59 Bangkok)

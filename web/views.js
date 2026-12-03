@@ -1,6 +1,6 @@
 // The other tabs (T3.2): How claims are judged, API & MCP, API log. Wording from the prototype.
 import { $, LOG_LIMIT, api, copyTo, h, pill, setLogCount } from "./dom.js";
-import { VERDICT_ORDER, cachedCallIds, checkCallIds } from "./lib.js";
+import { TELEGRAM_BOT_URL, VERDICT_ORDER, cachedCallIds, checkCallIds } from "./lib.js";
 
 const VERDICT_TEXT = {
   correct: "Within the tight tolerance for its type at the claim's date.",
@@ -148,6 +148,34 @@ mcpServers:
   };
 }
 
+/** T3.16: how to use the Telegram bot, with a link that opens it. */
+function telegramCard() {
+  const name = TELEGRAM_BOT_URL.slice(TELEGRAM_BOT_URL.lastIndexOf("/") + 1);
+  return h(
+    "div",
+    { class: "card pad stack", style: "gap:8px" },
+    h(
+      "div",
+      { style: "display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap" },
+      h("h2", { style: "font-size:16px" }, "Telegram bot"),
+      h(
+        "a",
+        { class: "btn small", href: TELEGRAM_BOT_URL, target: "_blank", rel: "noopener noreferrer",
+          style: "display:inline-flex;align-items:center;text-decoration:none" },
+        `Open @${name}`,
+      ),
+    ),
+    h(
+      "ol",
+      { style: "margin:0;padding-left:20px" },
+      h("li", {}, "Open the bot and press Start (no account or key needed)."),
+      h("li", {}, "Forward it any post, or paste the text. A forwarded message is checked for the date it was first posted."),
+      h("li", {}, ["In groups, send ", h("span", { class: "mono" }, "/check <text>"), ", or reply ", h("span", { class: "mono" }, "/check"), " to a message."]),
+    ),
+    h("p", { class: "muted", style: "margin:0;font-size:13px" }, "Each claim gets a verdict and a link to the full receipt."),
+  );
+}
+
 export function renderConnect() {
   const snip = snippets(window.location.origin);
   const msg = h("span", { class: "muted", role: "status", style: "font-size:12px" });
@@ -168,10 +196,11 @@ export function renderConnect() {
       "div",
       { class: "stack" },
       title("API & MCP", [
-        "The same checker is available three ways: this web page, a REST endpoint, and an MCP tool, ",
+        "The same checker is available four ways: this web page, the Telegram bot, a REST endpoint, and an MCP tool, ",
         h("span", { class: "mono" }, "check_claims"),
         ". With the MCP tool, any AI agent can check its own draft, or another chatbot's answer, before you act on it. That complements CoinMarketCap's own MCP server and CMC AI instead of copying them.",
       ]),
+      telegramCard(),
       block("rest", "REST API"),
       block("mcp", "MCP tool for agents (LibreChat)"),
       block("claude", "Claude Desktop / Claude Code"),

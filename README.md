@@ -226,6 +226,8 @@ in the MCP Inspector: `npx @modelcontextprotocol/inspector uv run receipts-mcp`.
 
 ### Telegram bot
 
+Live bot: [@FactorChecker_bot](https://t.me/FactorChecker_bot) (also linked from the web app's header).
+
 ```bash
 make bot                 # long polling; needs TELEGRAM_BOT_TOKEN in .env (respects MOCK_MODE)
 ```
