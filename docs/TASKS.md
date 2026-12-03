@@ -139,7 +139,7 @@ Legend: `[ ]` todo · `[~]` in progress · `[x]` done · `[!]` blocked (say why)
 - [x] **T2.14b** Create the reCAPTCHA v3 keys (domains `factcheck.appvibekit.com`, `localhost`) and set both on the host, then `docker compose up -d web` (DEPLOY 3c) · owner: tien · deps: T2.14 — live 2026-12-03: `/api/status` has the site key; a headless browser gets 403, Tien's browser passes
 - [x] **T2.15** LLM retry + fallback to a second provider (Tien, 2026-11-29: "retry and fallback to second llm provider if the first llm failed"; plan approved, second provider is OpenAI-compatible with json_schema) · owner: claude · deps: T2.1
   - ✔ 2026-11-29: bounded `LLM_TIMEOUT_S`/`LLM_MAX_RETRIES` on the SDK; primary → `LLM_FALLBACK_*` provider → rules; receipt's `model` names the one that answered; no schema change. L1–L5 green.
-- [ ] **T2.15b** Put `LLM_FALLBACK_BASE_URL`, `LLM_FALLBACK_API_KEY`, `LLM_FALLBACK_MODEL` in the local `.env` and on the host, then `docker compose up -d web bot` (DEPLOY step 3 table) · owner: tien · deps: T2.15
+- [x] **T2.15b** Put `LLM_FALLBACK_BASE_URL`, `LLM_FALLBACK_API_KEY`, `LLM_FALLBACK_MODEL` in the local `.env` and on the host, then `docker compose up -d web bot` (DEPLOY step 3 table) · owner: tien · deps: T2.15 — Tien, 2026-12-03: set on the host
 - [ ] **T2.9** Milestone review M2 · owner: tien
   - AC: real check from the web API, MCP (LibreChat) and Telegram; eval numbers approved.
 
@@ -159,8 +159,8 @@ Legend: `[ ]` todo · `[~]` in progress · `[x]` done · `[!]` blocked (say why)
 - [x] **T3.6** Deploy + post-deploy smoke against the public URL · owner: claude · deps: T3.4 T3.5 · live · V: L5 L6
   - 2026-11-29 public smoke green: status (startup, live), TLS, http→https, UI, /docs, /api/log (no secrets), MCP initialize + tools/list, one live check (2 claims, receipt page 200). **Left:** a 2024 claim answered from snapshots, after Tien runs `harvest history` on the host (DEPLOY step 5A).
   - ✔ 2026-12-03: snapshot coverage from 28 Apr 2013 on the host; a 2024 check from Tien's browser (`r_imfvfNjU`): BTC $73,103.58 and $1.44T on 14 Mar 2024 from `snapshot`, both "outdated", 0 credits; README has the live URL.
-- [ ] **T3.7** Bug bash on desktop + phone + Telegram; file bugs as T3.x-bug · owner: tien
-- [ ] **T3.8** Fix bugs found in T3.7 · owner: claude
+- [x] **T3.7** Bug bash on desktop + phone + Telegram; file bugs as T3.x-bug · owner: tien — 2026-12-03: desktop, phone and Telegram OK, no bugs filed
+- [x] **T3.8** Fix bugs found in T3.7 · owner: claude — 2026-12-03: none found
 - [x] **T3.10** Self-hosted fonts + favicon (UI design review 2026-11-29, Tien: add) · owner: claude · deps: T3.2 · V: L1 L2 L5
   - AC: Inter, Space Grotesk and JetBrains Mono served as woff2 from `web/fonts/` (OFL licence file alongside, no new package dependency) with `@font-face` rules; the receipt page `/r/{id}` uses them too (its CSP allows `font-src 'self'`); an SVG favicon from the existing logo on both pages; no external font hosts; no CSP errors in headless Chromium.
   - ✔ 2026-11-29: variable Latin woff2 (Inter 47 KB, Space Grotesk 22 KB, JetBrains Mono 39 KB, fontsource 5.1.0) + OFL texts in `web/fonts/`; `@font-face` in `styles.css` and the receipt page; `favicon.svg`; receipt CSP gains `font-src 'self'` and `img-src 'self'`. Seen in headless Chromium at 1280 + 390 px: all three fonts loaded on both pages, no console/CSP errors.
