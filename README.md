@@ -284,8 +284,6 @@ share), so a burst of traffic can't use up the month.
 
 ## What the API enabled, and where it got in the way
 
-<!-- T4.3: drafted by Claude from docs/DEVLOG.md "Surprises" and docs/CMC_API_NOTES.md; Tien edits. -->
-
 **What it enabled.** A fact-checker is only as good as its history, and the Basic plan has
 enough of it:
 
@@ -297,8 +295,15 @@ enough of it:
   aren't about one coin. Fear & Greed's whole history (about 500 days) costs 1 credit.
 - **Real-world-asset endpoints** (v5) let Receipts check claims most tools can't, such as
   "tokenized gold near $2,650" or one issuer's premium over CoinMarketCap's average.
+- **Deep history on a short Startup plan.** While the key was on Startup, one backfill (1,076
+  credits) saved daily history for the top 50 coins and global metrics back to April 2013
+  (about 100,000 rows). After the key returns to Basic, claims older than one year about those
+  coins are still checked, from these saved rows.
 - **`status.credit_count` on every response** gives each receipt an exact credit tally, an API
   log anyone can inspect, and a hard daily credit budget.
+- **`/v1/key/info` costs 0 credits.** It gives the key's monthly credit limit, so the app knows
+  its plan (and so whether live ATH checks are allowed) and sets its credit budget without
+  spending any credits.
 - **Clear plan errors** (`403 / 1006`, rate-limit codes) let the checker say *why* it can't
   check something and fall back to its own snapshots, instead of failing or guessing.
 
@@ -311,8 +316,9 @@ code (15 calls, 11 credits); each is handled in code and covered by tests.
   key's plan from `/v1/key/info` and checks ATH claims live while the plan allows it. Meanwhile
   the snapshot job saves every tracked coin's all-time high each hour, so on Basic an ATH claim is
   answered from the newest snapshot, checked against the price now (if the price is above the
-  saved high, a newer high was set since, and the answer is "Can't check"). Key info gives credit limits but no
-  plan name or expiry date, so the plan is inferred from the monthly credit limit.
+  saved high, a newer high was set since, and the answer is "Can't check"). Key info gives
+  credit limits but no plan name or expiry date, so the plan is inferred from the monthly credit
+  limit.
 - **The 1-year limit returns a different error.** Asking for older history gives HTTP 400 with
   "Your plan allows 12 months of historical access…", not the documented plan codes (1006, 1014),
   so detection matches the message.

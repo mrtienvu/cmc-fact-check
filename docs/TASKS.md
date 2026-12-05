@@ -192,8 +192,9 @@ Legend: `[ ]` todo · `[~]` in progress · `[x]` done · `[!]` blocked (say why)
 - [x] **T4.1** `make eval-report` → `docs/EVAL_RESULTS.md` (incl. holdout) · owner: claude · V: L4 — `eval/report.py` + hand-written `eval/failure_notes.json`; targets, dev/holdout, the clean holdout run, by source, 5 worst failures (2026-11-27)
 - [ ] **T4.2** README for judges (SPEC §12) with an architecture diagram (mermaid), a demo GIF, quick start in MOCK_MODE · owner: claude
   - 2026-11-27 draft done (Tien: "yes, start T4.2"): problem, quick start, mermaid pipeline, claim types & tolerances, all 13 CMC endpoints, evidence of real calls, eval summary, every channel, deploy, limitations. **Left:** the demo GIF (from the T4.7 recording; slot marked in README), the live URL (T3.6), the T4.3 section.
-- [ ] **T4.3** "What the API enabled / where it got in the way" from DEVLOG · owner: claude drafts, tien edits
+- [x] **T4.3** "What the API enabled / where it got in the way" from DEVLOG · owner: claude drafts, tien edits
   - 2026-11-27 Claude's draft is in README (5 enabled, 8 got-in-the-way points, each checked against the code); **left: Tien's edit**, then tick.
+  - 2026-12-05 done (Tien: "T4.3 OK"): added the Startup history backfill and the free `/v1/key/info` to "enabled" (7 points now).
 - [x] **T4.4** Basic-plan rehearsal: force plan errors and confirm graceful verdicts and snapshot use · owner: claude · V: L5 — `tests/api/test_plan_rehearsal.py`: 8 CMC failure kinds through REST, /r/{id}, status, log and MCP; snapshot fallback; key scrub (2026-11-27)
 - [~] **T4.5** `/submission-check` all green · owner: claude
 - [ ] **T4.6** Make the repo public (rotate keys if they ever touched history) · owner: tien
