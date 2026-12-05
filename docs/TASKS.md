@@ -142,8 +142,9 @@ Legend: `[ ]` todo · `[~]` in progress · `[x]` done · `[!]` blocked (say why)
 - [x] **T2.15b** Put `LLM_FALLBACK_BASE_URL`, `LLM_FALLBACK_API_KEY`, `LLM_FALLBACK_MODEL` in the local `.env` and on the host, then `docker compose up -d web bot` (DEPLOY step 3 table) · owner: tien · deps: T2.15 — Tien, 2026-12-03: set on the host
 - [x] **T2.16** `MCP_ALLOWED_HOSTS`: extra Host values for `/mcp`, so LibreChat in another Docker container can reach a local Receipts (Tien, 2026-12-05: "B"; plan approved) · owner: claude · V: L1 L2 L5
   - ✔ 2026-12-05: empty by default (same as before: localhost + BASE_URL host, else 421); entries `host[:port|:*]`, bare `*`, schemes and paths refused; their http/https origins allowed too. Tests: default 421, listed hosts 200, others 421, validator. `.env.example`, DEPLOY, SPEC §8.
-- [ ] **T2.9** Milestone review M2 · owner: tien
+- [x] **T2.9** Milestone review M2 · owner: tien
   - AC: real check from the web API, MCP (LibreChat) and Telegram; eval numbers approved.
+  - ✔ 2026-12-05 (Tien: "T2.9 OK, eval (a)"): web (public, `r_imfvfNjU`), Telegram (T3.7), MCP from LibreChat (local stack, live CMC, `r_xe_F7ZMC`); eval numbers in `docs/EVAL_RESULTS.md` accepted as they are (recorded `nemotron` replies; no live re-run on `openrouter/free`).
 
 ## M3 · Web UI, deploy, polish — by Sat 5 Dec (feature freeze)
 
