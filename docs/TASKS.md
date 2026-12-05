@@ -185,7 +185,7 @@ Legend: `[ ]` todo · `[~]` in progress · `[x]` done · `[!]` blocked (say why)
 - [x] **T3.16** Telegram bot link in the UI (Tien, 2026-12-03: users should find and add @FactorChecker_bot easily; plan approved) · owner: claude · deps: T3.7 · V: L1 L2 L5
   - AC: a Telegram icon link to https://t.me/FactorChecker_bot in the header (new tab, works without JS, 44 px tap target on phones); a "Telegram bot" how-to card in the API & MCP tab.
   - ✔ 2026-12-03: inline-SVG pill in `.ctl` (icon only at ≤760 px, same row as the badge); `TELEGRAM_BOT_URL` in lib.js; card with 3 steps; intro now "four ways"; 3 tests in tests/api/test_web.py.
-- [ ] **T3.9** Milestone review M3 = **feature freeze** · owner: tien
+- [x] **T3.9** Milestone review M3 = **feature freeze** · owner: tien — 2026-12-05 (Tien: "T3.9 OK"): mobile data and a friend on Telegram OK; features frozen
 
 ## M4 · Submission — Sun 6 → Tue 8 Dec (hard deadline 10 Dec 06:59 Bangkok)
 
@@ -195,7 +195,7 @@ Legend: `[ ]` todo · `[~]` in progress · `[x]` done · `[!]` blocked (say why)
 - [ ] **T4.3** "What the API enabled / where it got in the way" from DEVLOG · owner: claude drafts, tien edits
   - 2026-11-27 Claude's draft is in README (5 enabled, 8 got-in-the-way points, each checked against the code); **left: Tien's edit**, then tick.
 - [x] **T4.4** Basic-plan rehearsal: force plan errors and confirm graceful verdicts and snapshot use · owner: claude · V: L5 — `tests/api/test_plan_rehearsal.py`: 8 CMC failure kinds through REST, /r/{id}, status, log and MCP; snapshot fallback; key scrub (2026-11-27)
-- [ ] **T4.5** `/submission-check` all green · owner: claude
+- [~] **T4.5** `/submission-check` all green · owner: claude
 - [ ] **T4.6** Make the repo public (rotate keys if they ever touched history) · owner: tien
 - [ ] **T4.7** Record the demo video (script in TIEN_PLAN §5) · owner: tien
 - [ ] **T4.8** DoraHacks submission + X post #BuildwithCMC · owner: tien

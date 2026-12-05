@@ -38,7 +38,7 @@ Needs [uv](https://docs.astral.sh/uv/) and `make` (Node 22 is optional, for the 
 cp .env.example .env     # MOCK_MODE=true: frozen CoinMarketCap data and recorded AI replies
 make install
 make run                 # http://127.0.0.1:8000: the web app, REST API and MCP at /mcp
-make verify              # lint, 1,100+ tests, golden samples, accuracy eval, smoke test
+make verify              # lint, 1,300+ tests, golden samples, accuracy eval, smoke test
 ```
 
 Mock mode serves a frozen "demo day" (22 Nov 2026: the prototype's values in the exact shape of
@@ -130,11 +130,38 @@ day on the Basic plan (26–27 Nov 2026): 92 live calls, 68 credits; one row:
  "params": {"id": "1,1027,825,…"}, "http_status": 200, "credits": 1, "served_from": "live"}
 ```
 
+One call end to end: the Fear & Greed checker asks the client for the latest value
+([src/receipts/check/fetch.py](src/receipts/check/fetch.py)), and the client sends the key only as
+a header ([src/receipts/cmc/client.py](src/receipts/cmc/client.py)):
+
+```python
+# check/fetch.py
+latest = await self._get(evidence, FNG_LATEST) or {}   # "/v3/fear-and-greed/latest"
+now = _dec(latest.get("value"))
+
+# cmc/client.py
+headers = {KEY_HEADER: key}                            # X-CMC_PRO_API_KEY, never logged
+resp = await self.http.get(path, params=params, headers=headers)
+```
+
+The real response it got on 22 Nov 2026, recorded by `make probe` with the key stripped
+([src/receipts/cmc/fixtures/probe/fng_latest.json](src/receipts/cmc/fixtures/probe/fng_latest.json)):
+
+```json
+{"data": {"update_time": "2026-11-22T13:53:10.026Z", "value": 8,
+          "value_classification": "Extreme fear"},
+ "status": {"credit_count": 1, "elapsed": 4, "error_code": "0", "error_message": "",
+            "timestamp": "2026-11-22T14:05:14.952Z"}}
+```
+
 ## How accurate is it?
 
 Measured on 92 labelled samples: real posts, AI chatbot answers, articles and Telegram messages,
 plus synthetic edge cases and prompt-injection attempts. Full results, the dev/holdout split and
 the worst failures with explanations: **[docs/EVAL_RESULTS.md](docs/EVAL_RESULTS.md)**.
+The extraction numbers come from recorded replies of `nvidia/nemotron-3.5-lightning-30b-a3b`;
+the live demo runs `openrouter/free` (with a fallback model and the rule extractor behind it),
+which was not re-scored. Verdict accuracy doesn't depend on the model: verdicts are plain code.
 
 | Metric | Target | Result |
 |---|---|---|
