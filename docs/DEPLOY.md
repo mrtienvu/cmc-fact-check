@@ -97,6 +97,7 @@ Set these (leave the rest as in `.env.example`):
 | `REQUIRE_API_KEY` | `true` (REST and `/mcp` callers need an API key; the web page needs none, see 3b) |
 | `API_KEYS` | the `label:hash` entries from 3b, comma-separated |
 | `SESSION_SECRET` | output of `openssl rand -hex 32` (signs the web page's session cookie) |
+| `MCP_ALLOWED_HOSTS` | leave empty here; only for a local MCP client in another Docker container (e.g. `172.24.65.98:*`) |
 | `RECAPTCHA_SITE_KEY` / `RECAPTCHA_SECRET_KEY` | the reCAPTCHA v3 keys from 3c (anti-spam for the web page) |
 
 Copy the values by hand from your local `.env`; don't send the file through chat or email.

@@ -114,3 +114,23 @@ def test_ui_timeout_matches_the_web_constant() -> None:
     found = re.search(r"CHECK_TIMEOUT_MS\s*=\s*(\d+)", lib)
     assert found is not None
     assert int(found.group(1)) == UI_TIMEOUT_S * 1000
+
+
+@pytest.mark.parametrize(
+    ("raw", "hosts"),
+    [
+        ("", ()),
+        ("172.24.65.98:*", ("172.24.65.98:*",)),
+        (" host.docker.internal:8000 , 10.0.0.5:* ,", ("host.docker.internal:8000", "10.0.0.5:*")),
+    ],
+)
+def test_mcp_allowed_host_list(raw: str, hosts: tuple[str, ...]) -> None:
+    assert Settings(mcp_allowed_hosts=raw).mcp_allowed_host_list() == hosts
+
+
+@pytest.mark.parametrize(
+    "raw", ["*", "*:*", "http://172.24.65.98:8000", "172.24.65.98:8000/mcp", "a b"]
+)
+def test_bad_mcp_allowed_hosts_are_rejected(raw: str) -> None:
+    with pytest.raises(ValueError, match="MCP_ALLOWED_HOSTS"):
+        Settings(mcp_allowed_hosts=raw)

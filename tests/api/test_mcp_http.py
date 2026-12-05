@@ -60,6 +60,32 @@ def test_public_host_is_allowed_and_others_are_refused(client: TestClient) -> No
     assert bad.status_code == 421
 
 
+def test_extra_hosts_are_refused_by_default(client: TestClient) -> None:
+    assert rpc(client, "tools/list", {}, host="172.24.65.98:8000").status_code == 421
+
+
+def test_mcp_allowed_hosts_admit_a_docker_client(tmp_path: Path) -> None:
+    settings = Settings(
+        mock_mode=True,
+        cmc_fixture_set="demo",
+        db_path=tmp_path / "r.db",
+        llm_recorded_dir=tmp_path / "rec",
+        mcp_allowed_hosts="172.24.65.98:*,host.docker.internal:8000",
+    )
+    with TestClient(api.create_app(settings), base_url="http://localhost") as c:
+        for host in ("172.24.65.98:8000", "host.docker.internal:8000"):
+            assert rpc(c, "tools/list", {}, host=host).status_code == 200, host
+        assert rpc(c, "tools/list", {}, host="host.docker.internal:9000").status_code == 421
+        assert rpc(c, "tools/list", {}, host="evil.example.com").status_code == 421
+
+
+def test_security_adds_extra_hosts_and_their_origins() -> None:
+    sec = m.http_security("https://receipts.example.org", ("172.24.65.98:*",))
+    assert "172.24.65.98:*" in sec.allowed_hosts
+    assert "receipts.example.org" in sec.allowed_hosts
+    assert {"http://172.24.65.98:*", "https://172.24.65.98:*"} <= set(sec.allowed_origins)
+
+
 @pytest.mark.parametrize(
     ("base_url", "host"),
     [

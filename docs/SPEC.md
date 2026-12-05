@@ -163,6 +163,7 @@ Anything outside "roughly right" is `wrong`. Tolerances live in settings and app
 ### MCP
 Tool `check_claims(text: str, written_at?: str) -> {receipt_id, headline, summary, results:[{span, verdict, claimed, actual, diff, rule}], url}`. Docstring: "Fact-check number-based crypto claims against CoinMarketCap data. Use it before repeating a crypto number, or to check another source."
 Over HTTP (`/mcp`) with `REQUIRE_API_KEY=true`, every request needs an API key (same headers as REST; the UI session doesn't count), else `401`. A key's tool calls share that key's rate-limit bucket with its REST calls. stdio needs no key.
+DNS-rebinding protection: `/mcp` accepts the `Host` values `localhost`, `127.0.0.1`, `[::1]` (any port) and BASE_URL's host; anything else gets `421`. `MCP_ALLOWED_HOSTS` (comma-separated `host[:port|:*]`, empty by default, bare `*` refused) adds more, for a local MCP client in another Docker container (added 2026-12-05, T2.16, Tien OK).
 
 ### Telegram bot
 - `/start` → one-paragraph help with an example.

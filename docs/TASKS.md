@@ -140,6 +140,8 @@ Legend: `[ ]` todo · `[~]` in progress · `[x]` done · `[!]` blocked (say why)
 - [x] **T2.15** LLM retry + fallback to a second provider (Tien, 2026-11-29: "retry and fallback to second llm provider if the first llm failed"; plan approved, second provider is OpenAI-compatible with json_schema) · owner: claude · deps: T2.1
   - ✔ 2026-11-29: bounded `LLM_TIMEOUT_S`/`LLM_MAX_RETRIES` on the SDK; primary → `LLM_FALLBACK_*` provider → rules; receipt's `model` names the one that answered; no schema change. L1–L5 green.
 - [x] **T2.15b** Put `LLM_FALLBACK_BASE_URL`, `LLM_FALLBACK_API_KEY`, `LLM_FALLBACK_MODEL` in the local `.env` and on the host, then `docker compose up -d web bot` (DEPLOY step 3 table) · owner: tien · deps: T2.15 — Tien, 2026-12-03: set on the host
+- [x] **T2.16** `MCP_ALLOWED_HOSTS`: extra Host values for `/mcp`, so LibreChat in another Docker container can reach a local Receipts (Tien, 2026-12-05: "B"; plan approved) · owner: claude · V: L1 L2 L5
+  - ✔ 2026-12-05: empty by default (same as before: localhost + BASE_URL host, else 421); entries `host[:port|:*]`, bare `*`, schemes and paths refused; their http/https origins allowed too. Tests: default 421, listed hosts 200, others 421, validator. `.env.example`, DEPLOY, SPEC §8.
 - [ ] **T2.9** Milestone review M2 · owner: tien
   - AC: real check from the web API, MCP (LibreChat) and Telegram; eval numbers approved.
 

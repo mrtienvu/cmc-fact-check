@@ -11,7 +11,7 @@ from __future__ import annotations
 import argparse
 import sqlite3
 import sys
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from datetime import date
 from typing import Any
 from urllib.parse import urlsplit
@@ -86,17 +86,23 @@ def tool_result(receipt: Receipt, base_url: str) -> dict[str, Any]:
     }
 
 
-def http_security(base_url: str) -> TransportSecuritySettings:
-    """DNS-rebinding protection that also admits the public host of BASE_URL."""
+def http_security(base_url: str, extra_hosts: Sequence[str] = ()) -> TransportSecuritySettings:
+    """DNS-rebinding protection that also admits the public host of BASE_URL.
+
+    `extra_hosts` (MCP_ALLOWED_HOSTS) admits more Host values, e.g. "172.24.65.98:*" for an MCP
+    client in another Docker container, with their http/https origins.
+    """
     parts = urlsplit(base_url.rstrip("/"))
+    extra = list(extra_hosts)
     return TransportSecuritySettings(
         enable_dns_rebinding_protection=True,
-        allowed_hosts=["127.0.0.1:*", "localhost:*", "[::1]:*", "localhost", parts.netloc],
+        allowed_hosts=["127.0.0.1:*", "localhost:*", "[::1]:*", "localhost", parts.netloc, *extra],
         allowed_origins=[
             "http://127.0.0.1:*",
             "http://localhost:*",
             "http://[::1]:*",
             f"{parts.scheme}://{parts.netloc}",
+            *(f"{scheme}://{host}" for host in extra for scheme in ("http", "https")),
         ],
     )
 

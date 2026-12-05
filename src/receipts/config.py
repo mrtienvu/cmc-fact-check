@@ -1,5 +1,6 @@
 """Application settings, loaded from the environment and `.env` (see `.env.example`)."""
 
+import re
 from functools import lru_cache
 from pathlib import Path
 
@@ -10,6 +11,8 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 # the two equal). The server must answer first, with time left for the network.
 UI_TIMEOUT_S = 60
 UI_NETWORK_MARGIN_S = 3
+# host or [IPv6] with an optional :port or :* (an MCP_ALLOWED_HOSTS entry)
+_HOST_PORT = re.compile(r"(\[[0-9A-Fa-f:]+\]|[A-Za-z0-9.-]+)(:([0-9]{1,5}|\*))?")
 
 
 class Settings(BaseSettings):
@@ -77,6 +80,10 @@ class Settings(BaseSettings):
     api_keys: SecretStr | None = None  # label:sha256hex,...  (`make api-key LABEL=x`)
     session_secret: SecretStr | None = None  # HMAC key for UI sessions; empty = random per start
     session_ttl_min: int = Field(default=120, ge=1)
+    # Extra Host values /mcp accepts besides localhost and BASE_URL's host (DNS-rebinding
+    # protection), for an MCP client in another Docker container on this machine, e.g.
+    # "172.24.65.98:*,host.docker.internal:*". Leave empty on the public host. "*" is refused.
+    mcp_allowed_hosts: str = ""
 
     # reCAPTCHA v3 (T2.14): on when both keys are set; /api/check without an API key then needs
     # a token in X-Recaptcha-Token. Keys: google.com/recaptcha/admin (type v3).
@@ -101,6 +108,20 @@ class Settings(BaseSettings):
                 f"answers before the web UI gives up at {UI_TIMEOUT_S} seconds."
             )
         return self
+
+    @model_validator(mode="after")
+    def _mcp_allowed_hosts_are_host_names(self) -> "Settings":
+        for host in self.mcp_allowed_host_list():
+            if not _HOST_PORT.fullmatch(host):
+                raise ValueError(
+                    f"MCP_ALLOWED_HOSTS entry {host!r} must be a host name or IP with an optional "
+                    "port or :*, such as 172.24.65.98:* (no scheme, no path, no bare *)."
+                )
+        return self
+
+    def mcp_allowed_host_list(self) -> tuple[str, ...]:
+        """Return `mcp_allowed_hosts` as a tuple with blanks removed."""
+        return tuple(h.strip() for h in self.mcp_allowed_hosts.split(",") if h.strip())
 
     @property
     def recaptcha_enabled(self) -> bool:

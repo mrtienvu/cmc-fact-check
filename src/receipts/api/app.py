@@ -131,7 +131,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         streamable_http_path="/mcp",
         stateless_http=True,  # no session state to lose on a restart during judging
         json_response=True,
-        transport_security=mcp_server.http_security(cfg.base_url),
+        transport_security=mcp_server.http_security(cfg.base_url, cfg.mcp_allowed_host_list()),
     )
 
     @asynccontextmanager
